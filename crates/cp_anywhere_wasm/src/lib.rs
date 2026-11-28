@@ -339,6 +339,7 @@ pub struct SegmentationResult {
     threshold: f64,
     threshold_map: Option<Vec<f64>>,
     guide_threshold: Option<f64>,
+    pre_declump_foreground_fraction: f64,
 }
 
 #[wasm_bindgen]
@@ -379,6 +380,82 @@ impl SegmentationResult {
     pub fn guide_threshold(&self) -> Option<f64> {
         self.guide_threshold
     }
+
+    /// Fraction of the mask (the whole image when no mask is given)
+    /// classified as foreground by the raw pre-declump threshold
+    /// comparison -- before hole filling, declumping, watershed, or any
+    /// filtering. Exactly `1.0` means thresholding left no background at
+    /// all (e.g. a perfectly flat image), so any later declump/watershed
+    /// split is fragments of one undifferentiated blob. Diagnostic only;
+    /// it never affects labels. Matches the Python binding's
+    /// `pre_declump_foreground_fraction`.
+    #[wasm_bindgen(getter, js_name = preDeclumpForegroundFraction)]
+    pub fn pre_declump_foreground_fraction(&self) -> f64 {
+        self.pre_declump_foreground_fraction
+    }
+}
+
+/// Evaluate several threshold candidates in one call without any
+/// labeling, declumping, watershed, or filtering -- the cheap pre-filter
+/// auto-style consumers need when every full segmentation run differs
+/// only in its threshold settings. Matches the Python binding's
+/// `evaluate_thresholds`. `configs_json` is a JSON **array** of config
+/// objects (each the same shape `identifyPrimaryObjects`'s
+/// `config_json` takes; only the threshold-relevant fields are read and
+/// missing fields use CellProfiler-equivalent defaults). The result is a
+/// JSON array, in the candidates' order, of
+/// `{index, threshold, preDeclumpForegroundFraction}` objects.
+#[wasm_bindgen(js_name = evaluateThresholds)]
+pub fn evaluate_thresholds(
+    pixels: Vec<f64>,
+    rows: usize,
+    cols: usize,
+    mask: Option<Vec<u8>>,
+    configs_json: &str,
+) -> Result<JsValue, JsValue> {
+    use cp_anywhere::segmentation::{
+        build_config, evaluate_thresholds as core_evaluate, ConfigParams,
+    };
+
+    if pixels.len() != rows * cols {
+        return Err(JsValue::from_str(
+            "pixels length does not match rows * cols",
+        ));
+    }
+    let params: Vec<ConfigParams> = if configs_json.trim().is_empty() {
+        vec![ConfigParams::default()]
+    } else {
+        serde_json::from_str(configs_json)
+            .map_err(|e| JsValue::from_str(&format!("invalid configs_json: {e}")))?
+    };
+    let candidates: Vec<cp_anywhere::segmentation::IdentifyPrimaryObjectsConfig> = params
+        .iter()
+        .map(build_config)
+        .collect::<Result<_, _>>()
+        .map_err(|e| JsValue::from_str(&e))?;
+    let mask_bools: Option<Vec<bool>> = mask.map(|bytes| bytes.iter().map(|&b| b != 0).collect());
+    let evaluations = core_evaluate(
+        &pixels,
+        None,
+        mask_bools.as_deref(),
+        rows,
+        cols,
+        &candidates,
+    )
+    .map_err(|e| JsValue::from_str(&e))?;
+    let results: Vec<serde_json::Value> = evaluations
+        .iter()
+        .map(|evaluation| {
+            serde_json::json!({
+                "index": evaluation.index,
+                "threshold": evaluation.threshold,
+                "preDeclumpForegroundFraction": evaluation.pre_declump_foreground_fraction,
+            })
+        })
+        .collect();
+    serde_json::to_string(&results)
+        .map(|string| JsValue::from_str(&string))
+        .map_err(|e| JsValue::from_str(&e.to_string()))
 }
 
 /// Segment typed-array pixel input using the real, oracle-verified
@@ -422,6 +499,7 @@ pub fn identify_primary_objects(
         threshold: result.threshold,
         threshold_map: result.threshold_map,
         guide_threshold: result.guide_threshold,
+        pre_declump_foreground_fraction: result.pre_declump_foreground_fraction,
     })
 }
 
@@ -469,6 +547,7 @@ pub fn identify_primary_objects_json(input: &str) -> Result<SegmentationResult, 
         threshold: result.threshold,
         threshold_map: result.threshold_map,
         guide_threshold: result.guide_threshold,
+        pre_declump_foreground_fraction: result.pre_declump_foreground_fraction,
     })
 }
 

@@ -813,6 +813,7 @@ mod tests {
                 threshold: 0.0,
                 threshold_map: None,
                 guide_threshold: None,
+                pre_declump_foreground_fraction: 0.0,
             },
         );
         state.primary_shapes.insert("Input".into(), vec![4, 16]);

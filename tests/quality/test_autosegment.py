@@ -78,6 +78,30 @@ def test_classical_pipeline_produces_three_consistent_compartments() -> None:
     for nucleus_id in np.unique(outcome.nuclei)[1:]:
         cell_ids = np.unique(outcome.cells[outcome.nuclei == nucleus_id])
         assert cell_ids.tolist() == [nucleus_id]
+    # The raw pre-declump threshold signal rides along with the stats.
+    assert 0.0 <= outcome.stats["nuclei"]["pre_declump_foreground_fraction"] <= 1.0
+
+
+def test_hard_constraints_catch_a_degenerate_nuclei_threshold() -> None:
+    # The S-BIAD3027 / S-BIAD1735 blind spot: watershed conserves pixel
+    # count, so the final labels' own counts and area statistics cannot
+    # distinguish a meaningful split from fragments of one blob. The
+    # root-cause pre-declump fraction is the check that can.
+    flat = np.full((48, 48), 0.5, dtype=np.float32)
+    outcome = autosegment.ClassicalPipeline().run(flat, flat)
+
+    failures = autosegment._hard_constraint_failures(outcome)
+
+    assert any("threshold left no background" in failure for failure in failures)
+
+
+def test_hard_constraints_pass_healthy_stats_with_a_non_degenerate_threshold() -> None:
+    field = _synthetic_field()
+    outcome = autosegment.ClassicalPipeline().run(field["DNA"], field["AGP"])
+
+    failures = autosegment._hard_constraint_failures(outcome)
+
+    assert not any("threshold left no background" in failure for failure in failures)
 
 
 def test_classical_pipeline_reports_reproducible_parameters() -> None:

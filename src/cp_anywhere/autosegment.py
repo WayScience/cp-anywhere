@@ -56,6 +56,7 @@ from .segment import (
     identify_primary_objects,
     identify_secondary_objects,
     identify_tertiary_objects,
+    object_shape_summary,
 )
 
 if TYPE_CHECKING:
@@ -242,6 +243,13 @@ class ClassicalPipeline:
             "cells": _compartment_stats(secondary.labels),
             "cytoplasm": _compartment_stats(tertiary.labels),
         }
+        # Watershed conserves pixel count, so no area/count statistic of
+        # the *final* labels can distinguish a meaningful split from
+        # fragments of one undifferentiated blob -- keep the root-cause
+        # signal instead (see SegmentationResult's field docs).
+        stats["nuclei"]["pre_declump_foreground_fraction"] = (
+            primary.pre_declump_foreground_fraction
+        )
         return SegmentationOutcome(
             nuclei=primary.labels,
             cells=secondary.labels,
@@ -651,6 +659,18 @@ def _hard_constraint_failures(outcome: SegmentationOutcome) -> list[str]:
     failures = []
     if outcome.stats["nuclei"]["object_count"] == 0:
         failures.append("no nuclei detected")
+    # A degenerate threshold (no background left before declumping) makes
+    # every later count/size/coverage statistic plausible-looking but
+    # structurally meaningless -- watershed conserves pixel count, so
+    # area-based checks alone can never catch it. This is the
+    # root-cause signal, not an invented cutoff.
+    fraction = outcome.stats["nuclei"].get("pre_declump_foreground_fraction")
+    if fraction is not None and fraction >= 1.0:
+        failures.append(
+            "nuclei threshold left no background (every pixel is foreground "
+            "before declumping; the resulting split is meaningless fragments "
+            "of one blob)"
+        )
     coverage = outcome.stats["cells"]["coverage_fraction"]
     if coverage == 0.0:
         failures.append("whole-cell mask is empty")
@@ -758,6 +778,11 @@ def _run_pipeline_on_sample(
     for image_id, (nuclei_image, cell_image) in sample.items():
         started = time.perf_counter()
         outcome = pipeline.run(nuclei_image, cell_image)
+        # Per-object shape statistics ride along with every candidate's
+        # stats (for all pipelines, on their own nuclei labels): a
+        # diagnostic for auto-selection logic that wants to penalize
+        # scattered irregular slivers, with no built-in cutoff.
+        outcome.stats["nuclei_shape"] = object_shape_summary(outcome.nuclei)
         runtime_seconds = time.perf_counter() - started
         problems = _hard_constraint_failures(outcome)
         if max_field_seconds is not None and runtime_seconds > max_field_seconds:

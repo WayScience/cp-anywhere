@@ -1,0 +1,18 @@
+{
+  "image_id": "synthetic_degenerate_flat_midgray_otsu",
+  "object_count": 1,
+  "rescale": true,
+  "settings": {
+    "threshold_method": "otsu"
+  },
+  "sha256": {
+    "fixtures/segmentation/synthetic_degenerate_flat_midgray_otsu/labels.npy": "642d22a8d088c2866f75ca46a7fda2154052f6f6a3635e53650221b19b78cae2",
+    "fixtures/segmentation/synthetic_degenerate_flat_midgray_otsu/pixels.npy": "8fde63aa065462cf9ae784f1e28a29c37d2a1768d6d8c27f94cf8b2279db8785",
+    "fixtures/segmentation/synthetic_degenerate_flat_midgray_otsu/small_removed_labels.npy": "642d22a8d088c2866f75ca46a7fda2154052f6f6a3635e53650221b19b78cae2"
+  },
+  "shape": [
+    24,
+    24
+  ],
+  "threshold": 0.49803921580314636
+}

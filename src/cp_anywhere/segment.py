@@ -28,8 +28,12 @@ The result chains directly into :func:`cp_anywhere.measure`::
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 _MIN_DIAMETER_DEFAULT = 0.0
 _MAX_DIAMETER_DEFAULT = float("inf")
@@ -65,6 +69,16 @@ class SegmentationResult:
 
     guide_threshold: float | None = None
     """Corrected global guide used to constrain Adaptive thresholds."""
+
+    pre_declump_foreground_fraction: float = 0.0
+    """Fraction of the mask (the whole image when no mask is given)
+    classified as foreground by the raw pre-declump threshold comparison
+    -- before hole filling, declumping, watershed, or any filtering.
+    Exactly ``1.0`` means thresholding left no background at all (e.g. a
+    perfectly flat image), so any later declump/watershed split is
+    fragments of one undifferentiated blob regardless of the resulting
+    object counts or size statistics. Diagnostic only; it never affects
+    labels."""
 
 
 def _rescale_divisor(dtype: np.dtype) -> float:
@@ -353,7 +367,257 @@ def identify_primary_objects(
             else raw["threshold_map"].reshape(array.shape)
         ),
         guide_threshold=raw["guide_threshold"],
+        pre_declump_foreground_fraction=float(raw["pre_declump_foreground_fraction"]),
     )
+
+
+def evaluate_thresholds(
+    image: object,
+    candidates: "Sequence[Mapping[str, object]]",
+    *,
+    mask: object | None = None,
+    rescale: bool = True,
+) -> list[dict[str, float | int]]:
+    """Evaluate several threshold candidates against one image in one
+    call, without any labeling, declumping, watershed, or filtering.
+
+    This is the cheap pre-filter for auto-style callers whose full
+    :func:`identify_primary_objects` runs differ only in their threshold
+    settings: every candidate runs the exact same threshold stage the
+    full pipeline would (log transform, correction/clamping, Adaptive
+    blending, comparison smoothing), so each result's ``threshold`` and
+    ``pre_declump_foreground_fraction`` are exactly what a full run with
+    that candidate's settings would report.
+
+    ``candidates`` is a sequence of dicts, each naming the same keyword
+    arguments :func:`identify_primary_objects` takes for its threshold
+    behavior -- ``threshold``, ``threshold_correction_factor``,
+    ``threshold_range``, ``threshold_smoothing_scale``,
+    ``assign_middle_to_foreground``, the ``robust_background_*`` knobs,
+    ``log_transform``, ``threshold_scope``, ``adaptive_window_size`` --
+    with the same defaults when a key is omitted. ``threshold='otsu_integer'``
+    is not supported (the batch schema carries no per-candidate integer
+    pixel buffer); declump/watershed keys are rejected, since they never
+    affect the threshold stage. ``image``/``mask``/``rescale`` follow
+    :func:`identify_primary_objects`'s own semantics, with one shared
+    ``rescale`` and ``mask`` across all candidates.
+
+    Returns a list, in candidate order, of
+    ``{"index": int, "threshold": float, "pre_declump_foreground_fraction": float}``.
+    """
+    from cp_anywhere import _native
+
+    array = np.asarray(image)
+    if array.ndim != _EXPECTED_NDIM or 0 in array.shape:
+        raise ValueError("image must be a nonempty 2D array")
+    rows, cols = array.shape
+
+    is_integer_dtype = array.dtype.kind in "iu"
+    if rescale and is_integer_dtype:
+        divisor = _rescale_divisor(array.dtype)
+        pixels = np.ascontiguousarray(array, dtype=np.float64) / divisor
+    else:
+        pixels = np.ascontiguousarray(array, dtype=np.float64)
+
+    mask_array = None
+    if mask is not None:
+        mask_array = np.ascontiguousarray(np.asarray(mask), dtype=bool)
+        if mask_array.shape != array.shape:
+            raise ValueError("mask must have the image shape")
+
+    candidate_list = list(candidates)
+    if not candidate_list:
+        raise ValueError("candidates must be nonempty")
+
+    raw = _native.evaluate_thresholds(
+        pixels,
+        rows,
+        cols,
+        mask_array,
+        [
+            _candidate_to_native_config(candidate, array, rescale, is_integer_dtype)
+            for candidate in candidate_list
+        ],
+    )
+    return [
+        {
+            "index": int(evaluation["index"]),
+            "threshold": float(evaluation["threshold"]),
+            "pre_declump_foreground_fraction": float(
+                evaluation["pre_declump_foreground_fraction"]
+            ),
+        }
+        for evaluation in raw
+    ]
+
+
+_CANDIDATE_FLOAT_KEYS = (
+    "threshold_correction_factor",
+    "threshold_smoothing_scale",
+    "robust_background_lower_outlier_fraction",
+    "robust_background_upper_outlier_fraction",
+    "robust_background_number_of_deviations",
+)
+_CANDIDATE_PASSTHROUGH_KEYS = (
+    "assign_middle_to_foreground",
+    "robust_background_averaging_method",
+    "robust_background_variance_method",
+    "threshold_scope",
+)
+_CANDIDATE_COERCED_KEYS = {"log_transform": bool, "adaptive_window_size": int}
+
+
+def _candidate_threshold_config(
+    candidate: Mapping[str, object],
+    array: np.ndarray,
+    rescale: bool,
+    is_integer_dtype: bool,
+) -> dict[str, object]:
+    """Resolve one candidate's ``threshold`` into the native method/
+    value/range triple, with :func:`identify_primary_objects`'s own
+    range default."""
+    threshold = candidate.get("threshold", "otsu")
+    if not isinstance(threshold, (str, float, int)) or isinstance(threshold, bool):
+        raise TypeError("threshold must be a string, float, or int")
+    if threshold == "otsu_integer":
+        raise NotImplementedError(
+            "threshold='otsu_integer' is not supported by evaluate_thresholds; "
+            "pre-convert the image yourself and pass a 'manual' candidate"
+        )
+    method, value, _ = _resolve_threshold(
+        threshold, array, rescale=rescale, is_integer_dtype=is_integer_dtype
+    )
+    configured_range = candidate.get("threshold_range")
+    if configured_range is None:
+        configured_range = (
+            (0.0, 1.0) if (rescale and is_integer_dtype) else (-np.inf, np.inf)
+        )
+    if not isinstance(configured_range, (tuple, list)):
+        raise ValueError("threshold_range must be a (min, max) pair")
+    try:
+        range_min, range_max = configured_range
+    except ValueError as error:
+        raise ValueError("threshold_range must be a (min, max) pair") from error
+    return {
+        "threshold_method": method,
+        "threshold_value": value,
+        "threshold_range": (float(range_min), float(range_max)),
+    }
+
+
+def _candidate_to_native_config(
+    candidate: object,
+    array: np.ndarray,
+    rescale: bool,
+    is_integer_dtype: bool,
+) -> dict[str, object]:
+    """Map one caller threshold candidate to the native binding's dict
+    schema, applying :func:`identify_primary_objects`'s own defaults so
+    every candidate's threshold is exactly what a full run with those
+    threshold settings would compute."""
+    allowed = {
+        "threshold",
+        "threshold_correction_factor",
+        "threshold_range",
+        "threshold_smoothing_scale",
+        "assign_middle_to_foreground",
+        "robust_background_lower_outlier_fraction",
+        "robust_background_upper_outlier_fraction",
+        "robust_background_averaging_method",
+        "robust_background_variance_method",
+        "robust_background_number_of_deviations",
+        "log_transform",
+        "threshold_scope",
+        "adaptive_window_size",
+    }
+    if not isinstance(candidate, dict):
+        raise TypeError("each candidate must be a dict of threshold settings")
+    unknown = set(candidate) - allowed
+    if unknown:
+        raise ValueError(
+            f"unsupported threshold-candidate keys: {sorted(unknown)} "
+            "(declump/watershed and other non-threshold settings do not "
+            "affect the threshold stage)"
+        )
+    config: dict[str, object] = _candidate_threshold_config(
+        candidate, array, rescale, is_integer_dtype
+    )
+
+    for key in _CANDIDATE_FLOAT_KEYS:
+        if key in candidate:
+            config[key] = float(candidate[key])
+    for key in _CANDIDATE_PASSTHROUGH_KEYS:
+        if key in candidate:
+            config[key] = candidate[key]
+    for key, coerce in _CANDIDATE_COERCED_KEYS.items():
+        if key in candidate:
+            config[key] = coerce(candidate[key])
+    return config
+
+
+_SHAPE_SUMMARY_FEATURES = ("solidity", "extent", "eccentricity")
+_SHAPE_SUMMARY_STATS = ("min", "mean", "median", "max")
+
+
+def object_shape_summary(labels: object) -> dict[str, float]:
+    """Lightweight per-object shape statistics over one label array.
+
+    Reuses the project's oracle-verified ``MeasureObjectSizeShape``
+    kernel (the ``AreaShape_*`` columns, without Zernikes or advanced
+    moments) and reduces the three discriminative features to
+    ``{feature}_{min,mean,median,max}`` plus ``object_count`` -- all
+    ``0.0`` when the label array is empty. This is a summary
+    convenience, not a CellProfiler feature; callers gate on it with
+    their own calibrated bounds (it exists so any auto-selection logic
+    can penalize candidates that look like scattered irregular slivers
+    rather than round nucleus-shaped regions, which area/count
+    statistics alone cannot distinguish).
+
+    Filtered segmentation results may carry non-consecutive object IDs;
+    shape measurement requires consecutive IDs starting at 1 (matching
+    real CellProfiler's sparse-label rules), so this renumbers the
+    objects first -- renumbering preserves every per-object statistic
+    exactly.
+    """
+    from .api import measure
+
+    array = np.asarray(labels)
+    if array.ndim != _EXPECTED_NDIM or 0 in array.shape:
+        raise ValueError("labels must be a nonempty 2D array")
+    zeros = {
+        f"{feature}_{stat}": 0.0
+        for feature in _SHAPE_SUMMARY_FEATURES
+        for stat in _SHAPE_SUMMARY_STATS
+    }
+
+    present = np.unique(array)
+    if present.size == 0 or (present.size == 1 and present[0] == 0):
+        return {"object_count": 0.0, **zeros}
+
+    # Renumber to consecutive IDs starting at 1 (background stays 0).
+    if present[0] == 0:
+        relabeled = np.searchsorted(present, array).astype(np.uint32)
+        object_count = present.size - 1
+    else:
+        relabeled = (np.searchsorted(present, array) + 1).astype(np.uint32)
+        object_count = present.size
+    result = measure(
+        {"image": np.zeros(array.shape, dtype=np.uint8)},
+        {"Objects": relabeled},
+        families=("object_size_shape",),
+        size_shape_calculate_zernikes=False,
+    )
+    summary: dict[str, float] = {"object_count": float(object_count)}
+    for feature in _SHAPE_SUMMARY_FEATURES:
+        values = np.asarray(result.features["Objects"][f"AreaShape_{feature.title()}"])
+        for stat, reducer in (
+            ("min", np.min),
+            ("mean", np.mean),
+            ("median", np.median),
+            ("max", np.max),
+        ):
+            summary[f"{feature}_{stat}"] = float(reducer(values))
+    return summary
 
 
 @dataclass(frozen=True)

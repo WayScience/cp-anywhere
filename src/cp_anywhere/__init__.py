@@ -45,9 +45,11 @@ from .segment import (
     SecondaryObjectsResult,
     SegmentationResult,
     TertiaryObjectsResult,
+    evaluate_thresholds,
     identify_primary_objects,
     identify_secondary_objects,
     identify_tertiary_objects,
+    object_shape_summary,
 )
 from .texture import TextureResult, measure_texture
 
@@ -82,6 +84,7 @@ __all__ = [
     "apply_illumination",
     "calculate_illumination",
     "calculate_illumination_across",
+    "evaluate_thresholds",
     "identify_primary_objects",
     "identify_secondary_objects",
     "identify_tertiary_objects",
@@ -95,6 +98,7 @@ __all__ = [
     "measure_granularity",
     "measure_intensity_distribution",
     "measure_texture",
+    "object_shape_summary",
     "preview_segmentation",
     "read_parquet_feature_names",
     "run_batch",

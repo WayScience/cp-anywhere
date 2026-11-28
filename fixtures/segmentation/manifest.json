@@ -605,6 +605,24 @@
       "object_count": 0,
       "result": "fixtures/segmentation/synthetic_declump_shape_propagate_empty_field.json",
       "threshold": 0.0
+    },
+    {
+      "name": "synthetic_degenerate_flat_midgray_otsu",
+      "object_count": 1,
+      "result": "fixtures/segmentation/synthetic_degenerate_flat_midgray_otsu.json",
+      "threshold": 0.49803921580314636
+    },
+    {
+      "name": "synthetic_degenerate_flat_midgray_declump",
+      "object_count": 1,
+      "result": "fixtures/segmentation/synthetic_degenerate_flat_midgray_declump.json",
+      "threshold": 0.49803921580314636
+    },
+    {
+      "name": "synthetic_degenerate_bright_dominant_tile_otsu",
+      "object_count": 1,
+      "result": "fixtures/segmentation/synthetic_degenerate_bright_dominant_tile_otsu.json",
+      "threshold": 0.13613015413284302
     }
   ],
   "cellprofiler_version": "4.2.8",

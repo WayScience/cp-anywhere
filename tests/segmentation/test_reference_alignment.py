@@ -197,6 +197,114 @@ def test_every_fixture_matches_the_cellprofiler_oracle_exactly() -> None:
             result.threshold,
             case["threshold"],
         )
+        # The pre-declump fraction is diagnostic-only, so it never changes
+        # the labels above -- pin it separately. Without smoothing (and for
+        # global scope), the fraction must equal the threshold comparison's
+        # own area fraction in the rescaled units the threshold lives in.
+        if (
+            case["settings"].get("threshold_scope", "global") == "global"
+            and case["settings"].get("threshold_smoothing_scale", 0.0) == 0.0
+        ):
+            rescaled = (
+                pixels.astype(np.float64) / np.iinfo(pixels.dtype).max
+                if case["rescale"] and pixels.dtype.kind in "iu"
+                else pixels.astype(np.float64)
+            )
+            mask_path = FIXTURE_DIR / name / "mask.npy"
+            mask = np.load(mask_path) if mask_path.exists() else None
+            if mask is not None and not mask.any():
+                expected_fraction = 0.0  # nothing was threshold-eligible
+            elif mask is not None:
+                expected_fraction = float(
+                    np.mean((rescaled >= result.threshold) & mask)
+                )
+            else:
+                expected_fraction = float(np.mean(rescaled >= result.threshold))
+            assert result.pre_declump_foreground_fraction == expected_fraction, name
+
+
+_NEAR_DEGENERATE_MIN_FRACTION = 0.99
+
+
+def test_degenerate_threshold_fixtures_stay_flagged_despite_clean_labels() -> None:
+    # The oracle-pinned degenerate cases: the flat tile thresholds to one
+    # object covering the entire image (object_count 1 with and without
+    # declumping -- exactly the "plausible-looking" result the counts hide
+    # on real S-BIAD3027 / S-BIAD1735 tiles), while the pre-declump
+    # fraction reports no background separation at all. The bright-dominant
+    # tile is the near-degenerate real-texture variant.
+    for name, expected_fraction in (
+        ("synthetic_degenerate_flat_midgray_otsu", 1.0),
+        ("synthetic_degenerate_flat_midgray_declump", 1.0),
+    ):
+        case = _load_case(name)
+        pixels = np.load(FIXTURE_DIR / name / "pixels.npy")
+        result = _run_cp_anywhere(case, pixels)
+
+        assert result.pre_declump_foreground_fraction == expected_fraction, name
+    case = _load_case("synthetic_degenerate_bright_dominant_tile_otsu")
+    pixels = np.load(
+        FIXTURE_DIR / "synthetic_degenerate_bright_dominant_tile_otsu" / "pixels.npy"
+    )
+    result = _run_cp_anywhere(case, pixels)
+    assert result.pre_declump_foreground_fraction > _NEAR_DEGENERATE_MIN_FRACTION, name
+
+
+def test_evaluate_thresholds_matches_every_fixture_segmentation() -> None:
+    # The batch evaluator must reproduce every oracle-pinned fixture's
+    # segmentation result exactly -- it runs the same threshold stage.
+    for name in _case_names():
+        case = _load_case(name)
+        pixels = np.load(FIXTURE_DIR / name / "pixels.npy")
+        settings = case["settings"]
+        result = _run_cp_anywhere(case, pixels)
+        candidate = {
+            "threshold": (
+                settings["threshold_value"]
+                if settings["threshold_method"] == "manual"
+                else settings["threshold_method"]
+            ),
+            "threshold_correction_factor": settings.get(
+                "threshold_correction_factor", 1.0
+            ),
+            "threshold_range": tuple(settings.get("threshold_range", (0.0, 1.0))),
+            "threshold_smoothing_scale": settings.get("threshold_smoothing_scale", 0.0),
+            "assign_middle_to_foreground": settings.get(
+                "assign_middle_to_foreground", True
+            ),
+            "robust_background_lower_outlier_fraction": settings.get(
+                "robust_background_lower_outlier_fraction", 0.05
+            ),
+            "robust_background_upper_outlier_fraction": settings.get(
+                "robust_background_upper_outlier_fraction", 0.05
+            ),
+            "robust_background_averaging_method": settings.get(
+                "robust_background_averaging_method", "mean"
+            ),
+            "robust_background_variance_method": settings.get(
+                "robust_background_variance_method", "sd"
+            ),
+            "robust_background_number_of_deviations": settings.get(
+                "robust_background_number_of_deviations", 2.0
+            ),
+            "log_transform": settings.get("log_transform", False),
+            "threshold_scope": settings.get("threshold_scope", "global"),
+            "adaptive_window_size": settings.get("adaptive_window_size", 50),
+        }
+        mask_path = FIXTURE_DIR / name / "mask.npy"
+        mask = np.load(mask_path) if mask_path.exists() else None
+
+        [evaluation] = cp_anywhere.evaluate_thresholds(
+            pixels, [candidate], mask=mask, rescale=case["rescale"]
+        )
+
+        assert abs(
+            evaluation["threshold"] - result.threshold
+        ) <= _KNOWN_THRESHOLD_MAP_TOLERANCE_GAP.get(name, THRESHOLD_TOLERANCE), name
+        assert (
+            evaluation["pre_declump_foreground_fraction"]
+            == result.pre_declump_foreground_fraction
+        ), name
 
 
 def test_real_bbbc007_dna_matches_oracle_object_count_and_labels() -> None:

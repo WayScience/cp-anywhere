@@ -801,6 +801,44 @@ def fixture_cases():
         },
     )
 
+    # Threshold-degeneracy regression cases (the BioImage Archive
+    # S-BIAD3027 / S-BIAD1735 pattern): a single global Otsu threshold
+    # classifies ~100% of the tile as foreground, so every
+    # declump/watershed split of that one blob passes count/size checks
+    # while being structurally meaningless. A constant tile is the exact
+    # case (any data-driven threshold collapses onto the constant); the
+    # bright-dominant tile is the near-degenerate real-texture case.
+    flat_midgray = np.full((24, 24), 127, dtype=np.uint8)
+    yield (
+        "synthetic_degenerate_flat_midgray_otsu",
+        flat_midgray,
+        {"threshold_method": "otsu"},
+    )
+    yield (
+        "synthetic_degenerate_flat_midgray_declump",
+        flat_midgray,
+        {
+            "threshold_method": "otsu",
+            "exclude_size": True,
+            "min_diameter": 10.0,
+            "max_diameter": 40.0,
+            "unclump_method": "shape",
+            "watershed_method": "shape",
+        },
+    )
+    bright_tile_rng = np.random.default_rng(0)
+    bright_tile = np.full((64, 64), 60000, dtype=np.int64)
+    bright_tile += bright_tile_rng.integers(-400, 401, size=bright_tile.shape)
+    bright_tile = bright_tile.astype(np.uint16)
+    bright_tile[7, 9] = 7000  # a few isolated dark specks
+    bright_tile[40, 51] = 9000
+    bright_tile[55, 12] = 6500
+    yield (
+        "synthetic_degenerate_bright_dominant_tile_otsu",
+        bright_tile,
+        {"threshold_method": "otsu"},
+    )
+
 
 def npy_bytes(array):
     import io

@@ -139,3 +139,44 @@ def test_images_do_not_mutate_the_callers_arrays() -> None:
     array.setflags(write=False)
     quality.assess_image({"DNA": array}, profile, image_id="field-1")
     assert array.flags.writeable is False
+
+
+def test_degenerate_threshold_leaving_no_background_fails_structurally() -> None:
+    # The S-BIAD3027 / S-BIAD1735 pattern: a global Otsu-family threshold
+    # classifying ~100% of the tile as foreground means no background
+    # separation at all -- every declump/watershed split of that one blob
+    # passes count/size checks while being structurally meaningless. With
+    # a perfectly flat image this is exact: any data-driven threshold
+    # collapses onto the constant, so every pixel is foreground.
+    profile = quality.QcProfile.from_criteria(
+        name="synthetic",
+        version="v1",
+        criteria=[
+            quality.QcCriterion(channel="DNA", metric="PercentMaximal", maximum=1.0)
+        ],
+    )
+    flat = np.full((16, 16), 0.5, dtype=np.float32)
+    report = quality.assess_image({"DNA": flat}, profile, image_id="flat")
+
+    assert report.status == quality.Status.FAIL
+    assert any(
+        r.kind == "structural" and "threshold" in r.detail for r in report.reasons
+    )
+    assert report.metrics["Threshold_ForegroundFraction_DNA"] == 1.0
+
+
+def test_typical_image_reports_the_threshold_fraction_without_a_degeneracy_fail() -> (
+    None
+):
+    profile = quality.QcProfile.from_criteria(
+        name="synthetic",
+        version="v1",
+        criteria=[
+            quality.QcCriterion(channel="DNA", metric="PercentMaximal", maximum=1.0)
+        ],
+    )
+    report = quality.assess_image({"DNA": _graded_field()}, profile, image_id="field-1")
+
+    assert report.status == quality.Status.PASS
+    fraction = report.metrics["Threshold_ForegroundFraction_DNA"]
+    assert 0.0 < fraction < 1.0

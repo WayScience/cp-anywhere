@@ -332,6 +332,15 @@ pub struct SegmentationResult {
     pub threshold_map: Option<Vec<f64>>,
     /// Corrected global guide used to constrain Adaptive thresholds.
     pub guide_threshold: Option<f64>,
+    /// Fraction of the mask (the whole image when no mask is given)
+    /// classified as foreground by the raw pre-declump threshold
+    /// comparison -- i.e. before hole filling, declumping, watershed, or
+    /// any filtering. A value of exactly `1.0` means thresholding left no
+    /// background at all (e.g. a perfectly flat image, where any
+    /// data-driven threshold collapses onto the constant), so every later
+    /// stage fragments one undifferentiated blob regardless of count or
+    /// size statistics. Diagnostic only; it never affects labels.
+    pub pre_declump_foreground_fraction: f64,
 }
 
 fn clamp(value: f64, range: (f64, f64)) -> f64 {
@@ -1618,22 +1627,59 @@ fn threshold_for_values(values: &[f64], method: ThresholdMethod) -> Result<f64, 
     }
 }
 
-/// Run `IdentifyPrimaryObjects` in this module's declared scope.
-///
-/// `pixels` and `integer_pixels` must have the same length as
-/// `rows * cols`. `integer_pixels` is required (and must be the exact
-/// original integer values, in the same units as `pixels`) when
-/// `config.threshold_method` is `OtsuTwoClassInteger`; it is ignored
-/// otherwise. `mask` defaults to all-true (every pixel is foreground-
-/// eligible) when `None`, matching an image with no explicit mask.
-pub fn identify_primary_objects(
+/// One threshold evaluation from `evaluate_thresholds`. `index` is the
+/// position of the candidate in the caller's own list; `threshold` follows
+/// `SegmentationResult.threshold`'s semantics (the Adaptive mean when a
+/// `threshold_map` exists).
+#[derive(Clone, Copy, Debug)]
+pub struct ThresholdEvaluation {
+    pub index: usize,
+    pub threshold: f64,
+    /// The same raw pre-declump thresholded-mask area fraction
+    /// `SegmentationResult.pre_declump_foreground_fraction` carries --
+    /// computed without labeling, declumping, watershed, or filtering.
+    pub pre_declump_foreground_fraction: f64,
+}
+
+/// Everything the threshold stage derives before any labeling:
+/// which pixels are threshold-eligible, the comparison image (smoothed
+/// when `threshold_smoothing_scale` is set), and the applied
+/// threshold(s). Shared verbatim by `identify_primary_objects` and
+/// `evaluate_thresholds` so the two can never drift.
+struct ThresholdStage {
+    masked_indices: Vec<usize>,
+    comparison_pixels: Vec<f64>,
+    threshold: f64,
+    guide_threshold: Option<f64>,
+    threshold_map: Option<Vec<f64>>,
+}
+
+/// Fraction of the mask (the whole image when no mask is given)
+/// classified as foreground by the raw pre-declump threshold comparison.
+/// Denominator is the masked pixel count -- the image area CellProfiler
+/// actually thresholds -- so `1.0` means "no background at all inside
+/// the mask". An empty mask yields 0.0 (no pixels were thresholded).
+fn pre_declump_foreground_fraction(foreground: &[bool], masked_indices: &[usize]) -> f64 {
+    if masked_indices.is_empty() {
+        return 0.0;
+    }
+    let count = masked_indices.iter().filter(|&&i| foreground[i]).count();
+    count as f64 / masked_indices.len() as f64
+}
+
+/// The threshold stage of `IdentifyPrimaryObjects.run()`, verbatim:
+/// CellProfiler's empty/constant shortcuts, the global threshold with
+/// correction/clamping (or the Adaptive per-pixel map blended over
+/// blocks), and the comparison image smoothing. No labeling happens
+/// here; `identify_primary_objects` consumes the stage's outputs.
+fn threshold_stage(
     pixels: &[f64],
     integer_pixels: Option<&[i64]>,
     mask: Option<&[bool]>,
     rows: usize,
     cols: usize,
     config: &IdentifyPrimaryObjectsConfig,
-) -> Result<SegmentationResult, String> {
+) -> Result<ThresholdStage, String> {
     if pixels.len() != rows * cols {
         return Err("pixels length must equal rows * cols".to_string());
     }
@@ -1812,11 +1858,97 @@ pub fn identify_primary_objects(
         pixels.to_vec()
     };
 
+    Ok(ThresholdStage {
+        masked_indices,
+        comparison_pixels,
+        threshold,
+        guide_threshold,
+        threshold_map,
+    })
+}
+
+/// Evaluate several threshold candidates against one image without any
+/// labeling, declumping, watershed, or filtering -- the cheap pre-filter
+/// auto-style consumers need when every full `identify_primary_objects`
+/// run differs only in its threshold settings. Each candidate runs the
+/// exact same threshold stage the full pipeline would (log transform,
+/// correction/clamping, Adaptive blending, comparison smoothing), so its
+/// `threshold` and `pre_declump_foreground_fraction` are exactly what a
+/// full run with that candidate's config would report. Declump/smoothing
+/// of maxima and other non-threshold settings in the config are unused
+/// by this stage. Results are in the candidates' order, each carrying
+/// its index for safe pairing.
+pub fn evaluate_thresholds(
+    pixels: &[f64],
+    integer_pixels: Option<&[i64]>,
+    mask: Option<&[bool]>,
+    rows: usize,
+    cols: usize,
+    candidates: &[IdentifyPrimaryObjectsConfig],
+) -> Result<Vec<ThresholdEvaluation>, String> {
+    if pixels.len() != rows * cols {
+        return Err("pixels length must equal rows * cols".to_string());
+    }
+    if let Some(m) = mask {
+        if m.len() != pixels.len() {
+            return Err("mask length must equal pixels length".to_string());
+        }
+    }
+    let mut evaluations = Vec::with_capacity(candidates.len());
+    for (index, config) in candidates.iter().enumerate() {
+        let stage = threshold_stage(pixels, integer_pixels, mask, rows, cols, config)?;
+        let mut foreground = vec![false; pixels.len()];
+        for &i in &stage.masked_indices {
+            foreground[i] = stage.comparison_pixels[i]
+                >= stage
+                    .threshold_map
+                    .as_ref()
+                    .map_or(stage.threshold, |values| values[i]);
+        }
+        evaluations.push(ThresholdEvaluation {
+            index,
+            threshold: stage.threshold,
+            pre_declump_foreground_fraction: pre_declump_foreground_fraction(
+                &foreground,
+                &stage.masked_indices,
+            ),
+        });
+    }
+    Ok(evaluations)
+}
+
+/// Run `IdentifyPrimaryObjects` in this module's declared scope.
+///
+/// `pixels` and `integer_pixels` must have the same length as
+/// `rows * cols`. `integer_pixels` is required (and must be the exact
+/// original integer values, in the same units as `pixels`) when
+/// `config.threshold_method` is `OtsuTwoClassInteger`; it is ignored
+/// otherwise. `mask` defaults to all-true (every pixel is foreground-
+/// eligible) when `None`, matching an image with no explicit mask.
+pub fn identify_primary_objects(
+    pixels: &[f64],
+    integer_pixels: Option<&[i64]>,
+    mask: Option<&[bool]>,
+    rows: usize,
+    cols: usize,
+    config: &IdentifyPrimaryObjectsConfig,
+) -> Result<SegmentationResult, String> {
+    let stage = threshold_stage(pixels, integer_pixels, mask, rows, cols, config)?;
+    let ThresholdStage {
+        masked_indices,
+        comparison_pixels,
+        threshold,
+        guide_threshold,
+        threshold_map,
+    } = stage;
+
     let mut foreground = vec![false; pixels.len()];
     for &i in &masked_indices {
         foreground[i] =
             comparison_pixels[i] >= threshold_map.as_ref().map_or(threshold, |values| values[i]);
     }
+    let pre_declump_foreground_fraction =
+        pre_declump_foreground_fraction(&foreground, &masked_indices);
 
     if config.fill_holes == FillHoles::AfterThresholdingAndDeclump {
         // Pre-labeling fill, size-limited to max_diameter^2 (not the
@@ -1922,6 +2054,7 @@ pub fn identify_primary_objects(
         threshold,
         threshold_map,
         guide_threshold,
+        pre_declump_foreground_fraction,
     })
 }
 
@@ -2573,6 +2706,126 @@ mod tests {
                 assert!((a - e).abs() < 1e-9, "{a} vs {e}");
             }
         }
+    }
+
+    #[test]
+    fn pre_declump_foreground_fraction_matches_the_raw_thresholded_mask() {
+        // Two bright squares on a dark background, global two-class Otsu
+        // (no smoothing, no declump). The fraction must equal the
+        // thresholded mask's own area fraction -- the signal callers use
+        // to catch "no real foreground/background separation" without a
+        // second no-declump call.
+        let mut pixels = vec![0.0f64; 32 * 32];
+        for row in 4..12 {
+            for col in 4..12 {
+                pixels[row * 32 + col] = 0.8;
+            }
+        }
+        for row in 20..28 {
+            for col in 20..28 {
+                pixels[row * 32 + col] = 0.6;
+            }
+        }
+        let config = IdentifyPrimaryObjectsConfig::default();
+        let result = identify_primary_objects(&pixels, None, None, 32, 32, &config).unwrap();
+        let expected =
+            pixels.iter().filter(|&&v| v >= result.threshold).count() as f64 / pixels.len() as f64;
+        assert_eq!(result.pre_declump_foreground_fraction, expected);
+        assert!(result.pre_declump_foreground_fraction < 0.5);
+    }
+
+    #[test]
+    fn pre_declump_foreground_fraction_flags_a_fully_degenerate_threshold() {
+        // The trivial synthetic edge case: a perfectly flat image. Otsu
+        // returns the constant itself, so every pixel is foreground --
+        // classical thresholding found no background separation at all,
+        // and declumping/watershed would only fragment one blob. The
+        // fraction must be exactly 1.0 regardless of what the later
+        // stages do to the labels (here the size filter erases
+        // everything, so object_count alone hides the degeneracy).
+        let pixels = vec![0.5f64; 16 * 16];
+        let config = IdentifyPrimaryObjectsConfig {
+            exclude_size: true,
+            max_diameter: 5.0,
+            ..Default::default()
+        };
+        let result = identify_primary_objects(&pixels, None, None, 16, 16, &config).unwrap();
+        assert_eq!(result.pre_declump_foreground_fraction, 1.0);
+        assert_eq!(result.object_count, 0);
+    }
+
+    #[test]
+    fn pre_declump_foreground_fraction_denominator_is_the_mask_area() {
+        // With a mask, the fraction is over the masked pixels (the image
+        // area CellProfiler actually thresholds), not the full image.
+        let mut pixels = vec![0.0f64; 16 * 16];
+        for row in 2..14 {
+            for col in 2..14 {
+                pixels[row * 16 + col] = if (row + col) % 2 == 0 { 0.9 } else { 0.1 };
+            }
+        }
+        let mask: Vec<bool> = (0..pixels.len()).map(|i| i % 8 < 4).collect();
+        let config = IdentifyPrimaryObjectsConfig::default();
+        let result = identify_primary_objects(&pixels, None, Some(&mask), 16, 16, &config).unwrap();
+        let masked_count = mask.iter().filter(|&&v| v).count();
+        let expected = (0..pixels.len())
+            .filter(|&i| mask[i] && pixels[i] >= result.threshold)
+            .count() as f64
+            / masked_count as f64;
+        assert_eq!(result.pre_declump_foreground_fraction, expected);
+    }
+
+    #[test]
+    fn evaluate_thresholds_matches_a_full_identify_run_exactly() {
+        // Every candidate must report the identical threshold and
+        // pre-declump fraction a full identify_primary_objects run with
+        // the same config reports -- including threshold smoothing,
+        // correction clamping, and the Adaptive per-pixel path.
+        let mut pixels = vec![0.0f64; 24 * 24];
+        for row in 3..11 {
+            for col in 3..11 {
+                pixels[row * 24 + col] = 0.8;
+            }
+        }
+        for row in 14..22 {
+            for col in 14..22 {
+                pixels[row * 24 + col] = 0.6;
+            }
+        }
+        let candidates = [
+            IdentifyPrimaryObjectsConfig::default(),
+            IdentifyPrimaryObjectsConfig {
+                threshold_method: ThresholdMethod::Manual(0.5),
+                ..Default::default()
+            },
+            IdentifyPrimaryObjectsConfig {
+                threshold_smoothing_scale: 1.5,
+                ..Default::default()
+            },
+            IdentifyPrimaryObjectsConfig {
+                threshold_correction_factor: 0.9,
+                threshold_range: (0.0, 0.7),
+                ..Default::default()
+            },
+            IdentifyPrimaryObjectsConfig {
+                threshold_scope: ThresholdScope::Adaptive { window_size: 8 },
+                ..Default::default()
+            },
+        ];
+        let evaluations = evaluate_thresholds(&pixels, None, None, 24, 24, &candidates).unwrap();
+        assert_eq!(evaluations.len(), candidates.len());
+        for (evaluation, config) in evaluations.iter().zip(candidates.iter()) {
+            let full = identify_primary_objects(&pixels, None, None, 24, 24, config).unwrap();
+            assert_eq!(evaluation.threshold, full.threshold);
+            assert_eq!(
+                evaluation.pre_declump_foreground_fraction,
+                full.pre_declump_foreground_fraction
+            );
+        }
+        assert_eq!(
+            evaluations.iter().map(|e| e.index).collect::<Vec<_>>(),
+            (0..candidates.len()).collect::<Vec<_>>()
+        );
     }
 }
 

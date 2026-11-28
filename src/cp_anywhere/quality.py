@@ -22,6 +22,23 @@ The ``Intensity_*`` metrics (median, robust dispersion, extreme
 quantiles, a simple background estimate, and the near-zero pixel
 fraction) are new to this module -- they are not CellProfiler
 measurements and carry no CellProfiler-parity claim.
+
+The ``Threshold_ForegroundFraction_*`` metric (and the structural
+degeneracy fail it feeds) is likewise new and non-CellProfiler: for each
+channel it re-runs this project's oracle-verified
+``identify_primary_objects`` default path -- global two-class Otsu with
+no hole filling, declumping, watershed, or size filtering -- and keeps
+only the raw pre-declump thresholded-mask area fraction (see
+:attr:`cp_anywhere.SegmentationResult.pre_declump_foreground_fraction`).
+Exactly ``1.0`` means thresholding left no background at all inside the
+mask (e.g. a perfectly flat image, or a tile where a single global
+Otsu-family threshold swallows ~100% of the area, as observed on real
+tiles from BioImage Archive S-BIAD3027 and S-BIAD1735); any later
+declump/watershed pass then fragments one undifferentiated blob and can
+pass count and size checks while being structurally meaningless. That
+all-foreground condition is a structural ``fail`` because it is
+objective (no invented cutoff); the fraction metric is also reported so
+callers can gate softer gradations with their own calibrated bounds.
 """
 
 from __future__ import annotations
@@ -34,6 +51,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .cppipe import CppipeError, FlagCriterion, FlagImageStep, ImageFlag, load_pipeline
+from .segment import identify_primary_objects
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -274,7 +292,22 @@ def _channel_metrics(name: str, array: np.ndarray, blur_scale: int) -> dict[str,
         array.dtype == np.float32,
     )
     metrics.update(_intensity_statistics(name, pixels))
+    metrics.update(_threshold_statistics(name, array))
     return metrics
+
+
+def _threshold_statistics(name: str, array: np.ndarray) -> dict[str, float]:
+    """The raw pre-declump thresholded-mask fraction of the channel's own
+    default (global two-class Otsu, nothing else) threshold pass.
+
+    The fraction is objective degeneracy evidence (exactly ``1.0`` = no
+    background at all), not a calibrated quality bound; callers gate
+    gradations themselves with the reported metric.
+    """
+    result = identify_primary_objects(np.asarray(array))
+    return {
+        f"Threshold_ForegroundFraction_{name}": (result.pre_declump_foreground_fraction)
+    }
 
 
 def assess_image(
@@ -289,8 +322,21 @@ def assess_image(
         return ImageQualityReport(image_id, Status.FAIL, {}, {}, tuple(structural))
 
     metrics: dict[str, float] = {}
+    degenerate: list[Reason] = []
     for name, value in images.items():
-        metrics.update(_channel_metrics(name, np.asarray(value), profile.blur_scale))
+        array = np.asarray(value)
+        metrics.update(_channel_metrics(name, array, profile.blur_scale))
+        fraction = metrics[f"Threshold_ForegroundFraction_{name}"]
+        if fraction >= 1.0:
+            degenerate.append(
+                Reason(
+                    "structural",
+                    f"channel {name!r}'s default Otsu threshold classifies every "
+                    "pixel as foreground (Threshold_ForegroundFraction == 1.0), "
+                    "leaving no background for classical segmentation to "
+                    "separate",
+                )
+            )
 
     try:
         results, skip = FlagImageStep((profile.flag,)).evaluate(metrics)
@@ -300,12 +346,17 @@ def assess_image(
         )
 
     failed = {name: bool(value) for name, value in results.items()}
-    reasons = tuple(
-        Reason("calibrated", f"{name} failed its configured bound")
-        for name, value in failed.items()
-        if value
+    reasons = (
+        *degenerate,
+        *(
+            Reason("calibrated", f"{name} failed its configured bound")
+            for name, value in failed.items()
+            if value
+        ),
     )
-    status = Status.FAIL if (skip or any(failed.values())) else Status.PASS
+    status = (
+        Status.FAIL if (skip or any(failed.values()) or degenerate) else Status.PASS
+    )
     return ImageQualityReport(image_id, status, metrics, failed, reasons)
 
 

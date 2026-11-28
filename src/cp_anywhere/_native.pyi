@@ -98,6 +98,13 @@ def identify_primary_objects(
     maxima_suppression_size: float | None = ...,
     low_resolution_maxima: bool = ...,
 ) -> dict[str, Any]: ...
+def evaluate_thresholds(
+    pixels: np.ndarray,
+    rows: int,
+    cols: int,
+    mask: np.ndarray | None = ...,
+    configs: list[dict[str, Any]] = ...,
+) -> list[dict[str, Any]]: ...
 def identify_secondary_objects(
     image: np.ndarray,
     rows: int,

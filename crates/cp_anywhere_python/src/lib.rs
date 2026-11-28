@@ -166,6 +166,175 @@ fn measure<'py>(
     Ok(root)
 }
 
+#[pyfunction]
+#[pyo3(signature = (pixels, rows, cols, mask=None, configs=vec![]))]
+fn evaluate_thresholds<'py>(
+    py: Python<'py>,
+    pixels: PyReadonlyArrayDyn<'py, f64>,
+    rows: usize,
+    cols: usize,
+    mask: Option<PyReadonlyArrayDyn<'py, bool>>,
+    configs: Vec<Bound<'py, PyDict>>,
+) -> PyResult<Vec<Bound<'py, PyDict>>> {
+    use cp_anywhere::segmentation::{
+        build_config, evaluate_thresholds as core_evaluate, ConfigParams,
+    };
+
+    let pixels_slice = pixels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("pixels must be C-contiguous"))?;
+    let mask_slice = mask
+        .as_ref()
+        .map(|array| {
+            array
+                .as_slice()
+                .map_err(|_| PyValueError::new_err("mask must be C-contiguous"))
+        })
+        .transpose()?;
+    let params: Vec<ConfigParams> = configs
+        .iter()
+        .map(config_params_from_dict)
+        .collect::<PyResult<_>>()?;
+    let candidates: Vec<cp_anywhere::segmentation::IdentifyPrimaryObjectsConfig> = params
+        .iter()
+        .map(build_config)
+        .collect::<Result<_, _>>()
+        .map_err(PyValueError::new_err)?;
+    let evaluations = core_evaluate(pixels_slice, None, mask_slice, rows, cols, &candidates)
+        .map_err(PyValueError::new_err)?;
+    evaluations
+        .into_iter()
+        .map(|evaluation| {
+            let root = PyDict::new(py);
+            root.set_item("index", evaluation.index)?;
+            root.set_item("threshold", evaluation.threshold)?;
+            root.set_item(
+                "pre_declump_foreground_fraction",
+                evaluation.pre_declump_foreground_fraction,
+            )?;
+            Ok(root)
+        })
+        .collect()
+}
+
+/// One threshold candidate for `evaluate_thresholds`: a dict whose keys
+/// mirror `ConfigParams`' threshold-relevant field names (the same
+/// strings `build_config` maps; declump/watershed settings are ignored
+/// by the threshold stage). Missing keys use `ConfigParams`' own
+/// defaults, exactly like the WASM binding's `config_json` objects.
+fn config_params_from_dict(
+    dict: &Bound<'_, PyDict>,
+) -> PyResult<cp_anywhere::segmentation::ConfigParams> {
+    use cp_anywhere::segmentation::ConfigParams;
+
+    let mut params = ConfigParams::default();
+    let mut set = |name: &str, value: &Bound<'_, PyAny>| -> PyResult<()> {
+        match name {
+            "threshold_method" => {
+                params.threshold_method = value
+                    .extract::<String>()
+                    .map_err(|_| PyValueError::new_err("threshold_method must be a string"))?;
+            }
+            "threshold_value" => {
+                params.threshold_value = value.extract::<Option<f64>>().map_err(|_| {
+                    PyValueError::new_err("threshold_value must be a float or None")
+                })?;
+            }
+            "threshold_correction_factor" => {
+                params.threshold_correction_factor = value.extract::<f64>().map_err(|_| {
+                    PyValueError::new_err("threshold_correction_factor must be a float")
+                })?;
+            }
+            "threshold_range" => {
+                let (min, max): (f64, f64) = value
+                    .extract()
+                    .map_err(|_| PyValueError::new_err("threshold_range must be (min, max)"))?;
+                params.threshold_range = (min, max);
+            }
+            "threshold_smoothing_scale" => {
+                params.threshold_smoothing_scale = value.extract::<f64>().map_err(|_| {
+                    PyValueError::new_err("threshold_smoothing_scale must be a float")
+                })?;
+            }
+            "assign_middle_to_foreground" => {
+                params.assign_middle_to_foreground =
+                    value.extract::<Option<bool>>().map_err(|_| {
+                        PyValueError::new_err("assign_middle_to_foreground must be a bool or None")
+                    })?;
+            }
+            "robust_background_lower_outlier_fraction" => {
+                params.robust_background_lower_outlier_fraction =
+                    value.extract::<f64>().map_err(|_| {
+                        PyValueError::new_err(
+                            "robust_background_lower_outlier_fraction must be a float",
+                        )
+                    })?;
+            }
+            "robust_background_upper_outlier_fraction" => {
+                params.robust_background_upper_outlier_fraction =
+                    value.extract::<f64>().map_err(|_| {
+                        PyValueError::new_err(
+                            "robust_background_upper_outlier_fraction must be a float",
+                        )
+                    })?;
+            }
+            "robust_background_averaging_method" => {
+                params.robust_background_averaging_method =
+                    value.extract::<Option<String>>().map_err(|_| {
+                        PyValueError::new_err(
+                            "robust_background_averaging_method must be a string or None",
+                        )
+                    })?;
+            }
+            "robust_background_variance_method" => {
+                params.robust_background_variance_method =
+                    value.extract::<Option<String>>().map_err(|_| {
+                        PyValueError::new_err(
+                            "robust_background_variance_method must be a string or None",
+                        )
+                    })?;
+            }
+            "robust_background_number_of_deviations" => {
+                params.robust_background_number_of_deviations =
+                    value.extract::<f64>().map_err(|_| {
+                        PyValueError::new_err(
+                            "robust_background_number_of_deviations must be a float",
+                        )
+                    })?;
+            }
+            "log_transform" => {
+                params.log_transform = value
+                    .extract::<bool>()
+                    .map_err(|_| PyValueError::new_err("log_transform must be a bool"))?;
+            }
+            "threshold_scope" => {
+                params.threshold_scope = value.extract::<Option<String>>().map_err(|_| {
+                    PyValueError::new_err("threshold_scope must be a string or None")
+                })?;
+            }
+            "adaptive_window_size" => {
+                params.adaptive_window_size = value
+                    .extract::<usize>()
+                    .map_err(|_| PyValueError::new_err("adaptive_window_size must be an int"))?;
+            }
+            other => {
+                return Err(PyValueError::new_err(format!(
+                    "unsupported threshold-candidate key: {other} (declump/watershed and \
+                     other non-threshold settings do not affect the threshold stage)"
+                )));
+            }
+        }
+        Ok(())
+    };
+    for (name, value) in dict.iter() {
+        let name = name
+            .extract::<String>()
+            .map_err(|_| PyValueError::new_err("candidate keys must be strings"))?;
+        set(&name, &value)?;
+    }
+    Ok(params)
+}
+
 #[allow(clippy::too_many_arguments)]
 #[pyfunction]
 #[pyo3(signature = (
@@ -307,6 +476,10 @@ fn identify_primary_objects<'py>(
         None => root.set_item("threshold_map", py.None())?,
     }
     root.set_item("guide_threshold", result.guide_threshold)?;
+    root.set_item(
+        "pre_declump_foreground_fraction",
+        result.pre_declump_foreground_fraction,
+    )?;
     Ok(root)
 }
 
@@ -804,6 +977,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
         module
     )?)?;
     module.add_function(wrap_pyfunction!(measure, module)?)?;
+    module.add_function(wrap_pyfunction!(evaluate_thresholds, module)?)?;
     module.add_function(wrap_pyfunction!(identify_primary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(identify_secondary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(identify_tertiary_objects, module)?)?;

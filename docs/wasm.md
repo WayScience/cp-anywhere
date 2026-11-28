@@ -113,6 +113,16 @@ per-object feature output, so JSON-encoding them would be wasteful.
 a plain array) kept for parity with `measureJson`, for debugging/small
 inputs without constructing a typed array by hand.
 
+`SegmentationResult` also exposes `preDeclumpForegroundFraction` -- the
+same raw pre-declump thresholded-mask area fraction the Python binding
+carries (see `docs/segmentation-coverage.md`'s "Threshold degeneracy
+diagnostics"). For threshold-only parameter search,
+`evaluateThresholds(pixels, rows, cols, mask, configs_json)` evaluates a
+JSON array of threshold candidates in one call -- each candidate reports
+exactly the threshold and fraction a full segmentation run with that
+candidate's threshold settings would report, with no labeling, so no
+JSON-encoding concern applies there.
+
 `examples/zarr-onnx-duckdb` demonstrates this chained into a full
 Zarr -> segmentation -> measurement -> Parquet pipeline in a real
 browser (see `docs/browser-integration.md`) -- this is the shape a

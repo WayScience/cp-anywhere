@@ -11,7 +11,7 @@ dashboard.
 
 ## Cross-target verification status
 
-Both native Rust/Python and the WASM (browser) build pass all 100
+Both native Rust/Python and the WASM (browser) build pass all 104
 fixtures exactly (see `docs/wasm.md` for the WASM-specific run and its
 one documented tolerance exception, identical to the one below).
 
@@ -35,7 +35,7 @@ one documented tolerance exception, identical to the one below).
 pinned CellProfiler 4.2.8 oracle** — not assumed correct by code
 inspection. `tests/segmentation/test_reference_alignment.py` replays
 `scripts/segmentation/generate_reference.py`'s real-CellProfiler output
-against `cp_anywhere.identify_primary_objects` on 100 fixture cases
+against `cp_anywhere.identify_primary_objects` on 104 fixture cases
 (`fixtures/segmentation/`), spanning synthetic edge cases and two
 independent real microscopy datasets (BBBC007, real_cell_cc0). No
 fixture has a silent fallback or relaxed tolerance beyond the one
@@ -48,6 +48,50 @@ from a `float32`-vs-`float64` pixel-precision difference that a full
 pipeline rewrite was tried and reverted for (see
 `spec/segmentation-modules.md`'s "Adaptive (local) thresholding"
 section). Object labels are unaffected in every case.
+
+## Threshold degeneracy diagnostics
+
+`SegmentationResult` also carries `pre_declump_foreground_fraction`
+(exposed by the Python and WASM bindings, and as
+`preDeclumpForegroundFraction` in JS): the raw pre-declump
+thresholded-mask area fraction, over the mask (the whole image when no
+mask is given). This is a diagnostic field only -- it never affects
+labels. Exactly `1.0` means thresholding left no background at all: on
+real BioImage Archive S-BIAD3027 and S-BIAD1735 tiles a single global
+Otsu-family threshold classifies ~100% of the tile as foreground, and
+every declump/watershed combination then fragments that one blob into
+plausible-looking pieces that pass count and size-uniformity checks
+while being structurally meaningless (note that watershed conserves
+pixel count, so total foreground area stays ~100% whether or not the
+split is meaningful -- area totals alone can never catch this).
+
+Regression tests pin the synthetic perfectly-flat-image edge case and
+the masked-denominator behavior in `tests/segmentation/test_threshold_degeneracy.py`
+and the Rust suite; the same signal backs Stage-0's automatic
+all-foreground fail in `cp_anywhere.quality` (see `docs/autosegment.md`)
+and AutoSegment's Stage-2 hard constraints (watershed conserves pixel
+count, so the final labels' own counts and area statistics cannot
+distinguish a meaningful split from fragments of one blob -- the
+root-cause fraction can), and every classical candidate's stats carry
+per-object shape summary statistics (`nuclei_shape`, from
+`cp_anywhere.object_shape_summary`) for any caller-side scoring.
+
+The oracle fixture set now pins the degenerate pattern itself:
+`synthetic_degenerate_flat_midgray_otsu` / `_declump` (a constant tile
+thresholds to one object covering the entire image -- object_count 1
+with or without declumping, exactly the plausible-looking result real
+S-BIAD3027/S-BIAD1735 tiles produce -- while the fraction reports no
+background at all) and `synthetic_degenerate_bright_dominant_tile_otsu`
+(the near-degenerate real-texture variant, fraction > 0.99). Real
+S-BIAD tiles are deliberately not shipped here (data provenance); the
+synthetic cases pin the same behavior deterministically.
+
+Threshold parameter search can reuse one pixel pass across candidates
+with `cp_anywhere.evaluate_thresholds` (Python) /
+`evaluateThresholds` (WASM): each candidate reports exactly the
+threshold and pre-declump fraction a full segmentation run with that
+candidate's threshold settings would report, verified per-fixture in
+`tests/segmentation/test_reference_alignment.py`.
 
 ## Chaining into measurement
 

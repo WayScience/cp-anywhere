@@ -42,14 +42,26 @@ profile (e.g. no built-in `"cell-painting"` profile) -- supply your own.
 Metrics reuse this project's own `MeasureImageQuality` kernel
 (`ImageQuality_*`, already verified against CellProfiler 4.2.8) plus a
 few new, non-CellProfiler `Intensity_*` robust statistics (median, MAD,
-extreme quantiles, a simple background estimate, near-zero fraction).
-Every image gets `pass`, `review`, or `fail`:
+extreme quantiles, a simple background estimate, near-zero fraction),
+plus `Threshold_ForegroundFraction_*`: each channel's raw pre-declump
+thresholded-mask area fraction from one default `identify_primary_objects`
+pass (global two-class Otsu, nothing else). Every image gets `pass`,
+`review`, or `fail`:
 
 - **fail**: a structural problem (missing/non-2D/wrong-dtype/non-finite
-  channel), or a configured bound was outside range.
+  channel), a channel whose default Otsu threshold classifies every pixel
+  as foreground (`Threshold_ForegroundFraction == 1.0` -- no background
+  left, so any declump/watershed split is fragments of one
+  undifferentiated blob; seen on real S-BIAD3027 and S-BIAD1735 tiles),
+  or a configured bound was outside range.
 - **review**: the profile needed a channel or measurement the caller
   did not supply -- ambiguous, not confidently bad.
 - **pass**: every configured criterion was satisfied.
+
+The all-foreground fail is objective (no invented cutoff). The fraction
+itself is in every report's `metrics`, so callers who want a stricter
+gate (e.g. reject above 0.98) can add their own calibrated criterion or
+inspect the value directly.
 
 `review` images need a recorded override (`QualityGateResult.accept_overrides`)
 to enter AutoSegment's selection; `fail` images never enter automatic
@@ -80,8 +92,14 @@ result.report("report.html")  # Stage 4, self-contained and offline
 passed its hard constraints, or the tuned configuration did not hold up
 on the held-out check). Stage 2's random search is seeded and
 reproducible: the same `seed` and inputs always pick the same
-parameters. Hard constraints reject a trial with no nuclei, an empty or
-near-total whole-cell mask, or a nucleus with no matching cell.
+parameters. Hard constraints reject a trial with no nuclei, a
+degenerate nuclei threshold (every pixel foreground before declumping
+-- see the Stage 0 gate above), an empty or near-total whole-cell mask,
+or a nucleus with no matching cell. Every candidate's per-image stats
+also carry `nuclei_shape` (per-object solidity/extent/eccentricity
+summaries from `cp_anywhere.object_shape_summary`) and the classical
+pipeline's `pre_declump_foreground_fraction`, as caller-inspectable
+diagnostics with no built-in cutoffs.
 
 The accepted images are split into a tuning set and a held-out set.
 Search and screening run only on the tuning images; after tuning, the
