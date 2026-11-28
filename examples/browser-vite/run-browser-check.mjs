@@ -57,7 +57,29 @@ async function main() {
     const errors = [];
     page.on("pageerror", (error) => errors.push(String(error)));
     await page.goto("http://127.0.0.1:4174/");
-    await page.waitForFunction("window.__CP_ANYWHERE_DONE__ === true", { timeout: 30000 });
+    // The full parity -> segmentation -> benchmark chain runs on real
+    // fixtures; keep the deadline generous (it is an acceptance check,
+    // not a latency benchmark) so slow CI runners do not flake.
+    const timeoutMs = Number(
+      process.env.CP_ANYWHERE_BROWSER_CHECK_TIMEOUT_MS ?? 300000,
+    );
+    try {
+      // Playwright's signature is waitForFunction(fn, arg, options) --
+      // pass the options in the third slot or the timeout is ignored.
+      await page.waitForFunction(
+        "window.__CP_ANYWHERE_DONE__ === true",
+        undefined,
+        { timeout: timeoutMs },
+      );
+    } catch (error) {
+      const status = await page
+        .textContent("#status")
+        .catch(() => "<no status element>");
+      throw new Error(
+        `browser check did not finish within ${timeoutMs} ms; #status: ${status}`,
+        { cause: error },
+      );
+    }
     const results = await page.evaluate(() => window.__CP_ANYWHERE_RESULTS__);
     const status = await page.textContent("#status");
     const environment = await page.evaluate(() => ({

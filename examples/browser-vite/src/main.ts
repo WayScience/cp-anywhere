@@ -46,9 +46,14 @@ async function main(): Promise<void> {
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
   worker.onerror = (event: ErrorEvent) => {
     if (statusEl) statusEl.textContent = `worker error: ${event.message}`;
+    // Fail fast the same way a worker_error message does, so the
+    // browser check surfaces the real failure instead of waiting out
+    // its whole timeout.
+    window.__CP_ANYWHERE_DONE__ = true;
   };
   worker.onmessageerror = (event: MessageEvent) => {
     if (statusEl) statusEl.textContent = `worker message error: ${String(event.data)}`;
+    window.__CP_ANYWHERE_DONE__ = true;
   };
   const fixtures = await allFixtureNames();
   const segmentationFixtures = await allSegmentationFixtureNames();
