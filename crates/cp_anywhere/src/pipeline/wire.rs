@@ -135,6 +135,9 @@ impl RunResult {
                         "threshold": float(result.threshold),
                         "threshold_map": result.threshold_map.as_deref().map(floats),
                         "guide_threshold": result.guide_threshold.map(float),
+                        "pre_declump_foreground_fraction": float(
+                            result.pre_declump_foreground_fraction,
+                        ),
                     }),
                 )
             })

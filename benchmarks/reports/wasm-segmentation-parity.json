@@ -1,10 +1,10 @@
 {
   "reference": "CellProfiler 4.2.8",
   "engine": "cp-anywhere WASM identifyPrimaryObjects (Playwright Chromium, real worker)",
-  "fixtures_checked": 100,
-  "fixtures_declared": 100,
+  "fixtures_checked": 104,
+  "fixtures_declared": 104,
   "missing_fixtures": [],
-  "passed": 100,
+  "passed": 104,
   "failed": 0,
   "rows": [
     {
@@ -1106,6 +1106,50 @@
       "actual_object_count": 1,
       "expected_threshold": 0.001,
       "actual_threshold": 0.001
+    },
+    {
+      "fixture": "synthetic_declump_shape_propagate_empty_field",
+      "status": "pass",
+      "labels_match": true,
+      "object_count_match": true,
+      "threshold_match": true,
+      "expected_object_count": 0,
+      "actual_object_count": 0,
+      "expected_threshold": 0.0,
+      "actual_threshold": 0
+    },
+    {
+      "fixture": "synthetic_degenerate_flat_midgray_otsu",
+      "status": "pass",
+      "labels_match": true,
+      "object_count_match": true,
+      "threshold_match": true,
+      "expected_object_count": 1,
+      "actual_object_count": 1,
+      "expected_threshold": 0.49803921580314636,
+      "actual_threshold": 0.4980392156862745
+    },
+    {
+      "fixture": "synthetic_degenerate_flat_midgray_declump",
+      "status": "pass",
+      "labels_match": true,
+      "object_count_match": true,
+      "threshold_match": true,
+      "expected_object_count": 1,
+      "actual_object_count": 1,
+      "expected_threshold": 0.49803921580314636,
+      "actual_threshold": 0.4980392156862745
+    },
+    {
+      "fixture": "synthetic_degenerate_bright_dominant_tile_otsu",
+      "status": "pass",
+      "labels_match": true,
+      "object_count_match": true,
+      "threshold_match": true,
+      "expected_object_count": 1,
+      "actual_object_count": 1,
+      "expected_threshold": 0.13613015413284302,
+      "actual_threshold": 0.13613014515144578
     }
   ]
 }
