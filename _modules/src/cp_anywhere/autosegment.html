@@ -435,6 +435,7 @@
     <span class="n">identify_primary_objects</span><span class="p">,</span>
     <span class="n">identify_secondary_objects</span><span class="p">,</span>
     <span class="n">identify_tertiary_objects</span><span class="p">,</span>
+    <span class="n">object_shape_summary</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
@@ -628,6 +629,13 @@
             <span class="s2">&quot;cells&quot;</span><span class="p">:</span> <span class="n">_compartment_stats</span><span class="p">(</span><span class="n">secondary</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span>
             <span class="s2">&quot;cytoplasm&quot;</span><span class="p">:</span> <span class="n">_compartment_stats</span><span class="p">(</span><span class="n">tertiary</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span>
         <span class="p">}</span>
+        <span class="c1"># Watershed conserves pixel count, so no area/count statistic of</span>
+        <span class="c1"># the *final* labels can distinguish a meaningful split from</span>
+        <span class="c1"># fragments of one undifferentiated blob -- keep the root-cause</span>
+        <span class="c1"># signal instead (see SegmentationResult&#39;s field docs).</span>
+        <span class="n">stats</span><span class="p">[</span><span class="s2">&quot;nuclei&quot;</span><span class="p">][</span><span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">primary</span><span class="o">.</span><span class="n">pre_declump_foreground_fraction</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="n">SegmentationOutcome</span><span class="p">(</span>
             <span class="n">nuclei</span><span class="o">=</span><span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span>
             <span class="n">cells</span><span class="o">=</span><span class="n">secondary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span>
@@ -1045,6 +1053,18 @@
     <span class="n">failures</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;nuclei&quot;</span><span class="p">][</span><span class="s2">&quot;object_count&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;no nuclei detected&quot;</span><span class="p">)</span>
+    <span class="c1"># A degenerate threshold (no background left before declumping) makes</span>
+    <span class="c1"># every later count/size/coverage statistic plausible-looking but</span>
+    <span class="c1"># structurally meaningless -- watershed conserves pixel count, so</span>
+    <span class="c1"># area-based checks alone can never catch it. This is the</span>
+    <span class="c1"># root-cause signal, not an invented cutoff.</span>
+    <span class="n">fraction</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;nuclei&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">fraction</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">fraction</span> <span class="o">&gt;=</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">&quot;nuclei threshold left no background (every pixel is foreground &quot;</span>
+            <span class="s2">&quot;before declumping; the resulting split is meaningless fragments &quot;</span>
+            <span class="s2">&quot;of one blob)&quot;</span>
+        <span class="p">)</span>
     <span class="n">coverage</span> <span class="o">=</span> <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;cells&quot;</span><span class="p">][</span><span class="s2">&quot;coverage_fraction&quot;</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">coverage</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
         <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;whole-cell mask is empty&quot;</span><span class="p">)</span>
@@ -1155,6 +1175,11 @@
     <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span> <span class="ow">in</span> <span class="n">sample</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
         <span class="n">outcome</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span>
+        <span class="c1"># Per-object shape statistics ride along with every candidate&#39;s</span>
+        <span class="c1"># stats (for all pipelines, on their own nuclei labels): a</span>
+        <span class="c1"># diagnostic for auto-selection logic that wants to penalize</span>
+        <span class="c1"># scattered irregular slivers, with no built-in cutoff.</span>
+        <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;nuclei_shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">object_shape_summary</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">nuclei</span><span class="p">)</span>
         <span class="n">runtime_seconds</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span>
         <span class="n">problems</span> <span class="o">=</span> <span class="n">_hard_constraint_failures</span><span class="p">(</span><span class="n">outcome</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">max_field_seconds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">runtime_seconds</span> <span class="o">&gt;</span> <span class="n">max_field_seconds</span><span class="p">:</span>

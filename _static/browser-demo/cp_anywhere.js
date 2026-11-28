@@ -129,6 +129,21 @@ export class SegmentationResult {
         return ret >>> 0;
     }
     /**
+     * Fraction of the mask (the whole image when no mask is given)
+     * classified as foreground by the raw pre-declump threshold
+     * comparison -- before hole filling, declumping, watershed, or any
+     * filtering. Exactly `1.0` means thresholding left no background at
+     * all (e.g. a perfectly flat image), so any later declump/watershed
+     * split is fragments of one undifferentiated blob. Diagnostic only;
+     * it never affects labels. Matches the Python binding's
+     * `pre_declump_foreground_fraction`.
+     * @returns {number}
+     */
+    get preDeclumpForegroundFraction() {
+        const ret = wasm.segmentationresult_preDeclumpForegroundFraction(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @returns {Uint32Array}
      */
     get smallRemovedLabels() {
@@ -266,6 +281,48 @@ export function compile_cppipe(text) {
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
+}
+
+/**
+ * Evaluate several threshold candidates in one call without any
+ * labeling, declumping, watershed, or filtering -- the cheap pre-filter
+ * auto-style consumers need when every full segmentation run differs
+ * only in its threshold settings. Matches the Python binding's
+ * `evaluate_thresholds`. `configs_json` is a JSON **array** of config
+ * objects (each the same shape `identifyPrimaryObjects`'s
+ * `config_json` takes; only the threshold-relevant fields are read and
+ * missing fields use CellProfiler-equivalent defaults). The result is a
+ * JSON array, in the candidates' order, of
+ * `{index, threshold, preDeclumpForegroundFraction}` objects.
+ * @param {Float64Array | number[]} pixels
+ * @param {number} rows
+ * @param {number} cols
+ * @param {Uint8Array | number[] | null | undefined} mask
+ * @param {string} configs_json
+ * @returns {any}
+ */
+export function evaluateThresholds(pixels, rows, cols, mask, configs_json) {
+    const val4 = +rows;
+    const val5 = +cols;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(configs_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.evaluateThresholds(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
 }
 
 /**

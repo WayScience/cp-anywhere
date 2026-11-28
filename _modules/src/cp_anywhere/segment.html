@@ -407,8 +407,12 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 
 <span class="n">_MIN_DIAMETER_DEFAULT</span> <span class="o">=</span> <span class="mf">0.0</span>
 <span class="n">_MAX_DIAMETER_DEFAULT</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;inf&quot;</span><span class="p">)</span>
@@ -445,7 +449,17 @@
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Corrected 2D Adaptive threshold array; None for Global thresholding.&quot;&quot;&quot;</span>
 
     <span class="n">guide_threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Corrected global guide used to constrain Adaptive thresholds.&quot;&quot;&quot;</span></div>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Corrected global guide used to constrain Adaptive thresholds.&quot;&quot;&quot;</span>
+
+    <span class="n">pre_declump_foreground_fraction</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fraction of the mask (the whole image when no mask is given)</span>
+<span class="sd">    classified as foreground by the raw pre-declump threshold comparison</span>
+<span class="sd">    -- before hole filling, declumping, watershed, or any filtering.</span>
+<span class="sd">    Exactly ``1.0`` means thresholding left no background at all (e.g. a</span>
+<span class="sd">    perfectly flat image), so any later declump/watershed split is</span>
+<span class="sd">    fragments of one undifferentiated blob regardless of the resulting</span>
+<span class="sd">    object counts or size statistics. Diagnostic only; it never affects</span>
+<span class="sd">    labels.&quot;&quot;&quot;</span></div>
 
 
 
@@ -737,7 +751,263 @@
             <span class="k">else</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;threshold_map&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
         <span class="p">),</span>
         <span class="n">guide_threshold</span><span class="o">=</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;guide_threshold&quot;</span><span class="p">],</span>
+        <span class="n">pre_declump_foreground_fraction</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">]),</span>
     <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="evaluate_thresholds">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.evaluate_thresholds">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_thresholds</span><span class="p">(</span>
+    <span class="n">image</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="s2">&quot;Sequence[Mapping[str, object]]&quot;</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">mask</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rescale</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate several threshold candidates against one image in one</span>
+<span class="sd">    call, without any labeling, declumping, watershed, or filtering.</span>
+
+<span class="sd">    This is the cheap pre-filter for auto-style callers whose full</span>
+<span class="sd">    :func:`identify_primary_objects` runs differ only in their threshold</span>
+<span class="sd">    settings: every candidate runs the exact same threshold stage the</span>
+<span class="sd">    full pipeline would (log transform, correction/clamping, Adaptive</span>
+<span class="sd">    blending, comparison smoothing), so each result&#39;s ``threshold`` and</span>
+<span class="sd">    ``pre_declump_foreground_fraction`` are exactly what a full run with</span>
+<span class="sd">    that candidate&#39;s settings would report.</span>
+
+<span class="sd">    ``candidates`` is a sequence of dicts, each naming the same keyword</span>
+<span class="sd">    arguments :func:`identify_primary_objects` takes for its threshold</span>
+<span class="sd">    behavior -- ``threshold``, ``threshold_correction_factor``,</span>
+<span class="sd">    ``threshold_range``, ``threshold_smoothing_scale``,</span>
+<span class="sd">    ``assign_middle_to_foreground``, the ``robust_background_*`` knobs,</span>
+<span class="sd">    ``log_transform``, ``threshold_scope``, ``adaptive_window_size`` --</span>
+<span class="sd">    with the same defaults when a key is omitted. ``threshold=&#39;otsu_integer&#39;``</span>
+<span class="sd">    is not supported (the batch schema carries no per-candidate integer</span>
+<span class="sd">    pixel buffer); declump/watershed keys are rejected, since they never</span>
+<span class="sd">    affect the threshold stage. ``image``/``mask``/``rescale`` follow</span>
+<span class="sd">    :func:`identify_primary_objects`&#39;s own semantics, with one shared</span>
+<span class="sd">    ``rescale`` and ``mask`` across all candidates.</span>
+
+<span class="sd">    Returns a list, in candidate order, of</span>
+<span class="sd">    ``{&quot;index&quot;: int, &quot;threshold&quot;: float, &quot;pre_declump_foreground_fraction&quot;: float}``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">_native</span>
+
+    <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">_EXPECTED_NDIM</span> <span class="ow">or</span> <span class="mi">0</span> <span class="ow">in</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;image must be a nonempty 2D array&quot;</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span>
+
+    <span class="n">is_integer_dtype</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span>
+    <span class="k">if</span> <span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">:</span>
+        <span class="n">divisor</span> <span class="o">=</span> <span class="n">_rescale_divisor</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+        <span class="n">pixels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">/</span> <span class="n">divisor</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">pixels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+
+    <span class="n">mask_array</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">mask_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">mask_array</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;mask must have the image shape&quot;</span><span class="p">)</span>
+
+    <span class="n">candidate_list</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">candidate_list</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;candidates must be nonempty&quot;</span><span class="p">)</span>
+
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">_native</span><span class="o">.</span><span class="n">evaluate_thresholds</span><span class="p">(</span>
+        <span class="n">pixels</span><span class="p">,</span>
+        <span class="n">rows</span><span class="p">,</span>
+        <span class="n">cols</span><span class="p">,</span>
+        <span class="n">mask_array</span><span class="p">,</span>
+        <span class="p">[</span>
+            <span class="n">_candidate_to_native_config</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">rescale</span><span class="p">,</span> <span class="n">is_integer_dtype</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">candidate_list</span>
+        <span class="p">],</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">&quot;index&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;index&quot;</span><span class="p">]),</span>
+            <span class="s2">&quot;threshold&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;threshold&quot;</span><span class="p">]),</span>
+            <span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">]</span>
+            <span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">evaluation</span> <span class="ow">in</span> <span class="n">raw</span>
+    <span class="p">]</span></div>
+
+
+
+<span class="n">_CANDIDATE_FLOAT_KEYS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;threshold_correction_factor&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;threshold_smoothing_scale&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;robust_background_lower_outlier_fraction&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;robust_background_upper_outlier_fraction&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;robust_background_number_of_deviations&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_CANDIDATE_PASSTHROUGH_KEYS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;assign_middle_to_foreground&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;robust_background_averaging_method&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;robust_background_variance_method&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;threshold_scope&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_CANDIDATE_COERCED_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;log_transform&quot;</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="s2">&quot;adaptive_window_size&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_candidate_threshold_config</span><span class="p">(</span>
+    <span class="n">candidate</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">rescale</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">is_integer_dtype</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve one candidate&#39;s ``threshold`` into the native method/</span>
+<span class="sd">    value/range triple, with :func:`identify_primary_objects`&#39;s own</span>
+<span class="sd">    range default.&quot;&quot;&quot;</span>
+    <span class="n">threshold</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;threshold&quot;</span><span class="p">,</span> <span class="s2">&quot;otsu&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">threshold</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">int</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">threshold</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;threshold must be a string, float, or int&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">threshold</span> <span class="o">==</span> <span class="s2">&quot;otsu_integer&quot;</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+            <span class="s2">&quot;threshold=&#39;otsu_integer&#39; is not supported by evaluate_thresholds; &quot;</span>
+            <span class="s2">&quot;pre-convert the image yourself and pass a &#39;manual&#39; candidate&quot;</span>
+        <span class="p">)</span>
+    <span class="n">method</span><span class="p">,</span> <span class="n">value</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_resolve_threshold</span><span class="p">(</span>
+        <span class="n">threshold</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">rescale</span><span class="o">=</span><span class="n">rescale</span><span class="p">,</span> <span class="n">is_integer_dtype</span><span class="o">=</span><span class="n">is_integer_dtype</span>
+    <span class="p">)</span>
+    <span class="n">configured_range</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;threshold_range&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">configured_range</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">configured_range</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">configured_range</span><span class="p">,</span> <span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;threshold_range must be a (min, max) pair&quot;</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">range_min</span><span class="p">,</span> <span class="n">range_max</span> <span class="o">=</span> <span class="n">configured_range</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;threshold_range must be a (min, max) pair&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;threshold_method&quot;</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_value&quot;</span><span class="p">:</span> <span class="n">value</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_range&quot;</span><span class="p">:</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">range_min</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">range_max</span><span class="p">)),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_candidate_to_native_config</span><span class="p">(</span>
+    <span class="n">candidate</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">rescale</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">is_integer_dtype</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map one caller threshold candidate to the native binding&#39;s dict</span>
+<span class="sd">    schema, applying :func:`identify_primary_objects`&#39;s own defaults so</span>
+<span class="sd">    every candidate&#39;s threshold is exactly what a full run with those</span>
+<span class="sd">    threshold settings would compute.&quot;&quot;&quot;</span>
+    <span class="n">allowed</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;threshold&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_correction_factor&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_range&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_smoothing_scale&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;assign_middle_to_foreground&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;robust_background_lower_outlier_fraction&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;robust_background_upper_outlier_fraction&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;robust_background_averaging_method&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;robust_background_variance_method&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;robust_background_number_of_deviations&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;log_transform&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;threshold_scope&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;adaptive_window_size&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">&quot;each candidate must be a dict of threshold settings&quot;</span><span class="p">)</span>
+    <span class="n">unknown</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span> <span class="o">-</span> <span class="n">allowed</span>
+    <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;unsupported threshold-candidate keys: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">unknown</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="s2">&quot;(declump/watershed and other non-threshold settings do not &quot;</span>
+            <span class="s2">&quot;affect the threshold stage)&quot;</span>
+        <span class="p">)</span>
+    <span class="n">config</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">=</span> <span class="n">_candidate_threshold_config</span><span class="p">(</span>
+        <span class="n">candidate</span><span class="p">,</span> <span class="n">array</span><span class="p">,</span> <span class="n">rescale</span><span class="p">,</span> <span class="n">is_integer_dtype</span>
+    <span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_CANDIDATE_FLOAT_KEYS</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+            <span class="n">config</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">candidate</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">_CANDIDATE_PASSTHROUGH_KEYS</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+            <span class="n">config</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">candidate</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">coerce</span> <span class="ow">in</span> <span class="n">_CANDIDATE_COERCED_KEYS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">candidate</span><span class="p">:</span>
+            <span class="n">config</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">coerce</span><span class="p">(</span><span class="n">candidate</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">config</span>
+
+
+<span class="n">_SHAPE_SUMMARY_FEATURES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;solidity&quot;</span><span class="p">,</span> <span class="s2">&quot;extent&quot;</span><span class="p">,</span> <span class="s2">&quot;eccentricity&quot;</span><span class="p">)</span>
+<span class="n">_SHAPE_SUMMARY_STATS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;min&quot;</span><span class="p">,</span> <span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="s2">&quot;median&quot;</span><span class="p">,</span> <span class="s2">&quot;max&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="object_shape_summary">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.object_shape_summary">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">object_shape_summary</span><span class="p">(</span><span class="n">labels</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lightweight per-object shape statistics over one label array.</span>
+
+<span class="sd">    Reuses the project&#39;s oracle-verified ``MeasureObjectSizeShape``</span>
+<span class="sd">    kernel (the ``AreaShape_*`` columns, without Zernikes or advanced</span>
+<span class="sd">    moments) and reduces the three discriminative features to</span>
+<span class="sd">    ``{feature}_{min,mean,median,max}`` plus ``object_count`` -- all</span>
+<span class="sd">    ``0.0`` when the label array is empty. This is a summary</span>
+<span class="sd">    convenience, not a CellProfiler feature; callers gate on it with</span>
+<span class="sd">    their own calibrated bounds (it exists so any auto-selection logic</span>
+<span class="sd">    can penalize candidates that look like scattered irregular slivers</span>
+<span class="sd">    rather than round nucleus-shaped regions, which area/count</span>
+<span class="sd">    statistics alone cannot distinguish).</span>
+
+<span class="sd">    Filtered segmentation results may carry non-consecutive object IDs;</span>
+<span class="sd">    shape measurement requires consecutive IDs starting at 1 (matching</span>
+<span class="sd">    real CellProfiler&#39;s sparse-label rules), so this renumbers the</span>
+<span class="sd">    objects first -- renumbering preserves every per-object statistic</span>
+<span class="sd">    exactly.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure</span>
+
+    <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">_EXPECTED_NDIM</span> <span class="ow">or</span> <span class="mi">0</span> <span class="ow">in</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;labels must be a nonempty 2D array&quot;</span><span class="p">)</span>
+    <span class="n">zeros</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">stat</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">:</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">_SHAPE_SUMMARY_FEATURES</span>
+        <span class="k">for</span> <span class="n">stat</span> <span class="ow">in</span> <span class="n">_SHAPE_SUMMARY_STATS</span>
+    <span class="p">}</span>
+
+    <span class="n">present</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">present</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="p">(</span><span class="n">present</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">present</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;object_count&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="o">**</span><span class="n">zeros</span><span class="p">}</span>
+
+    <span class="c1"># Renumber to consecutive IDs starting at 1 (background stays 0).</span>
+    <span class="k">if</span> <span class="n">present</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">relabeled</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">present</span><span class="p">,</span> <span class="n">array</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">)</span>
+        <span class="n">object_count</span> <span class="o">=</span> <span class="n">present</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">relabeled</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">present</span><span class="p">,</span> <span class="n">array</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">)</span>
+        <span class="n">object_count</span> <span class="o">=</span> <span class="n">present</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">measure</span><span class="p">(</span>
+        <span class="p">{</span><span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)},</span>
+        <span class="p">{</span><span class="s2">&quot;Objects&quot;</span><span class="p">:</span> <span class="n">relabeled</span><span class="p">},</span>
+        <span class="n">families</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;object_size_shape&quot;</span><span class="p">,),</span>
+        <span class="n">size_shape_calculate_zernikes</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">summary</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;object_count&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">object_count</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">_SHAPE_SUMMARY_FEATURES</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Objects&quot;</span><span class="p">][</span><span class="sa">f</span><span class="s2">&quot;AreaShape_</span><span class="si">{</span><span class="n">feature</span><span class="o">.</span><span class="n">title</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">stat</span><span class="p">,</span> <span class="n">reducer</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">&quot;min&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;mean&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;median&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">&quot;max&quot;</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">),</span>
+        <span class="p">):</span>
+            <span class="n">summary</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">feature</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">stat</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">reducer</span><span class="p">(</span><span class="n">values</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">summary</span></div>
 
 
 

@@ -773,7 +773,12 @@ feature column (see <code class="xref py py-meth docutils literal notranslate"><
 use the corresponding CellProfiler modules as
 the compatibility oracle – see
 <a class="reference external" href="project-docs.html#segmentation-coverage-dashboard">segmentation coverage</a>
-for the declared scope and verification status.</p>
+for the declared scope and verification status. Threshold-only
+parameter search can use <code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.evaluate_thresholds()</span></code> (batch
+threshold evaluation with no labeling), and
+<code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.object_shape_summary()</span></code> reduces the oracle-verified
+<code class="docutils literal notranslate"><span class="pre">AreaShape_*</span></code> columns to per-object summary statistics for any label
+array.</p>
 <p id="module-src.cp_anywhere.segment">Object segmentation, implemented against CellProfiler 4.2.8’s
 <code class="docutils literal notranslate"><span class="pre">IdentifyPrimaryObjects</span></code> module (and the shared <code class="docutils literal notranslate"><span class="pre">Threshold</span></code> module it
 uses) as the compatibility oracle.</p>
@@ -831,7 +836,7 @@ with no manual conversion needed.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="src.cp_anywhere.segment.SegmentationResult">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.segment.</span></span><span class="sig-name descname"><span class="pre">SegmentationResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">small_removed_labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unedited_labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">object_count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold_map</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">guide_threshold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/src/cp_anywhere/segment.html#SegmentationResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.segment.SegmentationResult" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.segment.</span></span><span class="sig-name descname"><span class="pre">SegmentationResult</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">small_removed_labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unedited_labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">object_count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">threshold_map</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">ndarray</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">guide_threshold</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pre_declump_foreground_fraction</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">float</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/src/cp_anywhere/segment.html#SegmentationResult"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.segment.SegmentationResult" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Labels and diagnostics from one <a class="reference internal" href="#src.cp_anywhere.segment.identify_primary_objects" title="src.cp_anywhere.segment.identify_primary_objects"><code class="xref py py-func docutils literal notranslate"><span class="pre">identify_primary_objects()</span></code></a> call.</p>
 <dl class="py attribute">
@@ -850,6 +855,19 @@ with no manual conversion needed.</p>
 <dt class="sig sig-object py" id="src.cp_anywhere.segment.SegmentationResult.object_count">
 <span class="sig-name descname"><span class="pre">object_count</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><a class="headerlink" href="#src.cp_anywhere.segment.SegmentationResult.object_count" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="src.cp_anywhere.segment.SegmentationResult.pre_declump_foreground_fraction">
+<span class="sig-name descname"><span class="pre">pre_declump_foreground_fraction</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.0</span></span><a class="headerlink" href="#src.cp_anywhere.segment.SegmentationResult.pre_declump_foreground_fraction" title="Link to this definition">#</a></dt>
+<dd><p>Fraction of the mask (the whole image when no mask is given)
+classified as foreground by the raw pre-declump threshold comparison
+– before hole filling, declumping, watershed, or any filtering.
+Exactly <code class="docutils literal notranslate"><span class="pre">1.0</span></code> means thresholding left no background at all (e.g. a
+perfectly flat image), so any later declump/watershed split is
+fragments of one undifferentiated blob regardless of the resulting
+object counts or size statistics. Diagnostic only; it never affects
+labels.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="src.cp_anywhere.segment.SegmentationResult.small_removed_labels">
@@ -889,6 +907,34 @@ in the same units as the (possibly rescaled) pixels this was run on.</p>
 <span class="sig-name descname"><span class="pre">labels</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="headerlink" href="#src.cp_anywhere.segment.TertiaryObjectsResult.labels" title="Link to this definition">#</a></dt>
 <dd></dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.segment.evaluate_thresholds">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.segment.</span></span><span class="sig-name descname"><span class="pre">evaluate_thresholds</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">candidates</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">mask</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rescale</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">int</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/src/cp_anywhere/segment.html#evaluate_thresholds"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.segment.evaluate_thresholds" title="Link to this definition">#</a></dt>
+<dd><p>Evaluate several threshold candidates against one image in one
+call, without any labeling, declumping, watershed, or filtering.</p>
+<p>This is the cheap pre-filter for auto-style callers whose full
+<a class="reference internal" href="#src.cp_anywhere.segment.identify_primary_objects" title="src.cp_anywhere.segment.identify_primary_objects"><code class="xref py py-func docutils literal notranslate"><span class="pre">identify_primary_objects()</span></code></a> runs differ only in their threshold
+settings: every candidate runs the exact same threshold stage the
+full pipeline would (log transform, correction/clamping, Adaptive
+blending, comparison smoothing), so each result’s <code class="docutils literal notranslate"><span class="pre">threshold</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pre_declump_foreground_fraction</span></code> are exactly what a full run with
+that candidate’s settings would report.</p>
+<p><code class="docutils literal notranslate"><span class="pre">candidates</span></code> is a sequence of dicts, each naming the same keyword
+arguments <a class="reference internal" href="#src.cp_anywhere.segment.identify_primary_objects" title="src.cp_anywhere.segment.identify_primary_objects"><code class="xref py py-func docutils literal notranslate"><span class="pre">identify_primary_objects()</span></code></a> takes for its threshold
+behavior – <code class="docutils literal notranslate"><span class="pre">threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold_correction_factor</span></code>,
+<code class="docutils literal notranslate"><span class="pre">threshold_range</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold_smoothing_scale</span></code>,
+<code class="docutils literal notranslate"><span class="pre">assign_middle_to_foreground</span></code>, the <code class="docutils literal notranslate"><span class="pre">robust_background_*</span></code> knobs,
+<code class="docutils literal notranslate"><span class="pre">log_transform</span></code>, <code class="docutils literal notranslate"><span class="pre">threshold_scope</span></code>, <code class="docutils literal notranslate"><span class="pre">adaptive_window_size</span></code> –
+with the same defaults when a key is omitted. <code class="docutils literal notranslate"><span class="pre">threshold='otsu_integer'</span></code>
+is not supported (the batch schema carries no per-candidate integer
+pixel buffer); declump/watershed keys are rejected, since they never
+affect the threshold stage. <code class="docutils literal notranslate"><span class="pre">image</span></code>/<code class="docutils literal notranslate"><span class="pre">mask</span></code>/<code class="docutils literal notranslate"><span class="pre">rescale</span></code> follow
+<a class="reference internal" href="#src.cp_anywhere.segment.identify_primary_objects" title="src.cp_anywhere.segment.identify_primary_objects"><code class="xref py py-func docutils literal notranslate"><span class="pre">identify_primary_objects()</span></code></a>’s own semantics, with one shared
+<code class="docutils literal notranslate"><span class="pre">rescale</span></code> and <code class="docutils literal notranslate"><span class="pre">mask</span></code> across all candidates.</p>
+<p>Returns a list, in candidate order, of
+<code class="docutils literal notranslate"><span class="pre">{&quot;index&quot;:</span> <span class="pre">int,</span> <span class="pre">&quot;threshold&quot;:</span> <span class="pre">float,</span> <span class="pre">&quot;pre_declump_foreground_fraction&quot;:</span> <span class="pre">float}</span></code>.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -1076,6 +1122,27 @@ remove every smaller-object pixel. Output IDs are the larger
 objects’ IDs, not newly numbered connected components. Inputs are
 never modified. Crop/resize metadata and parent measurements are
 not provided by this array API; grids must already match.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.segment.object_shape_summary">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.segment.</span></span><span class="sig-name descname"><span class="pre">object_shape_summary</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">object</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="_modules/src/cp_anywhere/segment.html#object_shape_summary"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.segment.object_shape_summary" title="Link to this definition">#</a></dt>
+<dd><p>Lightweight per-object shape statistics over one label array.</p>
+<p>Reuses the project’s oracle-verified <code class="docutils literal notranslate"><span class="pre">MeasureObjectSizeShape</span></code>
+kernel (the <code class="docutils literal notranslate"><span class="pre">AreaShape_*</span></code> columns, without Zernikes or advanced
+moments) and reduces the three discriminative features to
+<code class="docutils literal notranslate"><span class="pre">{feature}_{min,mean,median,max}</span></code> plus <code class="docutils literal notranslate"><span class="pre">object_count</span></code> – all
+<code class="docutils literal notranslate"><span class="pre">0.0</span></code> when the label array is empty. This is a summary
+convenience, not a CellProfiler feature; callers gate on it with
+their own calibrated bounds (it exists so any auto-selection logic
+can penalize candidates that look like scattered irregular slivers
+rather than round nucleus-shaped regions, which area/count
+statistics alone cannot distinguish).</p>
+<p>Filtered segmentation results may carry non-consecutive object IDs;
+shape measurement requires consecutive IDs starting at 1 (matching
+real CellProfiler’s sparse-label rules), so this renumbers the
+objects first – renumbering preserves every per-object statistic
+exactly.</p>
 </dd></dl>
 
 </section>
@@ -2211,6 +2278,22 @@ thresholds of its own.</p>
 quantiles, a simple background estimate, and the near-zero pixel
 fraction) are new to this module – they are not CellProfiler
 measurements and carry no CellProfiler-parity claim.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">Threshold_ForegroundFraction_*</span></code> metric (and the structural
+degeneracy fail it feeds) is likewise new and non-CellProfiler: for each
+channel it re-runs this project’s oracle-verified
+<code class="docutils literal notranslate"><span class="pre">identify_primary_objects</span></code> default path – global two-class Otsu with
+no hole filling, declumping, watershed, or size filtering – and keeps
+only the raw pre-declump thresholded-mask area fraction (see
+<code class="xref py py-attr docutils literal notranslate"><span class="pre">cp_anywhere.SegmentationResult.pre_declump_foreground_fraction</span></code>).
+Exactly <code class="docutils literal notranslate"><span class="pre">1.0</span></code> means thresholding left no background at all inside the
+mask (e.g. a perfectly flat image, or a tile where a single global
+Otsu-family threshold swallows ~100% of the area, as observed on real
+tiles from BioImage Archive S-BIAD3027 and S-BIAD1735); any later
+declump/watershed pass then fragments one undifferentiated blob and can
+pass count and size checks while being structurally meaningless. That
+all-foreground condition is a structural <code class="docutils literal notranslate"><span class="pre">fail</span></code> because it is
+objective (no invented cutoff); the fraction metric is also reported so
+callers can gate softer gradations with their own calibrated bounds.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="src.cp_anywhere.quality.ImageQualityReport">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.quality.</span></span><span class="sig-name descname"><span class="pre">ImageQualityReport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#src.cp_anywhere.quality.Status" title="src.cp_anywhere.quality.Status"><span class="pre">Status</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">metrics</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">criteria_failed</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">bool</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reasons</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#src.cp_anywhere.quality.Reason" title="src.cp_anywhere.quality.Reason"><span class="pre">Reason</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/src/cp_anywhere/quality.html#ImageQualityReport"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.quality.ImageQualityReport" title="Link to this definition">#</a></dt>

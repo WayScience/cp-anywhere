@@ -32,7 +32,12 @@ Object segmentation includes :func:`cp_anywhere.identify_primary_objects`,
 use the corresponding CellProfiler modules as
 the compatibility oracle -- see
 `segmentation coverage <project-docs.html#segmentation-coverage-dashboard>`_
-for the declared scope and verification status.
+for the declared scope and verification status. Threshold-only
+parameter search can use :func:`cp_anywhere.evaluate_thresholds` (batch
+threshold evaluation with no labeling), and
+:func:`cp_anywhere.object_shape_summary` reduces the oracle-verified
+``AreaShape_*`` columns to per-object summary statistics for any label
+array.
 
 .. automodule:: src.cp_anywhere.segment
    :members:
