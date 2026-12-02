@@ -354,6 +354,74 @@ def test_instanseg_runs_a_deterministic_empty_search_space(tmp_path: Path) -> No
     assert saved["model"]["sha256"] in report.read_text()
 
 
+_CELLPOSE_AVAILABLE = hasattr(_native, "cellpose_segment")
+
+
+@pytest.mark.skipif(_CELLPOSE_AVAILABLE, reason="checks the default native build")
+def test_cellpose_requires_the_native_feature_even_if_no_field_passes_qc() -> None:
+    with pytest.raises(RuntimeError, match="cellpose-model"):
+        autosegment.auto(
+            {"a": _synthetic_field()},
+            channels={"nuclei": "DNA", "cells": "AGP"},
+            pipelines=["classical", "cellpose"],
+            quality_profile=_unsatisfiable_profile(),
+        )
+
+
+@pytest.mark.skipif(not _CELLPOSE_AVAILABLE, reason="requires cellpose-model")
+def test_cellpose_detects_nuclei_and_preserves_the_image_grid() -> None:
+    dna, cells = _instanseg_field((128, 128)).values()
+    result = autosegment.CellposePipeline().run(dna, cells)
+
+    assert result.pipeline_name == "cellpose"
+    assert (
+        result.nuclei.shape
+        == result.cells.shape
+        == result.cytoplasm.shape
+        == (128, 128)
+    )
+    assert result.nuclei.dtype == np.uint32
+    centers = set(_INSTANSEG_CENTERS)
+    covered = {point for point in centers if result.nuclei[point] != 0}
+    assert covered == centers
+    assert result.nuclei.max() >= 1
+    nucleus_pixels = result.nuclei != 0
+    np.testing.assert_array_equal(
+        result.cells[nucleus_pixels], result.nuclei[nucleus_pixels]
+    )
+    assert not np.any(result.cytoplasm[nucleus_pixels])
+    assert np.any(result.cytoplasm)
+
+
+@pytest.mark.skipif(not _CELLPOSE_AVAILABLE, reason="requires cellpose-model")
+def test_cellpose_runs_a_deterministic_empty_search_space(tmp_path: Path) -> None:
+    """auto() selects Cellpose and save() records its model provenance."""
+    images = {"field": _instanseg_field((128, 128))}
+    result = autosegment.auto(
+        images,
+        channels={"nuclei": "DNA", "cells": "AGP"},
+        pipelines=["cellpose"],
+        quality_profile=_lenient_profile(),
+        trials=2,
+    )
+    assert result.status == "selected"
+    assert result.selected_pipeline_name == "cellpose"
+    candidate = result.candidates["cellpose"]
+    # The parameter search space is intentionally empty (see the pipeline's
+    # docstring), so every trial carries no tunables.
+    assert autosegment._PARAMETER_SPACES["cellpose"] == {}
+    assert candidate.parameters == {}
+    reapplied = result.segment(images)["field"]
+    np.testing.assert_array_equal(reapplied.nuclei, candidate.outcomes["field"].nuclei)
+    destination = tmp_path / "config.json"
+    result.save(destination)
+    saved = json.loads(destination.read_text())
+    assert saved["model"]["name"] == "nucleitorch_0"
+    assert saved["model"]["sha256"] == autosegment._CELLPOSE_ONNX_SHA256
+    assert saved["model"]["weights_sha256"] == autosegment._CELLPOSE_WEIGHTS_SHA256
+    assert saved["model"]["source_url"].endswith("/nucleitorch_0")
+
+
 def test_requesting_a_gpu_device_is_a_documented_not_implemented_gap() -> None:
     with pytest.raises(NotImplementedError, match="cuda"):
         autosegment.auto(

@@ -1,0 +1,131 @@
+{
+  "model_url": "https://www.cellpose.org/models/nucleitorch_0",
+  "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+  "cellpose_version": "3.1.1.1",
+  "torch_version": "2.8.0",
+  "onnx_version": "1.32.0",
+  "opset": 14,
+  "diam_mean": 17.0,
+  "nchan": 2,
+  "bsize": 224,
+  "onnx_sha256": "a4b93f89f74f2c2898132214ccfe9037fed8d5cfb37efa3b4040f86fbd61fae0",
+  "head_parity": [
+    {
+      "shape": [
+        1,
+        2,
+        224,
+        224
+      ],
+      "max_abs_flows_diff": 4.9591064453125e-05,
+      "max_abs_style_diff": 4.470348358154297e-08
+    },
+    {
+      "shape": [
+        1,
+        2,
+        256,
+        176
+      ],
+      "max_abs_flows_diff": 6.4849853515625e-05,
+      "max_abs_style_diff": 4.470348358154297e-08
+    },
+    {
+      "shape": [
+        1,
+        2,
+        80,
+        96
+      ],
+      "max_abs_flows_diff": 4.291534423828125e-05,
+      "max_abs_style_diff": 2.2351741790771484e-08
+    },
+    {
+      "shape": [
+        1,
+        2,
+        64,
+        64
+      ],
+      "max_abs_flows_diff": 3.62396240234375e-05,
+      "max_abs_style_diff": 2.9802322387695312e-08
+    }
+  ],
+  "style_swap": {
+    "worst_flow_deviation": 2.47955322265625e-05,
+    "worst_style_deviation": 2.980232238769531e-07
+  },
+  "probes": {
+    "twin_blobs": {
+      "source": "synthetic two-blob field, mgrid[0:64,0:64], centers (24,22) and (24,42), radius 9, clipped 1-d/9 maxima, float32",
+      "diameter": 17.0,
+      "shape": [
+        64,
+        64
+      ],
+      "image_sha256": "113d4992e4ed2bc3e4eee580a9f83263ee95d370ff4a4d22a22be57fb79233a8",
+      "oracle_labels": 2,
+      "stages": {
+        "preflowqc": 2,
+        "postflowqc": 2,
+        "postremove": 2,
+        "prefill": 2,
+        "final": 2
+      }
+    },
+    "bdbc007_dna": {
+      "source": "fixtures/real/real_bbbc007/DNA.npy, float32 as stored",
+      "diameter": 17.0,
+      "shape": [
+        128,
+        128
+      ],
+      "image_sha256": "480838f5426aeace51359f34d30f824fc1c643f1a0a7926ae58c45a22bf09d95",
+      "oracle_labels": 8,
+      "stages": {
+        "preflowqc": 8,
+        "postflowqc": 8,
+        "postremove": 8,
+        "prefill": 8,
+        "final": 8
+      }
+    },
+    "tiled_256": {
+      "source": "bdbc007_dna kron 2x2 with the top half scaled by 0.85 (exercises multi-tile runs and the min_size filter)",
+      "diameter": 17.0,
+      "shape": [
+        256,
+        256
+      ],
+      "image_sha256": "f2603ca2c68b7f56697a2759ec024f4faf2d3100317268779e96fa12da0fde24",
+      "oracle_labels": 8,
+      "stages": {
+        "preflowqc": 10,
+        "postflowqc": 10,
+        "postremove": 8,
+        "prefill": 8,
+        "final": 8
+      }
+    },
+    "bdbc007_dna_d34": {
+      "source": "fixtures/real/real_bbbc007/DNA.npy evaluated at diameter 34 (rescale 0.5: exercises the resize path and dynamics niter 400)",
+      "diameter": 34.0,
+      "shape": [
+        128,
+        128
+      ],
+      "image_sha256": "480838f5426aeace51359f34d30f824fc1c643f1a0a7926ae58c45a22bf09d95",
+      "oracle_labels": 6,
+      "stages": {
+        "preflowqc": 7,
+        "postflowqc": 7,
+        "postremove": 7,
+        "prefill": 7,
+        "final": 6
+      }
+    }
+  },
+  "note": "Oracle masks come from the real pinned cellpose 3.1.1.1 eval (CPU, torch 2.8.0) on each probe image as stored. The native cellpose decode must reproduce them label-exactly. Known documented deviation: the exported head's style path uses a global adaptive average pool instead of avg_pool2d(kernel=size), recorded in style_swap; label parity against the oracle is the gate. Label ordering note: cellpose's get_masks_torch sorts seed peaks with an unstable argsort; the oracle ordering is deterministic for the pinned torch on this fixture set, and the native decode reproduces it exactly.",
+  "head_input_224_ort_flows_diff": 5.7220458984375e-05,
+  "head_input_224_ort_style_diff": 3.725290298461914e-08
+}

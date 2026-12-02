@@ -69,3 +69,15 @@ pub fn read_u32(path: &Path) -> (Vec<usize>, Vec<u32>) {
         .collect();
     (npy.shape, values)
 }
+
+#[allow(dead_code)]
+pub fn read_u16(path: &Path) -> (Vec<usize>, Vec<u32>) {
+    let npy = read(path);
+    assert_eq!(npy.descr, "<u2", "{path:?} is not uint16: {}", npy.descr);
+    let values = npy
+        .data
+        .chunks_exact(2)
+        .map(|c| u32::from(u16::from_le_bytes(c.try_into().unwrap())))
+        .collect();
+    (npy.shape, values)
+}

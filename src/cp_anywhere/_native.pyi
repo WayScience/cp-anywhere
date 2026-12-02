@@ -34,6 +34,21 @@ def instanseg_segment(
     cleanup_fragments: bool = True,
 ) -> dict[str, Any]: ...
 
+# Only present in native builds that enable the cellpose-model feature.
+def cellpose_segment(
+    image: np.ndarray,
+    rows: int,
+    cols: int,
+    onnx_bytes: bytes,
+    diameter: float = 17.0,
+    diam_mean: float = 17.0,
+    cellprob_threshold: float = 0.0,
+    flow_threshold: float | None = 0.4,
+    min_size: int = 15,
+    max_size_fraction: float = 0.4,
+    niter: int | None = None,
+) -> dict[str, Any]: ...
+
 # Only present in native builds that enable the splinedist-model feature.
 def splinedist_segment(
     image: np.ndarray,

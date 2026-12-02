@@ -30,4 +30,5 @@ numpy = "0.29"
 # for the optional StarDist (M2) nuclei-detection candidate pipeline.
 stardist-model = ["cp-anywhere/stardist-model"]
 instanseg-model = ["cp-anywhere/instanseg-model"]
+cellpose-model = ["cp-anywhere/cellpose-model"]
 splinedist-model = ["cp-anywhere/splinedist-model"]

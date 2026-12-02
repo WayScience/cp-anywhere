@@ -306,6 +306,14 @@ maturin develop --uv --locked --features splinedist-model &&
 python -c 'from cp_anywhere._native import splinedist_segment' &&
 pytest --no-cov tests/quality/test_autosegment.py -k splinedist
 """
+# Exercise the opt-in Cellpose pipeline with the real model, not the
+# feature-off skips.
+tasks.test-cellpose.shell = """
+cargo test --locked -p cp-anywhere --features cellpose-model cellpose &&
+maturin develop --uv --locked --features cellpose-model &&
+python -c 'from cp_anywhere._native import cellpose_segment' &&
+pytest --no-cov tests/quality/test_autosegment.py -k cellpose
+"""
 tasks.lint.shell = """
 pre-commit run --all-files
 """

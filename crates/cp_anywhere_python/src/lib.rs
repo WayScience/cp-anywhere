@@ -5,6 +5,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
+#[cfg(feature = "cellpose-model")]
+mod cellpose;
 mod image_quality;
 #[cfg(feature = "instanseg-model")]
 mod instanseg;
@@ -993,6 +995,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     #[cfg(feature = "instanseg-model")]
     module.add_function(wrap_pyfunction!(instanseg::instanseg_segment, module)?)?;
+    #[cfg(feature = "cellpose-model")]
+    module.add_function(wrap_pyfunction!(cellpose::cellpose_segment, module)?)?;
     #[cfg(feature = "splinedist-model")]
     module.add_function(wrap_pyfunction!(splinedist::splinedist_segment, module)?)?;
     #[cfg(feature = "stardist-model")]

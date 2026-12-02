@@ -243,6 +243,54 @@ implemented. SplineDist here always produces nuclei only.
 
 Run the opt-in checks with `uv run --frozen poe test-splinedist`.
 
+## The Cellpose nuclei candidate
+
+Cellpose ships the pretrained nuclei CPnet model (`nucleitorch_0`,
+hosted by the upstream maintainers at cellpose.org, cellpose 3.1.1.1
+BSD-3-Clause pin) on one 2D nuclei channel. The port converts the
+weights to a bundled ONNX graph, then mirrors the upstream `eval` path
+end to end in Rust on the CPU: grayscale consolidation plus per-channel
+1st/99th-percentile normalization, 224-pixel tiling with 10% overlap and
+taper-weighted flow averaging, `follow_flows` Euler integration from the
+11³ seeded-pixel grid, histogram-peak `get_masks` assignment, the flow
+quality check (`remove_bad_flow_masks` at the default 0.4 threshold),
+and hole filling plus a 15-pixel minimum size. Cells and cytoplasm grow
+classically, exactly like the other pipelines.
+
+From a source checkout, enable the native feature:
+
+```sh
+uv run --frozen maturin develop --features cellpose-model
+```
+
+Use `pipelines=["cellpose"]` to evaluate only Cellpose, or include it
+alongside the other candidates. If the feature is absent, requesting
+Cellpose raises `RuntimeError` naming the rebuild command; it does not
+fall back. The model is included in the Python package. Inference needs
+no network access, no torch, and no Python cellpose installation.
+
+Cellpose's parameter search space is intentionally empty: the upstream
+decode defaults (`cellprob_threshold` 0, `flow_threshold` 0.4,
+`min_size` 15, `max_size_fraction` 0.4) are frozen so the port matches
+the pinned oracle probes label-for-label where upstream's own runtime
+allows it. Two declared, bounded gaps come from runtime float
+differences rather than the port: the size-model rescale path may flip
+single borderline pixels (cv2's implementation-dispatched resize
+rounding), and a mask whose oracle flow error sits close to the QC
+threshold may flip (measured on the tiled fixture; object count within
+±1, under 5% of pixels). The saved configuration records the model
+name, the shipped ONNX SHA-256, the upstream weights SHA-256, and the
+source URL. See `src/cp_anywhere/data/cellpose/NOTICE.md` for the full
+provenance and licensing — including the important training-data caveat:
+the weights are BSD-3-Clause as redistributed upstream, but the
+maintainers state Cellpose models were trained on CC-BY-NC-licensed
+data, so commercial use needs your own upstream-position check.
+Declared gap: only the nuclei model is shipped; the cyto/`cyto2`
+variants and the SAM-family models are not implemented. Cellpose here
+always produces nuclei only.
+
+Run the opt-in checks with `uv run --frozen poe test-cellpose`.
+
 ## What this module intentionally does not do yet
 
 - No acquisition-group (plate/well/batch) calibration inside Stage 0 --

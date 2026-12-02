@@ -49,6 +49,11 @@ instanseg-model = ["dep:tract-onnx", "dep:getrandom"]
 # for what the feature gates (the model runner AND the spline decode
 # port, which is only meaningful together with the model).
 splinedist-model = ["dep:tract-onnx", "dep:getrandom"]
+# Optional Cellpose: same tract ONNX runtime and the same wasm32
+# reasoning as `stardist-model` above -- see `segmentation::cellpose`
+# for what the feature gates (the model runner AND the decode port,
+# which is only meaningful together with the model).
+cellpose-model = ["dep:tract-onnx", "dep:getrandom"]
 
 [dev-dependencies]
 criterion = "0.7"

@@ -2829,6 +2829,8 @@ mod tests {
     }
 }
 
+#[cfg(feature = "cellpose-model")]
+pub mod cellpose;
 pub mod declump;
 mod holes;
 #[cfg(feature = "instanseg-model")]

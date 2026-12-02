@@ -13,10 +13,13 @@ pretrained InstanSeg ``single_channel_nuclei`` model the same way
 (tract-run ONNX plus the native port of upstream's deterministic
 postprocessing). M3 adds the pretrained SplineDist ``bbbc038_10``
 model the same way (tract-run ONNX heads plus the native port of
-upstream's spline decode). All three candidates use classical
+upstream's spline decode), and the pretrained Cellpose
+``nucleitorch_0`` model the same way (tract-run ONNX head plus the
+native transliteration of upstream's dynamics decode). All four
+candidates use classical
 propagation and subtraction for cells and cytoplasm, and all require
-opt-in native features: ``stardist-model``, ``instanseg-model``, and
-``splinedist-model`` respectively.
+opt-in native features: ``stardist-model``, ``instanseg-model``,
+``cellpose-model``, and ``splinedist-model`` respectively.
 
 The selector uses QC exclusion, hard constraints, and a seeded parameter
 search over the requested candidates. It returns ``review_required`` if
@@ -64,6 +67,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AutoSegmentResult",
+    "CellposePipeline",
     "ClassicalPipeline",
     "EvaluationRow",
     "InstanSegPipeline",
@@ -84,7 +88,7 @@ def _cp_anywhere_version() -> str:
 _DEFAULT_TRIALS = 16
 _DEFAULT_TOP_K = 2
 _REVIEW_MODES = ("optional", "required", "disabled")
-_SUPPORTED_PIPELINES = ("classical", "stardist", "instanseg", "splinedist")
+_SUPPORTED_PIPELINES = ("classical", "stardist", "instanseg", "cellpose", "splinedist")
 _MAX_CELL_COVERAGE = 0.98
 # From the shipped model's own thresholds.json/config.json -- not invented.
 _STARDIST_MODEL_NAME = "2D_versatile_fluo"
@@ -113,6 +117,19 @@ _INSTANSEG_CLASSIFIER_SHA256 = (
 _INSTANSEG_TORCHSCRIPT_SHA256 = (
     "118066231fb7753ffb048bcd2164186397bcc5c8fc4ad7f826efe928b515794c"
 )
+
+# Cellpose (opt-in `cellpose-model` build): the shipped ONNX is converted
+# from the maintainers' `nucleitorch_0` CPnet weights (cellpose 3.1.1.1,
+# BSD-3-Clause; weights sha256 pinned in data/cellpose/NOTICE.md).
+# See data/cellpose/NOTICE.md for the provenance and licensing story.
+_CELLPOSE_MODEL_NAME = "nucleitorch_0"
+_CELLPOSE_ONNX_SHA256 = (
+    "a4b93f89f74f2c2898132214ccfe9037fed8d5cfb37efa3b4040f86fbd61fae0"
+)
+_CELLPOSE_WEIGHTS_SHA256 = (
+    "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303"
+)
+_CELLPOSE_SOURCE_URL = "https://www.cellpose.org/models/nucleitorch_0"
 _INSTANSEG_SOURCE_URL = (
     "https://github.com/instanseg/instanseg/releases/download/"
     "instanseg_models_v0.1.2/single_channel_nuclei.zip"
@@ -286,6 +303,24 @@ def _instanseg_model_bytes(name: str, sha256: str) -> bytes:
     if hashlib.sha256(model).hexdigest() != sha256:
         raise RuntimeError(f"InstanSeg model checksum mismatch: {path}")
     return model
+
+
+def _cellpose_model_bytes() -> bytes:
+    model_dir = Path(__file__).with_name("data") / "cellpose"
+    path = model_dir / "nucleitorch_0.onnx"
+    model = path.read_bytes()
+    if hashlib.sha256(model).hexdigest() != _CELLPOSE_ONNX_SHA256:
+        raise RuntimeError(f"Cellpose model checksum mismatch: {path}")
+    return model
+
+
+def _require_cellpose() -> Callable[..., dict[str, Any]]:
+    if not hasattr(_native, "cellpose_segment"):
+        raise RuntimeError(
+            "The native extension does not include Cellpose. "
+            "Rebuild it with `maturin develop --features cellpose-model`."
+        )
+    return _native.cellpose_segment
 
 
 def _require_splinedist() -> Callable[..., dict[str, Any]]:
@@ -542,6 +577,81 @@ class InstanSegPipeline:
 
 
 @dataclass(frozen=True)
+class CellposePipeline:
+    """Nuclei via the pretrained Cellpose model; Cells/Cytoplasm stay classical.
+
+    Requires the native extension to have been built with
+    cp-anywhere's `cellpose-model` Cargo feature (off by default -- see
+    the module docstring). Raises ``RuntimeError`` naming that gap if it
+    was not, rather than silently falling back to the classical nuclei
+    threshold.
+
+    The parameter search space is intentionally empty: the shipped ONNX
+    is converted from the maintainers' `nucleitorch_0` CPnet weights, and
+    the decode is transliterated from cellpose 3.1.1.1 with its upstream
+    default parameters (cellprob_threshold 0, flow_threshold 0.4,
+    min_size 15, max_size_fraction 0.4) frozen -- the oracle-verified
+    parity proven in ``crates/cp_anywhere/tests/cellpose_parity.rs``
+    holds for those values. Declared gap: the size-model rescale path
+    (`diameter != diam_mean`) and flow-QC on knife-edge masks carry
+    documented runtime-noise tolerances (see the NOTICE and the parity
+    test); this pipeline always produces nuclei only, then grows
+    Cells/Cytoplasm classically like every other pipeline here.
+    """
+
+    name: str = "cellpose"
+    overrides: dict[str, float] = field(default_factory=dict)
+
+    def defaults(self) -> dict[str, float]:
+        # See the class docstring: empty parameter space by design.
+        return {}
+
+    def parameters(self) -> dict[str, float]:
+        merged = self.defaults()
+        merged.update(self.overrides)
+        return merged
+
+    def run(self, nuclei_image: object, cell_image: object) -> SegmentationOutcome:
+        cellpose_segment = _require_cellpose()
+        params = self.parameters()
+        array = np.asarray(nuclei_image, dtype=np.float32)
+        if array.ndim != _IMAGE_NDIM or array.size == 0:
+            raise ValueError("Cellpose needs a nonempty 2D nuclei image")
+        if not np.isfinite(array).all():
+            raise ValueError("Cellpose needs a finite real-valued nuclei image")
+        rows, cols = array.shape
+        raw = cellpose_segment(array, rows, cols, _cellpose_model_bytes())
+        nuclei_labels = raw["labels"].reshape(rows, cols).astype(np.uint32)
+        secondary = identify_secondary_objects(
+            cell_image,
+            nuclei_labels,
+            primary_labels_in=nuclei_labels,
+            method="propagation",
+            # Same classical growth recipe as every other pipeline here;
+            # see _INSTANSEG_CELLS_* for the chosen values and why.
+            threshold_correction_factor=_INSTANSEG_CELLS_THRESHOLD_CORRECTION,
+            regularization_factor=_INSTANSEG_CELLS_REGULARIZATION,
+            distance_to_dilate=_INSTANSEG_CELLS_DISTANCE_TO_DILATE,
+        )
+        tertiary = identify_tertiary_objects(
+            nuclei_labels, secondary.labels, shrink_primary=False
+        )
+        stats = {
+            "nuclei": _compartment_stats(nuclei_labels),
+            "cells": _compartment_stats(secondary.labels),
+            "cytoplasm": _compartment_stats(tertiary.labels),
+        }
+        return SegmentationOutcome(
+            nuclei=nuclei_labels,
+            cells=secondary.labels,
+            cytoplasm=tertiary.labels,
+            pipeline_name=self.name,
+            parameters=params,
+            stats=stats,
+        )
+
+
+@dataclass(frozen=True)
 class SplineDistPipeline:
     """Nuclei via the pretrained SplineDist model; Cells/Cytoplasm stay classical.
 
@@ -626,6 +736,7 @@ _PIPELINE_FACTORIES = {
     "classical": ClassicalPipeline,
     "stardist": StarDistPipeline,
     "instanseg": InstanSegPipeline,
+    "cellpose": CellposePipeline,
     "splinedist": SplineDistPipeline,
 }
 _PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
@@ -651,6 +762,11 @@ _PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
     # oracle they produced), so this search space is empty by design --
     # see SplineDistPipeline's docstring for the honest why.
     "splinedist": {},
+    # Cellpose's shipped ONNX freezes the upstream decode defaults
+    # (cellprob_threshold, flow_threshold, min_size, max_size_fraction),
+    # so this search space is empty by design -- see CellposePipeline's
+    # docstring for the honest why.
+    "cellpose": {},
 }
 
 
@@ -760,6 +876,7 @@ def _run_pipeline_on_sample(
     pipeline: ClassicalPipeline
     | StarDistPipeline
     | InstanSegPipeline
+    | CellposePipeline
     | SplineDistPipeline,
     sample: Mapping[str, tuple[object, object]],
     *,
@@ -954,6 +1071,13 @@ class AutoSegmentResult:
                 "weights_sha256": _SPLINEDIST_WEIGHTS_SHA256,
                 "source_url": _SPLINEDIST_SOURCE_URL,
             }
+        if self.selected_pipeline_name == "cellpose":
+            payload["model"] = {
+                "name": _CELLPOSE_MODEL_NAME,
+                "sha256": _CELLPOSE_ONNX_SHA256,
+                "weights_sha256": _CELLPOSE_WEIGHTS_SHA256,
+                "source_url": _CELLPOSE_SOURCE_URL,
+            }
         Path(path).write_text(json.dumps(payload, indent=2))
 
     def save_review(self, path: str | Path) -> None:
@@ -1087,6 +1211,8 @@ def auto(  # noqa: C901, PLR0912, PLR0913
         _require_stardist()
     if "instanseg" in pipelines:
         _require_instanseg()
+    if "cellpose" in pipelines:
+        _require_cellpose()
     if "splinedist" in pipelines:
         _require_splinedist()
     for role in ("nuclei", "cells"):
