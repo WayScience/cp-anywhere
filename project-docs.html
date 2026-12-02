@@ -3083,6 +3083,49 @@ shipped; upstream’s H&amp;E <code class="docutils literal notranslate"><span c
 implemented. SplineDist here always produces nuclei only.</p>
 <p>Run the opt-in checks with <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">--frozen</span> <span class="pre">poe</span> <span class="pre">test-splinedist</span></code>.</p>
 </section>
+<section id="the-cellpose-nuclei-candidate">
+<h2>The Cellpose nuclei candidate<a class="headerlink" href="#the-cellpose-nuclei-candidate" title="Link to this heading">#</a></h2>
+<p>Cellpose ships the pretrained nuclei CPnet model (<code class="docutils literal notranslate"><span class="pre">nucleitorch_0</span></code>,
+hosted by the upstream maintainers at cellpose.org, cellpose 3.1.1.1
+BSD-3-Clause pin) on one 2D nuclei channel. The port converts the
+weights to a bundled ONNX graph, then mirrors the upstream <code class="docutils literal notranslate"><span class="pre">eval</span></code> path
+end to end in Rust on the CPU: grayscale consolidation plus per-channel
+1st/99th-percentile normalization, 224-pixel tiling with 10% overlap and
+taper-weighted flow averaging, <code class="docutils literal notranslate"><span class="pre">follow_flows</span></code> Euler integration from the
+11³ seeded-pixel grid, histogram-peak <code class="docutils literal notranslate"><span class="pre">get_masks</span></code> assignment, the flow
+quality check (<code class="docutils literal notranslate"><span class="pre">remove_bad_flow_masks</span></code> at the default 0.4 threshold),
+and hole filling plus a 15-pixel minimum size. Cells and cytoplasm grow
+classically, exactly like the other pipelines.</p>
+<p>From a source checkout, enable the native feature:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </span>maturin<span class="w"> </span>develop<span class="w"> </span>--features<span class="w"> </span>cellpose-model
+</pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">pipelines=[&quot;cellpose&quot;]</span></code> to evaluate only Cellpose, or include it
+alongside the other candidates. If the feature is absent, requesting
+Cellpose raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> naming the rebuild command; it does not
+fall back. The model is included in the Python package. Inference needs
+no network access, no torch, and no Python cellpose installation.</p>
+<p>Cellpose’s parameter search space is intentionally empty: the upstream
+decode defaults (<code class="docutils literal notranslate"><span class="pre">cellprob_threshold</span></code> 0, <code class="docutils literal notranslate"><span class="pre">flow_threshold</span></code> 0.4,
+<code class="docutils literal notranslate"><span class="pre">min_size</span></code> 15, <code class="docutils literal notranslate"><span class="pre">max_size_fraction</span></code> 0.4) are frozen so the port matches
+the pinned oracle probes label-for-label where upstream’s own runtime
+allows it. Two declared, bounded gaps come from runtime float
+differences rather than the port: the size-model rescale path may flip
+single borderline pixels (cv2’s implementation-dispatched resize
+rounding), and a mask whose oracle flow error sits close to the QC
+threshold may flip (measured on the tiled fixture; object count within
+±1, under 5% of pixels). The saved configuration records the model
+name, the shipped ONNX SHA-256, the upstream weights SHA-256, and the
+source URL. See <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/cellpose/NOTICE.md</span></code> for the full
+provenance and licensing — including the important training-data caveat:
+the weights are BSD-3-Clause as redistributed upstream, but the
+maintainers state Cellpose models were trained on CC-BY-NC-licensed
+data, so commercial use needs your own upstream-position check.
+Declared gap: only the nuclei model is shipped; the cyto/<code class="docutils literal notranslate"><span class="pre">cyto2</span></code>
+variants and the SAM-family models are not implemented. Cellpose here
+always produces nuclei only.</p>
+<p>Run the opt-in checks with <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">--frozen</span> <span class="pre">poe</span> <span class="pre">test-cellpose</span></code>.</p>
+</section>
 <section id="what-this-module-intentionally-does-not-do-yet">
 <h2>What this module intentionally does not do yet<a class="headerlink" href="#what-this-module-intentionally-does-not-do-yet" title="Link to this heading">#</a></h2>
 <ul class="simple">

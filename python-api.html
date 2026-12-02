@@ -2423,9 +2423,9 @@ is given), picks a candidate pipeline, tunes its parameters with a
 seeded search, re-checks the winner on held-out fields, applies the
 selected configuration to new images, and writes offline reports and
 <code class="docutils literal notranslate"><span class="pre">&quot;classical&quot;</span></code> is always available; <code class="docutils literal notranslate"><span class="pre">&quot;stardist&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;instanseg&quot;</span></code>,
-and <code class="docutils literal notranslate"><span class="pre">&quot;splinedist&quot;</span></code> need the opt-in <code class="docutils literal notranslate"><span class="pre">stardist-model</span></code>,
-<code class="docutils literal notranslate"><span class="pre">instanseg-model</span></code>, and <code class="docutils literal notranslate"><span class="pre">splinedist-model</span></code> native builds
-respectively and raise rather than
+<code class="docutils literal notranslate"><span class="pre">&quot;cellpose&quot;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&quot;splinedist&quot;</span></code> need the opt-in <code class="docutils literal notranslate"><span class="pre">stardist-model</span></code>,
+<code class="docutils literal notranslate"><span class="pre">instanseg-model</span></code>, <code class="docutils literal notranslate"><span class="pre">cellpose-model</span></code>, and <code class="docutils literal notranslate"><span class="pre">splinedist-model</span></code>
+native builds respectively and raise rather than
 falling back silently.</p>
 <p id="module-src.cp_anywhere.autosegment">M1/M2/M3/M4: pipeline wrappers plus a two-stage AutoSegment selector.</p>
 <p>M1 wraps this project’s existing, oracle-verified classical primitives
@@ -2440,10 +2440,13 @@ pretrained InstanSeg <code class="docutils literal notranslate"><span class="pre
 (tract-run ONNX plus the native port of upstream’s deterministic
 postprocessing). M3 adds the pretrained SplineDist <code class="docutils literal notranslate"><span class="pre">bbbc038_10</span></code>
 model the same way (tract-run ONNX heads plus the native port of
-upstream’s spline decode). All three candidates use classical
+upstream’s spline decode), and the pretrained Cellpose
+<code class="docutils literal notranslate"><span class="pre">nucleitorch_0</span></code> model the same way (tract-run ONNX head plus the
+native transliteration of upstream’s dynamics decode). All four
+candidates use classical
 propagation and subtraction for cells and cytoplasm, and all require
-opt-in native features: <code class="docutils literal notranslate"><span class="pre">stardist-model</span></code>, <code class="docutils literal notranslate"><span class="pre">instanseg-model</span></code>, and
-<code class="docutils literal notranslate"><span class="pre">splinedist-model</span></code> respectively.</p>
+opt-in native features: <code class="docutils literal notranslate"><span class="pre">stardist-model</span></code>, <code class="docutils literal notranslate"><span class="pre">instanseg-model</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cellpose-model</span></code>, and <code class="docutils literal notranslate"><span class="pre">splinedist-model</span></code> respectively.</p>
 <p>The selector uses QC exclusion, hard constraints, and a seeded parameter
 search over the requested candidates. It returns <code class="docutils literal notranslate"><span class="pre">review_required</span></code> if
 none passes.</p>
@@ -2483,6 +2486,28 @@ does not ship.</p>
 <dd><p>Stage 3: apply the selected configuration to (possibly new) images.</p>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="src.cp_anywhere.autosegment.CellposePipeline">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.autosegment.</span></span><span class="sig-name descname"><span class="pre">CellposePipeline</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">'cellpose'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">overrides</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dict[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">float]</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/src/cp_anywhere/autosegment.html#CellposePipeline"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.autosegment.CellposePipeline" title="Link to this definition">#</a></dt>
+<dd><p>Nuclei via the pretrained Cellpose model; Cells/Cytoplasm stay classical.</p>
+<p>Requires the native extension to have been built with
+cp-anywhere’s <cite>cellpose-model</cite> Cargo feature (off by default – see
+the module docstring). Raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> naming that gap if it
+was not, rather than silently falling back to the classical nuclei
+threshold.</p>
+<p>The parameter search space is intentionally empty: the shipped ONNX
+is converted from the maintainers’ <cite>nucleitorch_0</cite> CPnet weights, and
+the decode is transliterated from cellpose 3.1.1.1 with its upstream
+default parameters (cellprob_threshold 0, flow_threshold 0.4,
+min_size 15, max_size_fraction 0.4) frozen – the oracle-verified
+parity proven in <code class="docutils literal notranslate"><span class="pre">crates/cp_anywhere/tests/cellpose_parity.rs</span></code>
+holds for those values. Declared gap: the size-model rescale path
+(<cite>diameter != diam_mean</cite>) and flow-QC on knife-edge masks carry
+documented runtime-noise tolerances (see the NOTICE and the parity
+test); this pipeline always produces nuclei only, then grows
+Cells/Cytoplasm classically like every other pipeline here.</p>
 </dd></dl>
 
 <dl class="py class">
