@@ -1608,11 +1608,47 @@ JSON array of threshold candidates in one call – each candidate reports
 exactly the threshold and fraction a full segmentation run with that
 candidate’s threshold settings would report, with no labeling, so no
 JSON-encoding concern applies there.</p>
+<section id="raw-camera-counts">
+<h3>Raw camera counts<a class="headerlink" href="#raw-camera-counts" title="Link to this heading">#</a></h3>
+<p>The default <code class="docutils literal notranslate"><span class="pre">threshold_range</span></code> is <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1)</span></code>. Raw 16-bit counts are far
+above 1, so the threshold gets clamped to 1 and every pixel counts as
+foreground. This used to fail with no message. Now:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjectsU16(pixels,</span> <span class="pre">rows,</span> <span class="pre">cols,</span> <span class="pre">mask,</span> <span class="pre">config_json)</span></code> and
+<code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjectsU8(...)</span></code> take typed integer arrays and divide by
+65535 or 255 first. This is what CellProfiler’s image loader does. Use
+them for raw camera data. They reject <code class="docutils literal notranslate"><span class="pre">intensity_scale</span></code> in the config,
+because that would scale a second time.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">config_json</span></code> accepts <code class="docutils literal notranslate"><span class="pre">&quot;intensity_scale&quot;:</span> <span class="pre">&quot;percentile&quot;</span></code> (with
+<code class="docutils literal notranslate"><span class="pre">intensity_percentile_low</span></code> and <code class="docutils literal notranslate"><span class="pre">intensity_percentile_high</span></code>, default 1
+and 99.8) for float counts. It also accepts <code class="docutils literal notranslate"><span class="pre">&quot;dtype_max&quot;</span></code> with
+<code class="docutils literal notranslate"><span class="pre">intensity_dtype_max</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">SegmentationResult.warningsJson</span></code> is a JSON array of
+<code class="docutils literal notranslate"><span class="pre">{code,</span> <span class="pre">message,</span> <span class="pre">value}</span></code>. It is <code class="docutils literal notranslate"><span class="pre">&quot;[]&quot;</span></code> when nothing looks wrong. The
+codes are <code class="docutils literal notranslate"><span class="pre">pixels_outside_threshold_range</span></code>,
+<code class="docutils literal notranslate"><span class="pre">threshold_clamped_to_range</span></code>, <code class="docutils literal notranslate"><span class="pre">no_background_left</span></code> and
+<code class="docutils literal notranslate"><span class="pre">declump_without_size</span></code>. Warnings never change the labels.</p></li>
+</ul>
+</section>
+<section id="object-size">
+<h3>Object size<a class="headerlink" href="#object-size" title="Link to this heading">#</a></h3>
+<p>Put <code class="docutils literal notranslate"><span class="pre">&quot;size_auto&quot;:</span> <span class="pre">true</span></code> in <code class="docutils literal notranslate"><span class="pre">config_json</span></code> to estimate the object diameter
+from the plain-threshold mask. You can also set <code class="docutils literal notranslate"><span class="pre">typical_diameter_px</span></code>,
+<code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> (a size in micrometers; it needs <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code>) or
+<code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> (with <code class="docutils literal notranslate"><span class="pre">nucleus_min_um</span></code>, <code class="docutils literal notranslate"><span class="pre">nucleus_max_um</span></code> and
+<code class="docutils literal notranslate"><span class="pre">typical_nucleus_um</span></code>). The declump settings are then derived from the
+size with CellProfiler’s formulas. <code class="docutils literal notranslate"><span class="pre">SegmentationResult.sizeJson</span></code> is a
+JSON object with <code class="docutils literal notranslate"><span class="pre">source</span></code>, <code class="docutils literal notranslate"><span class="pre">typicalDiameterPx</span></code>, <code class="docutils literal notranslate"><span class="pre">estimatedDiameterPx</span></code>,
+<code class="docutils literal notranslate"><span class="pre">smoothingFilterSize</span></code>, <code class="docutils literal notranslate"><span class="pre">maximaSuppressionSize</span></code> and <code class="docutils literal notranslate"><span class="pre">minDiameter</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">null</span></code> when no size was set. <code class="docutils literal notranslate"><span class="pre">estimateObjectDiameter(mask,</span> <span class="pre">rows,</span> <span class="pre">cols)</span></code>
+returns the diameter of a mask, or <code class="docutils literal notranslate"><span class="pre">undefined</span></code> with fewer than three
+usable objects. See <code class="docutils literal notranslate"><span class="pre">docs/segmentation-coverage.md</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">examples/zarr-onnx-duckdb</span></code> demonstrates this chained into a full
 Zarr -&gt; segmentation -&gt; measurement -&gt; Parquet pipeline in a real
 browser (see <code class="docutils literal notranslate"><span class="pre">docs/browser-integration.md</span></code>) – this is the shape a
 browser-based consumer needing <strong>both</strong> segmentation and feature
 extraction from cp-anywhere would use, not a theoretical API surface.</p>
+</section>
 </section>
 <section id="typed-array-inputs-output-conversion-memory">
 <h2>Typed-array inputs, output conversion, memory<a class="headerlink" href="#typed-array-inputs-output-conversion-memory" title="Link to this heading">#</a></h2>
@@ -2525,6 +2561,149 @@ candidate’s threshold settings would report, verified per-fixture in
 </pre></div>
 </div>
 </section>
+<section id="out-of-range-intensity-warnings">
+<h2>Out-of-range intensity warnings<a class="headerlink" href="#out-of-range-intensity-warnings" title="Link to this heading">#</a></h2>
+<p>CellProfiler expects pixels in <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">1]</span></code>. Its image loader divides
+integer images by the dtype maximum. If raw counts reach the core
+without that step, the default <code class="docutils literal notranslate"><span class="pre">threshold_range</span></code> of <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">1)</span></code> clamps the
+threshold to 1 and every pixel becomes foreground.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SegmentationResult.warnings</span></code> (<code class="docutils literal notranslate"><span class="pre">warningsJson</span></code> in WASM) now says so. Each
+entry has a <code class="docutils literal notranslate"><span class="pre">code</span></code>, a plain-language <code class="docutils literal notranslate"><span class="pre">message</span></code>, and a <code class="docutils literal notranslate"><span class="pre">value</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pixels_outside_threshold_range</span></code>: some pixels are outside the range.
+<code class="docutils literal notranslate"><span class="pre">value</span></code> is the fraction.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">threshold_clamped_to_range</span></code>: the range changed the threshold. <code class="docutils literal notranslate"><span class="pre">value</span></code>
+is the threshold the image asked for.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">no_background_left</span></code>: every pixel was foreground before declumping.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">declump_without_size</span></code>: declumping ran with <code class="docutils literal notranslate"><span class="pre">min_diameter</span></code> of 0, so it
+split at every local peak.</p></li>
+</ul>
+<p>Warnings never change labels. They are off the CellProfiler parity path.</p>
+<p>To fix the input, use <code class="docutils literal notranslate"><span class="pre">intensity_scale</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code> (default, CellProfiler
+behavior), <code class="docutils literal notranslate"><span class="pre">&quot;dtype_max&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;percentile&quot;</span></code>. The WASM functions
+<code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjectsU16</span></code> and <code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjectsU8</span></code> divide by the
+dtype maximum themselves. Tests: <code class="docutils literal notranslate"><span class="pre">tests/segmentation/test_intensity_scale.py</span></code>
+and <code class="docutils literal notranslate"><span class="pre">crates/cp_anywhere/tests/intensity_diagnostics.rs</span></code>.</p>
+</section>
+<section id="object-size-as-an-input">
+<h2>Object size as an input<a class="headerlink" href="#object-size-as-an-input" title="Link to this heading">#</a></h2>
+<p>CellProfiler gets object size only from <code class="docutils literal notranslate"><span class="pre">min_diameter</span></code>. With the default
+of 0, declumping smooths by 0 px and splits at every local intensity
+peak. A textured nucleus then turns into many tiny objects. In
+<code class="docutils literal notranslate"><span class="pre">tests/segmentation/test_object_size.py</span></code>, four textured 16 px nuclei
+become 36 objects with no size and 4 objects with <code class="docutils literal notranslate"><span class="pre">auto</span></code> size.</p>
+<p>Pass a <code class="docutils literal notranslate"><span class="pre">SizeConfig</span></code> (<code class="docutils literal notranslate"><span class="pre">size=</span></code> in Python, <code class="docutils literal notranslate"><span class="pre">size_auto</span></code>,
+<code class="docutils literal notranslate"><span class="pre">typical_diameter_px</span></code> and <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> in the WASM and Rust config):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">typical_diameter_px</span></code>: the diameter in pixels. This always wins.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">auto=True</span></code>: estimate the diameter. cp-anywhere runs your threshold
+with no declumping, labels the mask, and takes the median equivalent
+diameter of the real objects. Tiny specks are ignored. With fewer than
+three usable objects there is nothing to estimate.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code>: keeps an estimate inside <code class="docutils literal notranslate"><span class="pre">nucleus_range_um</span></code> (default
+6 to 30 um). With no estimate it uses <code class="docutils literal notranslate"><span class="pre">typical_nucleus_um</span></code> (default 12)
+divided by the pixel size.</p></li>
+</ul>
+<p>From the typical diameter <code class="docutils literal notranslate"><span class="pre">d</span></code>, with <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">0.7</span> <span class="pre">*</span> <span class="pre">d</span></code> (the smallest normal
+object), cp-anywhere sets smoothing to <code class="docutils literal notranslate"><span class="pre">2.35</span> <span class="pre">*</span> <span class="pre">s</span> <span class="pre">/</span> <span class="pre">3.5</span></code>, maxima
+suppression to <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">/</span> <span class="pre">1.5</span></code>, and the speck filter to <code class="docutils literal notranslate"><span class="pre">0.3</span> <span class="pre">*</span> <span class="pre">d</span></code>. These are
+CellProfiler’s own formulas. An explicit <code class="docutils literal notranslate"><span class="pre">min_diameter</span></code> is never
+overridden.</p>
+<p><code class="docutils literal notranslate"><span class="pre">SegmentationResult.size</span></code> (<code class="docutils literal notranslate"><span class="pre">sizeJson</span></code> in WASM) reports the evidence:
+<code class="docutils literal notranslate"><span class="pre">source</span></code> (<code class="docutils literal notranslate"><span class="pre">explicit</span></code>, <code class="docutils literal notranslate"><span class="pre">estimated</span></code>, <code class="docutils literal notranslate"><span class="pre">estimated_clamped</span></code>, <code class="docutils literal notranslate"><span class="pre">pixel_size</span></code> or
+<code class="docutils literal notranslate"><span class="pre">none</span></code>), the typical and estimated diameters, and the settings used.</p>
+<p><code class="docutils literal notranslate"><span class="pre">estimate_object_diameter(mask)</span></code> in Python, <code class="docutils literal notranslate"><span class="pre">estimateObjectDiameter</span></code> in
+WASM, and <code class="docutils literal notranslate"><span class="pre">segmentation::estimate_object_diameter</span></code> in Rust share one
+implementation.</p>
+<p>One limit comes from CellProfiler’s formulas, not from this code. A
+nucleus under about 12 px across is narrower than its own derived
+suppression window can protect, so two maxima can survive in one object.
+Tests for this feature use nuclei of 16 px and more.</p>
+<p>Checked behavior (<code class="docutils literal notranslate"><span class="pre">tests/segmentation/test_size_regressions.py</span></code>): the
+same synthetic field read at 1x, 2x and 4x gives estimated sizes within
+5% of each other in micrometers. A single-nucleus crop reports
+<code class="docutils literal notranslate"><span class="pre">source=&quot;none&quot;</span></code> and a <code class="docutils literal notranslate"><span class="pre">declump_without_size</span></code> warning. Touching nuclei
+still split. These are synthetic fields.</p>
+<section id="size-in-micrometers-across-pyramid-levels">
+<h3>Size in micrometers, across pyramid levels<a class="headerlink" href="#size-in-micrometers-across-pyramid-levels" title="Link to this heading">#</a></h3>
+<p>A size in micrometers is the same at every pyramid level. Pass
+<code class="docutils literal notranslate"><span class="pre">SizeConfig(typical_diameter_um=...,</span> <span class="pre">pixel_size_um=...)</span></code> and cp-anywhere
+converts it to pixels. Giving both <code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> and
+<code class="docutils literal notranslate"><span class="pre">typical_diameter_px</span></code> is an error.</p>
+<p><code class="docutils literal notranslate"><span class="pre">estimate_object_size_um(image,</span> <span class="pre">pixel_size_um)</span></code> thresholds an image and
+returns the typical diameter in micrometers. Run it once on the cheapest
+level and use the answer on every level. On the S-BIAD1323 field below,
+the 256 x 256 level gives 14.6 um, and using it on the full 2048 x 2048
+level gives a count within 2% of estimating there.</p>
+</section>
+<section id="pixel-size-from-ome-metadata">
+<h3>Pixel size from OME metadata<a class="headerlink" href="#pixel-size-from-ome-metadata" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">cp_anywhere.ome</span></code> reads the pixel size and channel labels from OME-Zarr
+(v0.4 and v0.5, including the Bio-Formats <code class="docutils literal notranslate"><span class="pre">bioformats2raw</span></code> layout) and
+from OME-XML, from a path or a URL. It reads metadata only.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">ome</span>
+
+<span class="n">meta</span> <span class="o">=</span> <span class="n">ome</span><span class="o">.</span><span class="n">read_ome_zarr_metadata</span><span class="p">(</span><span class="n">url_or_path</span><span class="p">)</span>
+<span class="n">meta</span><span class="o">.</span><span class="n">pixel_size_um</span><span class="p">(</span><span class="n">level</span><span class="p">)</span>  <span class="c1"># micrometers per pixel at that pyramid level</span>
+<span class="n">meta</span><span class="o">.</span><span class="n">nuclei_channel</span><span class="p">()</span>  <span class="c1"># &quot;DAPI&quot;, or None if not exactly one stain matches</span>
+</pre></div>
+</div>
+<p>It raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> instead of guessing when a unit is missing or
+unknown, or when pixels are not square. The file gives the pixel size. It
+does not give the nucleus size; that still comes from the image.</p>
+</section>
+<section id="real-data-check-s-biad1323">
+<h3>Real-data check: S-BIAD1323<a class="headerlink" href="#real-data-check-s-biad1323" title="Link to this heading">#</a></h3>
+<p>The tests use a 384 x 384 crop of a real DAPI field (CC BY 4.0, see
+<code class="docutils literal notranslate"><span class="pre">reference/vendor/s_biad1323/README.md</span></code>). On the crop, StarDist finds 138
+nuclei. cp-anywhere with a size finds 151. Without a size it finds 2,855.
+Across the whole field (2048 x 2048, 0.344 um per pixel), with size:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Pyramid level</p></th>
+<th class="head"><p>Pixel size</p></th>
+<th class="head"><p>StarDist</p></th>
+<th class="head"><p>cp-anywhere with size</p></th>
+<th class="head"><p>cp-anywhere, no size</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>0.344 um</p></td>
+<td><p>1,055</p></td>
+<td><p>982</p></td>
+<td><p>73,403</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>0.688 um</p></td>
+<td><p>994</p></td>
+<td><p>1,006</p></td>
+<td><p>20,760</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>1.376 um</p></td>
+<td><p>980</p></td>
+<td><p>995</p></td>
+<td><p>7,710</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>2.752 um</p></td>
+<td><p>15</p></td>
+<td><p>1,021</p></td>
+<td><p>2,534</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>StarDist fails at level 3 because nuclei are about 5 pixels wide there,
+too small for the model. At levels 0 to 2 the F1 score against StarDist
+is 0.80 to 0.83, counting an object as matched at an overlap (IoU) of
+0.5. StarDist is an independent method, not ground
+truth. Nobody counted these nuclei by hand, so these numbers show
+agreement, not accuracy. StarDist draws nuclei about 10% larger
+(median 15.0 um against 13.4 um at level 1).</p>
+</section>
+</section>
 </section>
 <section id="size-and-shape-measurements">
 <h1>Size and shape measurements<a class="headerlink" href="#size-and-shape-measurements" title="Link to this heading">#</a></h1>
@@ -2977,6 +3156,54 @@ limit” failure and leave the search, which ends the run as
 (<code class="docutils literal notranslate"><span class="pre">result.review.accept(reviewer=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">.override(selected=...,</span> <span class="pre">...)</span></code>,
 <code class="docutils literal notranslate"><span class="pre">.reject(...)</span></code>) without altering the original automatic recommendation;
 <code class="docutils literal notranslate"><span class="pre">result.save_review(&quot;review.json&quot;)</span></code> persists that audit trail.</p>
+</section>
+<section id="id10">
+<h2>Object size<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<p>Without a size, the classical search tunes <code class="docutils literal notranslate"><span class="pre">nuclei_min_diameter</span></code> in
+pixels (4 to 16) and prefers whichever candidate finds more objects.
+On a high-resolution image that cuts each nucleus into many tiny pieces,
+and the run still ends as <code class="docutils literal notranslate"><span class="pre">selected</span></code>. On a real 2048 x 2048 DAPI field
+(S-BIAD1323, 0.344 um per pixel) it found about 5,400 objects with a
+median diameter of 1.5 um. The nuclei are about 14 um.</p>
+<p><code class="docutils literal notranslate"><span class="pre">auto()</span></code> now reads the typical nucleus diameter from the tuning images
+(<code class="docutils literal notranslate"><span class="pre">object_size=&quot;auto&quot;</span></code>, the default) and uses it three ways:</p>
+<ul class="simple">
+<li><p>The classical search tunes a scale (0.7 to 1.3) around that size, not
+a pixel diameter, so it works at any resolution.</p></li>
+<li><p>The score counts only objects of a plausible size (0.6 to 2 times the
+typical diameter). Fragments and merged blobs lower it.</p></li>
+<li><p>A candidate whose median object is under half the typical size
+(fragments) or over twice it (merged) fails a hard constraint.</p></li>
+</ul>
+<p>On that field the new search finds about 1,065 nuclei with a median of
+14.7 um.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">autosegment</span><span class="o">.</span><span class="n">auto</span><span class="p">(</span>
+    <span class="n">images</span><span class="p">,</span>
+    <span class="n">channels</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;nuclei&quot;</span><span class="p">:</span> <span class="s2">&quot;DAPI&quot;</span><span class="p">,</span> <span class="s2">&quot;cells&quot;</span><span class="p">:</span> <span class="s2">&quot;DAPI&quot;</span><span class="p">},</span>
+    <span class="n">quality_profile</span><span class="o">=</span><span class="n">profile</span><span class="p">,</span>
+    <span class="n">pixel_size_um</span><span class="o">=</span><span class="mf">0.344</span><span class="p">,</span>  <span class="c1"># one number, or a mapping by image ID</span>
+<span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">size</span><span class="o">.</span><span class="n">typical_diameter_um</span>  <span class="c1"># the evidence: 14.5</span>
+<span class="n">masks</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">new_images</span><span class="p">,</span> <span class="n">pixel_size_um</span><span class="o">=</span><span class="mf">0.688</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> makes the size a length. Then <code class="docutils literal notranslate"><span class="pre">segment()</span></code> works on new
+images at a different resolution if you pass their pixel size. Without
+<code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code>, all images are assumed to share one scale. Read it
+from the file with <code class="docutils literal notranslate"><span class="pre">cp_anywhere.ome</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> states the size instead of estimating it. It needs
+<code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code>.</p></li>
+<li><p>The estimate uses only the tuning images, so the held-out images stay
+unseen. It needs at least three objects. If it finds none,
+<code class="docutils literal notranslate"><span class="pre">result.size.source</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code> and the old size-less search runs.
+<code class="docutils literal notranslate"><span class="pre">object_size=&quot;off&quot;</span></code> always runs the old search.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">result.size</span></code> is saved in <code class="docutils literal notranslate"><span class="pre">segmentation-config.json</span></code> and shown in the
+report.</p></li>
+</ul>
+<p>The size check only helps when nuclei are the main objects in the image.
+It assumes one typical size, so a field with two very different nucleus
+sizes can fail the constraint for the smaller kind.</p>
 </section>
 <section id="the-stardist-m2-nuclei-candidate">
 <h2>The StarDist (M2) nuclei candidate<a class="headerlink" href="#the-stardist-m2-nuclei-candidate" title="Link to this heading">#</a></h2>

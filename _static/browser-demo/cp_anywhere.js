@@ -144,6 +144,24 @@ export class SegmentationResult {
         return ret;
     }
     /**
+     * JSON object describing the object size that was used --
+     * `{source, typicalDiameterPx, estimatedDiameterPx,
+     * smoothingFilterSize, maximaSuppressionSize, minDiameter}` -- or
+     * `null` when no size was configured. Set it with the `size_auto`,
+     * `typical_diameter_px` and `pixel_size_um` fields of `config_json`.
+     * Matches the Python binding's `SegmentationResult.size`.
+     * @returns {string | undefined}
+     */
+    get sizeJson() {
+        const ret = wasm.segmentationresult_sizeJson(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * @returns {Uint32Array}
      */
     get smallRemovedLabels() {
@@ -181,6 +199,26 @@ export class SegmentationResult {
         var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v1;
+    }
+    /**
+     * JSON array of `{code, message, value}` observations about the
+     * input or result (out-of-range pixels, a clamped threshold, no
+     * background left, declumping with no size). `"[]"` when nothing
+     * looks wrong. Diagnostic only; matches the Python binding's
+     * `SegmentationResult.warnings`.
+     * @returns {string}
+     */
+    get warningsJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.segmentationresult_warningsJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
     }
 }
 if (Symbol.dispose) SegmentationResult.prototype[Symbol.dispose] = SegmentationResult.prototype.free;
@@ -284,6 +322,29 @@ export function compile_cppipe(text) {
 }
 
 /**
+ * Typical object diameter in pixels of a foreground mask (non-zero
+ * bytes are foreground): the median equivalent diameter of its
+ * 8-connected components, ignoring specks. `undefined` with fewer than
+ * three usable components. The same implementation the Python binding's
+ * `estimate_object_diameter` and the `size_auto` option use.
+ * @param {Uint8Array | number[]} mask
+ * @param {number} rows
+ * @param {number} cols
+ * @returns {number | undefined}
+ */
+export function estimateObjectDiameter(mask, rows, cols) {
+    const val2 = +rows;
+    const val3 = +cols;
+    const ptr0 = passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.estimateObjectDiameter(ptr0, len0, val2, val3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
  * Evaluate several threshold candidates in one call without any
  * labeling, declumping, watershed, or filtering -- the cheap pre-filter
  * auto-style consumers need when every full segmentation run differs
@@ -375,6 +436,77 @@ export function identifyPrimaryObjectsJson(input) {
     const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.identifyPrimaryObjectsJson(ptr0, len0);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return SegmentationResult.__wrap(ret[0]);
+}
+
+/**
+ * `identifyPrimaryObjects` for 16-bit pixels. Divides every pixel by
+ * 65535 first -- exactly what CellProfiler's image loader does for
+ * `uint16` images -- so raw camera counts land in the `[0, 1]` range the
+ * default `threshold_range` assumes. Rejects `intensity_scale` in the
+ * config (it would rescale a second time).
+ * @param {Uint16Array | number[]} pixels
+ * @param {number} rows
+ * @param {number} cols
+ * @param {Uint8Array | number[] | null | undefined} mask
+ * @param {string} config_json
+ * @returns {SegmentationResult}
+ */
+export function identifyPrimaryObjectsU16(pixels, rows, cols, mask, config_json) {
+    const val4 = +rows;
+    const val5 = +cols;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray16ToWasm0(pixels, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 2, 2); }
+        throw e;
+    }
+    const ret = wasm.identifyPrimaryObjectsU16(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return SegmentationResult.__wrap(ret[0]);
+}
+
+/**
+ * `identifyPrimaryObjects` for 8-bit pixels; divides by 255 like
+ * CellProfiler's image loader. See `identifyPrimaryObjectsU16`.
+ * @param {Uint8Array | number[]} pixels
+ * @param {number} rows
+ * @param {number} cols
+ * @param {Uint8Array | number[] | null | undefined} mask
+ * @param {string} config_json
+ * @returns {SegmentationResult}
+ */
+export function identifyPrimaryObjectsU8(pixels, rows, cols, mask, config_json) {
+    const val4 = +rows;
+    const val5 = +cols;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArray8ToWasm0(pixels, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.identifyPrimaryObjectsU8(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -805,6 +937,14 @@ function getStringFromWasm0(ptr, len) {
     return decodeText(getUint8ArrayMemory0().subarray(ptr, ptr + len));
 }
 
+let cachedUint16ArrayMemory0 = null;
+function getUint16ArrayMemory0() {
+    if (cachedUint16ArrayMemory0 === null || cachedUint16ArrayMemory0.byteLength === 0) {
+        cachedUint16ArrayMemory0 = new Uint16Array(wasm.memory.buffer);
+    }
+    return cachedUint16ArrayMemory0;
+}
+
 let cachedUint32ArrayMemory0 = null;
 function getUint32ArrayMemory0() {
     if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
@@ -823,6 +963,13 @@ function getUint8ArrayMemory0() {
 
 function isLikeNone(x) {
     return x === undefined || x === null;
+}
+
+function passArray16ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 2, 2) >>> 0;
+    getUint16ArrayMemory0().set(arg, ptr / 2);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passArray32ToWasm0(arg, malloc) {
@@ -935,6 +1082,7 @@ function __wbg_finalize_init(instance, module) {
     wasmModule = module;
     cachedDataViewMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
+    cachedUint16ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();

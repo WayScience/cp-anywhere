@@ -502,12 +502,24 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#cp-anywhere-segment">cp_anywhere.segment</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.SecondaryObjectsResult"><code class="docutils literal notranslate"><span class="pre">SecondaryObjectsResult</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.SegmentationResult"><code class="docutils literal notranslate"><span class="pre">SegmentationResult</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.SegmentationWarning"><code class="docutils literal notranslate"><span class="pre">SegmentationWarning</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.SizeConfig"><code class="docutils literal notranslate"><span class="pre">SizeConfig</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.SizeResolution"><code class="docutils literal notranslate"><span class="pre">SizeResolution</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.TertiaryObjectsResult"><code class="docutils literal notranslate"><span class="pre">TertiaryObjectsResult</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.estimate_object_diameter"><code class="docutils literal notranslate"><span class="pre">estimate_object_diameter()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.estimate_object_size_um"><code class="docutils literal notranslate"><span class="pre">estimate_object_size_um()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.evaluate_thresholds"><code class="docutils literal notranslate"><span class="pre">evaluate_thresholds()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.identify_primary_objects"><code class="docutils literal notranslate"><span class="pre">identify_primary_objects()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.identify_secondary_objects"><code class="docutils literal notranslate"><span class="pre">identify_secondary_objects()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.identify_tertiary_objects"><code class="docutils literal notranslate"><span class="pre">identify_tertiary_objects()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.object_shape_summary"><code class="docutils literal notranslate"><span class="pre">object_shape_summary()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#ome-metadata">OME metadata</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.ImageMetadata"><code class="docutils literal notranslate"><span class="pre">ImageMetadata</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.from_ome_xml"><code class="docutils literal notranslate"><span class="pre">from_ome_xml()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.from_ome_zarr_attrs"><code class="docutils literal notranslate"><span class="pre">from_ome_zarr_attrs()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.read_ome_zarr_metadata"><code class="docutils literal notranslate"><span class="pre">read_ome_zarr_metadata()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#segmentation-preview">Segmentation preview</a><ul>
@@ -567,6 +579,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.InstanSegPipeline"><code class="docutils literal notranslate"><span class="pre">InstanSegPipeline</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.ReviewState"><code class="docutils literal notranslate"><span class="pre">ReviewState</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.SegmentationOutcome"><code class="docutils literal notranslate"><span class="pre">SegmentationOutcome</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.SizeEvidence"><code class="docutils literal notranslate"><span class="pre">SizeEvidence</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.StarDistPipeline"><code class="docutils literal notranslate"><span class="pre">StarDistPipeline</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.auto"><code class="docutils literal notranslate"><span class="pre">auto()</span></code></a></li>
 </ul>
@@ -587,7 +600,11 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#m4-wasm-feasibility-and-browser-integration-spike">M4 WASM feasibility and browser integration spike</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#id1">Result</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#browser-demo-and-npm-package">Browser demo and npm package</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#segmentation-identifyprimaryobjects">Segmentation: <code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjects</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#segmentation-identifyprimaryobjects">Segmentation: <code class="docutils literal notranslate"><span class="pre">identifyPrimaryObjects</span></code></a><ul>
+<li class="toctree-l3"><a class="reference internal" href="project-docs.html#raw-camera-counts">Raw camera counts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="project-docs.html#object-size">Object size</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#typed-array-inputs-output-conversion-memory">Typed-array inputs, output conversion, memory</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#worker-execution-and-browser-compatibility">Worker execution and browser compatibility</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#native-vs-wasm-comparison">Native vs WASM comparison</a></li>
@@ -635,6 +652,13 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#threshold-degeneracy-diagnostics">Threshold degeneracy diagnostics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#chaining-into-measurement">Chaining into measurement</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#id6">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#out-of-range-intensity-warnings">Out-of-range intensity warnings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#object-size-as-an-input">Object size as an input</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="project-docs.html#size-in-micrometers-across-pyramid-levels">Size in micrometers, across pyramid levels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="project-docs.html#pixel-size-from-ome-metadata">Pixel size from OME metadata</a></li>
+<li class="toctree-l3"><a class="reference internal" href="project-docs.html#real-data-check-s-biad1323">Real-data check: S-BIAD1323</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#size-and-shape-measurements">Size and shape measurements</a><ul>
@@ -662,6 +686,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#autosegment-image-quality-pipeline-selection-and-reporting">AutoSegment: image quality, pipeline selection, and reporting</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#stage-0-the-image-quality-gate">Stage 0: the image-quality gate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#stage-1-4-cp-anywhere-autosegment-auto">Stage 1-4: <code class="docutils literal notranslate"><span class="pre">cp_anywhere.autosegment.auto</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id10">Object size</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-stardist-m2-nuclei-candidate">The StarDist (M2) nuclei candidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-instanseg-nuclei-candidate">The InstanSeg nuclei candidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-splinedist-nuclei-candidate">The SplineDist nuclei candidate</a></li>

@@ -406,6 +406,7 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
@@ -417,11 +418,105 @@
 <span class="n">_MIN_DIAMETER_DEFAULT</span> <span class="o">=</span> <span class="mf">0.0</span>
 <span class="n">_MAX_DIAMETER_DEFAULT</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">&quot;inf&quot;</span><span class="p">)</span>
 <span class="n">_EXPECTED_NDIM</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">_MAX_PERCENT</span> <span class="o">=</span> <span class="mf">100.0</span>
+<span class="n">_INTENSITY_SCALES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;none&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype_max&quot;</span><span class="p">,</span> <span class="s2">&quot;percentile&quot;</span><span class="p">)</span>
 <span class="n">_RESCALE_DIVISORS</span> <span class="o">=</span> <span class="p">{</span>
     <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">&quot;uint8&quot;</span><span class="p">):</span> <span class="mf">255.0</span><span class="p">,</span>
     <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">&quot;uint16&quot;</span><span class="p">):</span> <span class="mf">65535.0</span><span class="p">,</span>
     <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">(</span><span class="s2">&quot;uint32&quot;</span><span class="p">):</span> <span class="mf">4294967295.0</span><span class="p">,</span>
 <span class="p">}</span>
+
+
+<div class="viewcode-block" id="SegmentationWarning">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.SegmentationWarning">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SegmentationWarning</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A non-fatal observation about the input or the result.</span>
+
+<span class="sd">    Warnings are diagnostic only: they never change labels, thresholds,</span>
+<span class="sd">    or counts. ``code`` is a stable identifier to branch on; ``message``</span>
+<span class="sd">    is plain language that says what to do about it.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">code</span><span class="p">:</span> <span class="nb">str</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One of ``pixels_outside_threshold_range`` (``value`` is the fraction</span>
+<span class="sd">    of pixels outside the range), ``threshold_clamped_to_range`` (``value``</span>
+<span class="sd">    is the threshold the image asked for), ``no_background_left``</span>
+<span class="sd">    (``value`` is the foreground fraction), or ``declump_without_size``</span>
+<span class="sd">    (``value`` is the ``min_diameter`` used).&quot;&quot;&quot;</span>
+
+    <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">value</span><span class="p">:</span> <span class="nb">float</span></div>
+
+
+
+<div class="viewcode-block" id="SizeConfig">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.SizeConfig">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SizeConfig</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Where the object size comes from (opt-in; pass as ``size=``).</span>
+
+<span class="sd">    CellProfiler reads object size only from ``min_diameter``. With the</span>
+<span class="sd">    default ``0`` its declumping smooths by 0 px and splits at every local</span>
+<span class="sd">    intensity peak, which shreds textured nuclei into many tiny objects.</span>
+<span class="sd">    Give the size here instead and cp-anywhere derives the declump</span>
+<span class="sd">    settings with CellProfiler&#39;s own formulas: smoothing</span>
+<span class="sd">    ``2.35 * d / 3.5``, maxima suppression ``d / 1.5``, with ``d`` set to</span>
+<span class="sd">    0.7 of the typical diameter (the smallest normal object), and a speck</span>
+<span class="sd">    filter at 0.3 of the typical diameter. An explicit ``min_diameter`` is</span>
+<span class="sd">    never overridden.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Typical object diameter in pixels. Wins over estimating.&quot;&quot;&quot;</span>
+
+    <span class="n">typical_diameter_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Typical object diameter in micrometers; needs ``pixel_size_um``.</span>
+<span class="sd">    The same size in micrometers holds at every pyramid level, so estimate</span>
+<span class="sd">    it once on a cheap level (:func:`estimate_object_size_um`) and pass it</span>
+<span class="sd">    to all of them. Giving both this and ``typical_diameter_px`` is an</span>
+<span class="sd">    error.&quot;&quot;&quot;</span>
+
+    <span class="n">pixel_size_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Micrometers per pixel. Keeps an estimated diameter inside</span>
+<span class="sd">    ``nucleus_range_um`` and, with nothing else, gives the typical</span>
+<span class="sd">    diameter as ``typical_nucleus_um / pixel_size_um``.&quot;&quot;&quot;</span>
+
+    <span class="n">nucleus_range_um</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">)</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Plausible ``(min, max)`` nucleus diameter in micrometers.&quot;&quot;&quot;</span>
+
+    <span class="n">typical_nucleus_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">12.0</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Typical nucleus diameter in micrometers (needs ``pixel_size_um``).&quot;&quot;&quot;</span>
+
+    <span class="n">auto</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Estimate the diameter from the plain-threshold mask: the median</span>
+<span class="sd">    equivalent diameter of its components, ignoring specks. See</span>
+<span class="sd">    :func:`estimate_object_diameter`.&quot;&quot;&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="SizeResolution">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.SizeResolution">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SizeResolution</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The evidence behind a sized run (``SegmentationResult.size``).&quot;&quot;&quot;</span>
+
+    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;``&quot;explicit&quot;``, ``&quot;estimated&quot;``, ``&quot;estimated_clamped&quot;``,</span>
+<span class="sd">    ``&quot;explicit_um&quot;``, ``&quot;pixel_size&quot;``, or ``&quot;none&quot;`` (no usable size;</span>
+<span class="sd">    nothing was changed).&quot;&quot;&quot;</span>
+
+    <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The diameter declumping was derived from.&quot;&quot;&quot;</span>
+
+    <span class="n">estimated_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;What the image itself said, when ``auto`` found enough objects.&quot;&quot;&quot;</span>
+
+    <span class="n">smoothing_filter_size</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">maxima_suppression_size</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">min_diameter</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The declump settings actually used after sizing.&quot;&quot;&quot;</span></div>
+
 
 
 <div class="viewcode-block" id="SegmentationResult">
@@ -459,7 +554,16 @@
 <span class="sd">    perfectly flat image), so any later declump/watershed split is</span>
 <span class="sd">    fragments of one undifferentiated blob regardless of the resulting</span>
 <span class="sd">    object counts or size statistics. Diagnostic only; it never affects</span>
-<span class="sd">    labels.&quot;&quot;&quot;</span></div>
+<span class="sd">    labels.&quot;&quot;&quot;</span>
+
+    <span class="n">warnings</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">SegmentationWarning</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Structured :class:`SegmentationWarning` entries; empty when nothing</span>
+<span class="sd">    looks wrong. Check this before trusting counts from a new kind of</span>
+<span class="sd">    image.&quot;&quot;&quot;</span>
+
+    <span class="n">size</span><span class="p">:</span> <span class="n">SizeResolution</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;What size was used and where it came from; ``None`` unless a</span>
+<span class="sd">    :class:`SizeConfig` was passed.&quot;&quot;&quot;</span></div>
 
 
 
@@ -472,6 +576,96 @@
             <span class="s2">&quot;and interpret threshold values in the image&#39;s own raw units, &quot;</span>
             <span class="s2">&quot;or pre-convert the image to uint8/uint16/uint32 yourself&quot;</span>
         <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+
+
+<div class="viewcode-block" id="estimate_object_diameter">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.estimate_object_diameter">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">estimate_object_diameter</span><span class="p">(</span><span class="n">mask</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Typical object diameter, in pixels, of a boolean foreground mask.</span>
+
+<span class="sd">    The median equivalent diameter of the mask&#39;s 8-connected components,</span>
+<span class="sd">    ignoring specks (components under a tenth of the size where half the</span>
+<span class="sd">    foreground pixels are reached). A few touching objects make some</span>
+<span class="sd">    components too large but cannot move the median much. Returns</span>
+<span class="sd">    ``None`` with fewer than three usable components, since an empty or</span>
+<span class="sd">    one-object field says nothing about typical size. This is the same</span>
+<span class="sd">    implementation ``SizeConfig(auto=True)`` and the WASM</span>
+<span class="sd">    ``estimateObjectDiameter`` use.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">_native</span>
+
+    <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">_EXPECTED_NDIM</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;mask must be a 2D array&quot;</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">return</span> <span class="n">_native</span><span class="o">.</span><span class="n">estimate_object_diameter</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">array</span><span class="p">),</span> <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="estimate_object_size_um">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.segment.estimate_object_size_um">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">estimate_object_size_um</span><span class="p">(</span>
+    <span class="n">image</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span>
+    <span class="n">pixel_size_um</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">mask</span><span class="p">:</span> <span class="nb">object</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">threshold</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">=</span> <span class="s2">&quot;otsu&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Typical object diameter of an image, in micrometers.</span>
+
+<span class="sd">    Thresholds the image (``threshold``, default Otsu, no declumping) and</span>
+<span class="sd">    reads the typical diameter off the mask with</span>
+<span class="sd">    :func:`estimate_object_diameter`, then multiplies by ``pixel_size_um``.</span>
+<span class="sd">    A size in micrometers is the same at every pyramid level, so estimate</span>
+<span class="sd">    it once on a cheap, coarse level and pass it to every level as</span>
+<span class="sd">    ``SizeConfig(typical_diameter_um=..., pixel_size_um=...)``. Returns</span>
+<span class="sd">    ``None`` when the image has fewer than three usable objects.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">pixel_size_um</span><span class="p">)</span> <span class="ow">and</span> <span class="n">pixel_size_um</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;pixel_size_um must be finite and positive&quot;</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">identify_primary_objects</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">mask</span><span class="o">=</span><span class="n">mask</span><span class="p">,</span> <span class="n">threshold</span><span class="o">=</span><span class="n">threshold</span><span class="p">)</span>
+    <span class="n">diameter</span> <span class="o">=</span> <span class="n">estimate_object_diameter</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">labels</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">diameter</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">diameter</span> <span class="o">*</span> <span class="n">pixel_size_um</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_intensity_scale</span><span class="p">(</span>
+    <span class="n">intensity_scale</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">intensity_percentiles</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">rescale</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+    <span class="n">is_integer_dtype</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check ``intensity_scale`` and return the dtype divisor it needs</span>
+<span class="sd">    (``None`` unless ``&quot;dtype_max&quot;``).&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">intensity_scale</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_INTENSITY_SCALES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;intensity_scale must be one of </span><span class="si">{</span><span class="n">_INTENSITY_SCALES</span><span class="si">}</span><span class="s2">, &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;not </span><span class="si">{</span><span class="n">intensity_scale</span><span class="si">!r}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">intensity_scale</span> <span class="o">==</span> <span class="s2">&quot;none&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;intensity_scale=</span><span class="si">{</span><span class="n">intensity_scale</span><span class="si">!r}</span><span class="s2"> would rescale a second time: &quot;</span>
+            <span class="s2">&quot;rescale=True already divides integer images by the dtype maximum. &quot;</span>
+            <span class="s2">&quot;Pass rescale=False to use intensity_scale instead&quot;</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">intensity_scale</span> <span class="o">==</span> <span class="s2">&quot;percentile&quot;</span><span class="p">:</span>
+        <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">intensity_percentiles</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">low</span> <span class="o">&lt;=</span> <span class="n">high</span> <span class="o">&lt;=</span> <span class="n">_MAX_PERCENT</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">&quot;intensity_percentiles must satisfy 0 &lt;= low &lt;= high &lt;= 100, &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;not </span><span class="si">{</span><span class="n">intensity_percentiles</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_integer_dtype</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+            <span class="s2">&quot;intensity_scale=&#39;dtype_max&#39; needs an integer dtype image &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;(uint8/uint16/uint32), not </span><span class="si">{</span><span class="n">dtype</span><span class="si">}</span><span class="s2">; use &#39;percentile&#39; for floats&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_rescale_divisor</span><span class="p">(</span><span class="n">dtype</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_resolve_threshold</span><span class="p">(</span>
@@ -542,6 +736,9 @@
     <span class="n">smoothing_filter_size</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">maxima_suppression_size</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">low_resolution_maxima</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">intensity_scale</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;none&quot;</span><span class="p">,</span>
+    <span class="n">intensity_percentiles</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">99.8</span><span class="p">),</span>
+    <span class="n">size</span><span class="p">:</span> <span class="n">SizeConfig</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Segment one 2D grayscale image into labeled primary objects.</span>
 
@@ -667,6 +864,20 @@
 <span class="sd">    other than ``&quot;none&quot;`` for separation to actually run, matching</span>
 <span class="sd">    CellProfiler&#39;s own ``UN_NONE``/``WA_NONE`` no-op check.</span>
 
+<span class="sd">    ``intensity_scale`` (default ``&quot;none&quot;``, CellProfiler&#39;s own behavior:</span>
+<span class="sd">    the caller supplies ``[0, 1]`` pixels) opts into rescaling before</span>
+<span class="sd">    thresholding for images that are not already in range. ``&quot;dtype_max&quot;``</span>
+<span class="sd">    divides an integer image by its dtype maximum like CellProfiler&#39;s</span>
+<span class="sd">    image loader (use it with ``rescale=False``; ``rescale=True`` already</span>
+<span class="sd">    does this). ``&quot;percentile&quot;`` maps the ``intensity_percentiles``</span>
+<span class="sd">    (default 1 and 99.8) of the masked pixels onto ``[0, 1]`` and clips,</span>
+<span class="sd">    which also works for float counts. When an image is left out of range</span>
+<span class="sd">    anyway, :attr:`SegmentationResult.warnings` says so.</span>
+
+<span class="sd">    ``size`` (a :class:`SizeConfig`, default ``None``) makes the object</span>
+<span class="sd">    size an explicit input instead of relying on ``min_diameter``; see</span>
+<span class="sd">    that class. The result&#39;s ``size`` field reports what was used.</span>
+
 <span class="sd">    ``smoothing_filter_size``/``maxima_suppression_size`` override</span>
 <span class="sd">    CellProfiler&#39;s own automatic formulas (``2.35 * min_diameter / 3.5``</span>
 <span class="sd">    and ``min_diameter / 1.5`` respectively) when given explicitly,</span>
@@ -685,6 +896,13 @@
     <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span>
 
     <span class="n">is_integer_dtype</span> <span class="o">=</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span>
+    <span class="n">scale_divisor</span> <span class="o">=</span> <span class="n">_validate_intensity_scale</span><span class="p">(</span>
+        <span class="n">intensity_scale</span><span class="p">,</span>
+        <span class="n">intensity_percentiles</span><span class="p">,</span>
+        <span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+        <span class="n">rescale</span><span class="o">=</span><span class="n">rescale</span><span class="p">,</span>
+        <span class="n">is_integer_dtype</span><span class="o">=</span><span class="n">is_integer_dtype</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="k">if</span> <span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">:</span>
         <span class="n">divisor</span> <span class="o">=</span> <span class="n">_rescale_divisor</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
         <span class="n">pixels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span> <span class="o">/</span> <span class="n">divisor</span>
@@ -696,15 +914,18 @@
     <span class="p">)</span>
 
     <span class="k">if</span> <span class="n">threshold_range</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">threshold_range</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">)</span> <span class="k">else</span> <span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
-        <span class="p">)</span>
+        <span class="n">already_unit_range</span> <span class="o">=</span> <span class="p">(</span><span class="n">rescale</span> <span class="ow">and</span> <span class="n">is_integer_dtype</span><span class="p">)</span> <span class="ow">or</span> <span class="n">intensity_scale</span> <span class="o">!=</span> <span class="s2">&quot;none&quot;</span>
+        <span class="n">threshold_range</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">if</span> <span class="n">already_unit_range</span> <span class="k">else</span> <span class="p">(</span><span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
 
     <span class="n">mask_array</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">mask_array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">mask</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">mask_array</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;mask must have the image shape&quot;</span><span class="p">)</span>
+
+    <span class="c1"># A default SizeConfig equals the native defaults, so ``size=None`` means</span>
+    <span class="c1"># &quot;no size handling&quot; (the native side only turns it on when something is set).</span>
+    <span class="n">size_values</span> <span class="o">=</span> <span class="n">SizeConfig</span><span class="p">()</span> <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">size</span>
 
     <span class="n">raw</span> <span class="o">=</span> <span class="n">_native</span><span class="o">.</span><span class="n">identify_primary_objects</span><span class="p">(</span>
         <span class="n">pixels</span><span class="p">,</span>
@@ -738,6 +959,17 @@
         <span class="n">smoothing_filter_size</span><span class="o">=</span><span class="n">smoothing_filter_size</span><span class="p">,</span>
         <span class="n">maxima_suppression_size</span><span class="o">=</span><span class="n">maxima_suppression_size</span><span class="p">,</span>
         <span class="n">low_resolution_maxima</span><span class="o">=</span><span class="n">low_resolution_maxima</span><span class="p">,</span>
+        <span class="n">intensity_scale</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">intensity_scale</span> <span class="o">==</span> <span class="s2">&quot;none&quot;</span> <span class="k">else</span> <span class="n">intensity_scale</span><span class="p">,</span>
+        <span class="n">intensity_dtype_max</span><span class="o">=</span><span class="n">scale_divisor</span><span class="p">,</span>
+        <span class="n">intensity_percentile_low</span><span class="o">=</span><span class="n">intensity_percentiles</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">intensity_percentile_high</span><span class="o">=</span><span class="n">intensity_percentiles</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+        <span class="n">size_auto</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">auto</span><span class="p">,</span>
+        <span class="n">typical_diameter_px</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">typical_diameter_px</span><span class="p">,</span>
+        <span class="n">typical_diameter_um</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">typical_diameter_um</span><span class="p">,</span>
+        <span class="n">pixel_size_um</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">pixel_size_um</span><span class="p">,</span>
+        <span class="n">nucleus_min_um</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">nucleus_range_um</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">nucleus_max_um</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">nucleus_range_um</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+        <span class="n">typical_nucleus_um</span><span class="o">=</span><span class="n">size_values</span><span class="o">.</span><span class="n">typical_nucleus_um</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="n">SegmentationResult</span><span class="p">(</span>
         <span class="n">labels</span><span class="o">=</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;labels&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">),</span>
@@ -752,6 +984,15 @@
         <span class="p">),</span>
         <span class="n">guide_threshold</span><span class="o">=</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;guide_threshold&quot;</span><span class="p">],</span>
         <span class="n">pre_declump_foreground_fraction</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;pre_declump_foreground_fraction&quot;</span><span class="p">]),</span>
+        <span class="n">warnings</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">SegmentationWarning</span><span class="p">(</span>
+                <span class="n">code</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">&quot;code&quot;</span><span class="p">]),</span>
+                <span class="n">message</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">&quot;message&quot;</span><span class="p">]),</span>
+                <span class="n">value</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">]),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;warnings&quot;</span><span class="p">]</span>
+        <span class="p">),</span>
+        <span class="n">size</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;size&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">SizeResolution</span><span class="p">(</span><span class="o">**</span><span class="n">raw</span><span class="p">[</span><span class="s2">&quot;size&quot;</span><span class="p">]),</span>
     <span class="p">)</span></div>
 
 

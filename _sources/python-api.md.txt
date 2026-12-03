@@ -46,6 +46,18 @@ array.
 ```
 
 ```{eval-rst}
+OME metadata
+------------
+:mod:`cp_anywhere.ome` reads the pixel size and channel labels from OME-Zarr
+and OME-XML metadata, without reading any pixels. Pass the pixel size to
+:class:`cp_anywhere.SizeConfig` so one object size in micrometers works at
+every pyramid level.
+
+.. automodule:: src.cp_anywhere.ome
+   :members:
+```
+
+```{eval-rst}
 Segmentation preview
 --------------------
 Use :func:`cp_anywhere.preview_segmentation` to inspect object boundaries over
