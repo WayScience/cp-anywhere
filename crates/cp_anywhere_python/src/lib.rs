@@ -359,6 +359,10 @@ fn config_params_from_dict(
     unclump_method=None, watershed_method=None,
     smoothing_filter_size=None, maxima_suppression_size=None,
     low_resolution_maxima=false,
+    intensity_scale=None, intensity_dtype_max=None,
+    intensity_percentile_low=1.0, intensity_percentile_high=99.8,
+    size_auto=false, typical_diameter_px=None, typical_diameter_um=None, pixel_size_um=None,
+    nucleus_min_um=6.0, nucleus_max_um=30.0, typical_nucleus_um=12.0,
 ))]
 fn identify_primary_objects<'py>(
     py: Python<'py>,
@@ -393,6 +397,17 @@ fn identify_primary_objects<'py>(
     smoothing_filter_size: Option<f64>,
     maxima_suppression_size: Option<f64>,
     low_resolution_maxima: bool,
+    intensity_scale: Option<String>,
+    intensity_dtype_max: Option<f64>,
+    intensity_percentile_low: f64,
+    intensity_percentile_high: f64,
+    size_auto: bool,
+    typical_diameter_px: Option<f64>,
+    typical_diameter_um: Option<f64>,
+    pixel_size_um: Option<f64>,
+    nucleus_min_um: f64,
+    nucleus_max_um: f64,
+    typical_nucleus_um: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
     use cp_anywhere::segmentation::{
         build_config, identify_primary_objects as segment, ConfigParams,
@@ -445,6 +460,17 @@ fn identify_primary_objects<'py>(
         smoothing_filter_size,
         maxima_suppression_size,
         low_resolution_maxima,
+        intensity_scale,
+        intensity_dtype_max,
+        intensity_percentile_low,
+        intensity_percentile_high,
+        size_auto,
+        typical_diameter_px,
+        typical_diameter_um,
+        pixel_size_um,
+        nucleus_min_um,
+        nucleus_max_um,
+        typical_nucleus_um,
     })
     .map_err(PyValueError::new_err)?;
 
@@ -482,7 +508,49 @@ fn identify_primary_objects<'py>(
         "pre_declump_foreground_fraction",
         result.pre_declump_foreground_fraction,
     )?;
+    let warnings = PyList::empty(py);
+    for warning in &result.warnings {
+        let entry = PyDict::new(py);
+        entry.set_item("code", warning.code)?;
+        entry.set_item("message", &warning.message)?;
+        entry.set_item("value", warning.value)?;
+        warnings.append(entry)?;
+    }
+    root.set_item("warnings", warnings)?;
+    match &result.size {
+        Some(size) => {
+            let entry = PyDict::new(py);
+            entry.set_item("source", size.source.as_str())?;
+            entry.set_item("typical_diameter_px", size.typical_diameter_px)?;
+            entry.set_item("estimated_diameter_px", size.estimated_diameter_px)?;
+            entry.set_item("smoothing_filter_size", size.smoothing_filter_size)?;
+            entry.set_item("maxima_suppression_size", size.maxima_suppression_size)?;
+            entry.set_item("min_diameter", size.min_diameter)?;
+            root.set_item("size", entry)?;
+        }
+        None => root.set_item("size", py.None())?,
+    }
     Ok(root)
+}
+
+/// Typical object diameter in pixels from a boolean foreground mask, or
+/// `None` with fewer than three usable components.
+#[pyfunction]
+fn estimate_object_diameter(
+    py: Python<'_>,
+    mask: PyReadonlyArrayDyn<'_, bool>,
+    rows: usize,
+    cols: usize,
+) -> PyResult<Option<f64>> {
+    let slice = mask
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("mask must be C-contiguous"))?;
+    if slice.len() != rows * cols {
+        return Err(PyValueError::new_err(
+            "mask length does not match rows * cols",
+        ));
+    }
+    Ok(py.detach(|| cp_anywhere::segmentation::estimate_object_diameter(slice, rows, cols)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -981,6 +1049,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(measure, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate_thresholds, module)?)?;
     module.add_function(wrap_pyfunction!(identify_primary_objects, module)?)?;
+    module.add_function(wrap_pyfunction!(estimate_object_diameter, module)?)?;
     module.add_function(wrap_pyfunction!(identify_secondary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(identify_tertiary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(measure_granularity, module)?)?;

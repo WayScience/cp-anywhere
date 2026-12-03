@@ -41,9 +41,11 @@ from __future__ import annotations
 import hashlib
 import html
 import json
+import math
 import random
 import time
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from functools import cache
 from importlib.metadata import PackageNotFoundError
@@ -56,6 +58,8 @@ import numpy as np
 from . import _native
 from .quality import QcProfile, QualityGateResult, assess
 from .segment import (
+    SizeConfig,
+    estimate_object_diameter,
     identify_primary_objects,
     identify_secondary_objects,
     identify_tertiary_objects,
@@ -63,7 +67,7 @@ from .segment import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Sequence
 
 __all__ = [
     "AutoSegmentResult",
@@ -73,6 +77,7 @@ __all__ = [
     "InstanSegPipeline",
     "ReviewState",
     "SegmentationOutcome",
+    "SizeEvidence",
     "StarDistPipeline",
     "auto",
 ]
@@ -90,6 +95,14 @@ _DEFAULT_TOP_K = 2
 _REVIEW_MODES = ("optional", "required", "disabled")
 _SUPPORTED_PIPELINES = ("classical", "stardist", "instanseg", "cellpose", "splinedist")
 _MAX_CELL_COVERAGE = 0.98
+_OBJECT_SIZE_MODES = ("auto", "off")
+# Size-aware checks, as multiples of the estimated typical nucleus diameter.
+# A search that returns a median object below _FRAGMENT_RATIO of the typical
+# size has cut each nucleus into pieces; above _MERGED_RATIO it has merged
+# neighbors. The score counts only objects inside _PLAUSIBLE_RATIO.
+_FRAGMENT_RATIO = 0.5
+_MERGED_RATIO = 2.0
+_PLAUSIBLE_RATIO = (0.6, 2.0)
 # From the shipped model's own thresholds.json/config.json -- not invented.
 _STARDIST_MODEL_NAME = "2D_versatile_fluo"
 _STARDIST_MODEL_SHA256 = (
@@ -181,6 +194,15 @@ CLASSICAL_PARAMETER_SPACE: dict[str, tuple[float, float]] = {
     "cells_distance_to_dilate": (5.0, 20.0),
 }
 
+# With an estimated object size the pixel range for ``nuclei_min_diameter`` is
+# replaced by a scale around that size, so the search works at any resolution.
+CLASSICAL_SIZED_PARAMETER_SPACE: dict[str, tuple[float, float]] = {
+    **{
+        k: v for k, v in CLASSICAL_PARAMETER_SPACE.items() if k != "nuclei_min_diameter"
+    },
+    "nuclei_diameter_scale": (0.7, 1.3),
+}
+
 
 @dataclass(frozen=True)
 class SegmentationOutcome:
@@ -192,6 +214,41 @@ class SegmentationOutcome:
     pipeline_name: str
     parameters: Mapping[str, float]
     stats: dict[str, dict[str, float]]
+
+
+@dataclass(frozen=True)
+class SizeEvidence:
+    """Where AutoSegment's object size came from (``AutoSegmentResult.size``)."""
+
+    source: str
+    """``"estimated"`` (read off the tuning images), ``"explicit_um"`` (given
+    as ``typical_diameter_um``), ``"none"`` (nothing could be estimated, so
+    the size-less search ran), or ``"off"`` (``object_size="off"``)."""
+
+    typical_diameter_um: float | None = None
+    """The typical nucleus diameter in micrometers, when pixel sizes are known."""
+
+    pooled_diameter_px: float | None = None
+    """The typical diameter in pixels when no pixel size was given; every
+    image is then assumed to share one scale."""
+
+    typical_diameter_px: Mapping[str, float] = field(default_factory=dict)
+    """The diameter used for each accepted image, in that image's pixels."""
+
+    estimated_diameter_px: Mapping[str, float] = field(default_factory=dict)
+    """What each tuning image's own mask said (the evidence)."""
+
+    pixel_size_um: Mapping[str, float] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "source": self.source,
+            "typical_diameter_um": self.typical_diameter_um,
+            "pooled_diameter_px": self.pooled_diameter_px,
+            "typical_diameter_px": dict(self.typical_diameter_px),
+            "estimated_diameter_px": dict(self.estimated_diameter_px),
+            "pixel_size_um": dict(self.pixel_size_um),
+        }
 
 
 def _compartment_stats(labels: np.ndarray) -> dict[str, float]:
@@ -216,12 +273,17 @@ class ClassicalPipeline:
 
     name: str = "classical"
     overrides: dict[str, float] = field(default_factory=dict)
+    typical_diameter_px: float | None = None
+    """The typical nucleus diameter for the image being run. When set, the
+    declump settings come from it (see :class:`cp_anywhere.SizeConfig`) and
+    ``nuclei_min_diameter`` is not used."""
 
     def defaults(self) -> dict[str, float]:
         return {
             "nuclei_threshold_correction_factor": 1.0,
             "nuclei_threshold_range_min": 0.0,
             "nuclei_min_diameter": 10.0,
+            "nuclei_diameter_scale": 1.0,
             "cells_threshold_correction_factor": 1.0,
             "cells_regularization_factor": 0.05,
             "cells_distance_to_dilate": 10.0,
@@ -235,13 +297,22 @@ class ClassicalPipeline:
     def run(self, nuclei_image: object, cell_image: object) -> SegmentationOutcome:
         """Run the full Nuclei -> Cells -> Cytoplasm chain on one field."""
         params = self.parameters()
+        size = (
+            None
+            if not self.typical_diameter_px
+            else SizeConfig(
+                typical_diameter_px=self.typical_diameter_px
+                * params["nuclei_diameter_scale"]
+            )
+        )
         primary = identify_primary_objects(
             nuclei_image,
             threshold_correction_factor=params["nuclei_threshold_correction_factor"],
             threshold_range=(params["nuclei_threshold_range_min"], 1.0),
-            min_diameter=params["nuclei_min_diameter"],
+            min_diameter=0.0 if size else params["nuclei_min_diameter"],
             unclump_method="shape",
             watershed_method="shape",
+            size=size,
         )
         secondary = identify_secondary_objects(
             cell_image,
@@ -770,11 +841,30 @@ _PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
 }
 
 
-def _hard_constraint_failures(outcome: SegmentationOutcome) -> list[str]:
-    """Plan section 5.4: invalid labels, broken parent-child, unreasonable coverage."""
+def _hard_constraint_failures(
+    outcome: SegmentationOutcome, typical_diameter_px: float | None = None
+) -> list[str]:
+    """Plan section 5.4: invalid labels, broken parent-child, unreasonable coverage.
+
+    With ``typical_diameter_px`` (the estimated nucleus size for this image) a
+    median object far below it means each nucleus was cut into pieces, and far
+    above it means neighbors were merged. Both pass every other check.
+    """
     failures = []
     if outcome.stats["nuclei"]["object_count"] == 0:
         failures.append("no nuclei detected")
+    elif typical_diameter_px:
+        median_area = outcome.stats["nuclei"]["median_area"]
+        median_diameter = 2 * math.sqrt(median_area / math.pi)
+        ratio = median_diameter / typical_diameter_px
+        detail = (
+            f"median object diameter {median_diameter:.1f} px is {ratio:.0%} of "
+            f"the estimated nucleus size ({typical_diameter_px:.1f} px)"
+        )
+        if ratio < _FRAGMENT_RATIO:
+            failures.append(f"nuclei look like fragments: {detail}")
+        elif ratio > _MERGED_RATIO:
+            failures.append(f"nuclei look merged: {detail}")
     # A degenerate threshold (no background left before declumping) makes
     # every later count/size/coverage statistic plausible-looking but
     # structurally meaningless -- watershed conserves pixel count, so
@@ -825,13 +915,43 @@ class _Trial:
     failures: dict[str, list[str]]
 
 
-def _score_trial(outcomes: Mapping[str, SegmentationOutcome]) -> float:
+def _size_aware_count(labels: np.ndarray, typical_diameter_px: float) -> float:
+    """Plausible objects, discounted by how many objects are not plausible.
+
+    ``plausible**2 / total``: whole nuclei count in full, and every fragment
+    or merged blob lowers the result. A plain count of plausible objects
+    would let a run with 7 whole nuclei and 55 fragments tie with a clean one.
+    """
+    _, areas = np.unique(labels[labels > 0], return_counts=True)
+    if areas.size == 0:
+        return 0.0
+    diameters = 2 * np.sqrt(areas / math.pi)
+    low, high = _PLAUSIBLE_RATIO
+    plausible = np.sum(
+        (diameters >= low * typical_diameter_px)
+        & (diameters <= high * typical_diameter_px)
+    )
+    return float(plausible**2 / areas.size)
+
+
+def _score_trial(
+    outcomes: Mapping[str, SegmentationOutcome],
+    diameters: Mapping[str, float] | None = None,
+) -> float:
     """Higher is better: more detected objects, less degenerate coverage.
 
-    A simple, documented ranking, not a literature-backed
+    With ``diameters`` (the estimated nucleus size per image) only objects of
+    a plausible size count, and fragments and merged blobs lower the score
+    (see ``_size_aware_count``), so cutting nuclei into pieces no longer
+    raises it. A simple, documented ranking, not a literature-backed
     composite score.
     """
-    counts = [o.stats["nuclei"]["object_count"] for o in outcomes.values()]
+    counts = [
+        _size_aware_count(o.nuclei, diameters[image_id])
+        if diameters and diameters.get(image_id)
+        else o.stats["nuclei"]["object_count"]
+        for image_id, o in outcomes.items()
+    ]
     coverage = [o.stats["cells"]["coverage_fraction"] for o in outcomes.values()]
     if not counts:
         return float("-inf")
@@ -872,7 +992,7 @@ def _split_tuning_validation(
     return tuning, validation
 
 
-def _run_pipeline_on_sample(
+def _run_pipeline_on_sample(  # noqa: PLR0913
     pipeline: ClassicalPipeline
     | StarDistPipeline
     | InstanSegPipeline
@@ -883,6 +1003,7 @@ def _run_pipeline_on_sample(
     phase: str,
     rows: list[EvaluationRow],
     max_field_seconds: float | None = None,
+    diameters: Mapping[str, float] | None = None,
 ) -> tuple[dict[str, SegmentationOutcome], dict[str, list[str]]]:
     """Run one configuration over a sample, timing each image.
 
@@ -894,14 +1015,20 @@ def _run_pipeline_on_sample(
     failures: dict[str, list[str]] = {}
     for image_id, (nuclei_image, cell_image) in sample.items():
         started = time.perf_counter()
-        outcome = pipeline.run(nuclei_image, cell_image)
+        typical = diameters.get(image_id) if diameters else None
+        image_pipeline = (
+            replace(pipeline, typical_diameter_px=typical)
+            if typical and isinstance(pipeline, ClassicalPipeline)
+            else pipeline
+        )
+        outcome = image_pipeline.run(nuclei_image, cell_image)
         # Per-object shape statistics ride along with every candidate's
         # stats (for all pipelines, on their own nuclei labels): a
         # diagnostic for auto-selection logic that wants to penalize
         # scattered irregular slivers, with no built-in cutoff.
         outcome.stats["nuclei_shape"] = object_shape_summary(outcome.nuclei)
         runtime_seconds = time.perf_counter() - started
-        problems = _hard_constraint_failures(outcome)
+        problems = _hard_constraint_failures(outcome, typical)
         if max_field_seconds is not None and runtime_seconds > max_field_seconds:
             problems = [
                 *problems,
@@ -934,9 +1061,15 @@ def _search_pipeline(  # noqa: PLR0913
     phase: str,
     rows: list[EvaluationRow],
     max_field_seconds: float | None = None,
+    diameters: Mapping[str, float] | None = None,
 ) -> _Trial | None:
     """Stage 2: a bounded, reproducible random search over one pipeline."""
     best: _Trial | None = None
+    space = (
+        CLASSICAL_SIZED_PARAMETER_SPACE
+        if name == "classical" and diameters
+        else _PARAMETER_SPACES[name]
+    )
     for trial_index in range(trials):
         # Evaluate the published StarDist/InstanSeg/SplineDist defaults
         # before tuning StarDist's thresholds; InstanSeg and SplineDist
@@ -944,7 +1077,7 @@ def _search_pipeline(  # noqa: PLR0913
         overrides = (
             {}
             if name in ("stardist", "instanseg", "splinedist") and trial_index == 0
-            else _sample_parameters(seed + trial_index, _PARAMETER_SPACES[name])
+            else _sample_parameters(seed + trial_index, space)
         )
         pipeline = _PIPELINE_FACTORIES[name](name=name, overrides=overrides)
         outcomes, failures = _run_pipeline_on_sample(
@@ -953,10 +1086,11 @@ def _search_pipeline(  # noqa: PLR0913
             phase=phase,
             rows=rows,
             max_field_seconds=max_field_seconds,
+            diameters=diameters,
         )
         if not outcomes:
             continue
-        score = _score_trial(outcomes)
+        score = _score_trial(outcomes, diameters)
         trial = _Trial(pipeline.parameters(), score, outcomes, failures)
         if best is None or trial.score > best.score:
             best = trial
@@ -1021,11 +1155,45 @@ class AutoSegmentResult:
     evaluations: list[EvaluationRow] = field(default_factory=list)
     tuning_ids: tuple[str, ...] = ()
     validation_ids: tuple[str, ...] = ()
+    size: SizeEvidence = field(default_factory=lambda: SizeEvidence("off"))
+    """Where the object size came from and what it was."""
+
+    def _diameter_for(
+        self,
+        image_id: str,
+        pixel_size_um: float | Mapping[str, float] | None,
+    ) -> float | None:
+        """The typical nucleus diameter, in pixels, for one image to segment."""
+        size = self.size
+        if size.source in ("off", "none"):
+            return None
+        if size.typical_diameter_um is None:
+            return size.pooled_diameter_px
+        given = (
+            pixel_size_um.get(image_id)
+            if isinstance(pixel_size_um, Mapping)
+            else pixel_size_um
+        )
+        pixel = given or size.pixel_size_um.get(image_id)
+        if not pixel:
+            raise ValueError(
+                "the object size is stored in micrometers; pass pixel_size_um "
+                f"for image {image_id!r}"
+            )
+        return size.typical_diameter_um / pixel
 
     def segment(
-        self, images: Mapping[str, Mapping[str, object]]
+        self,
+        images: Mapping[str, Mapping[str, object]],
+        *,
+        pixel_size_um: float | Mapping[str, float] | None = None,
     ) -> dict[str, SegmentationOutcome]:
-        """Stage 3: apply the selected configuration to (possibly new) images."""
+        """Stage 3: apply the selected configuration to (possibly new) images.
+
+        When the object size was found in micrometers, give the new images'
+        ``pixel_size_um`` (one number, or a mapping by image ID) unless they
+        were part of the search.
+        """
         if self.selected_pipeline_name is None or self.selected_parameters is None:
             raise ValueError("no pipeline was selected; status is review_required")
         pipeline = _PIPELINE_FACTORIES[self.selected_pipeline_name](
@@ -1036,7 +1204,13 @@ class AutoSegmentResult:
         for image_id, channels in images.items():
             nuclei_image = channels[self.channels["nuclei"]]
             cell_image = channels[self.channels["cells"]]
-            results[image_id] = pipeline.run(nuclei_image, cell_image)
+            diameter = self._diameter_for(image_id, pixel_size_um)
+            image_pipeline = (
+                replace(pipeline, typical_diameter_px=diameter)
+                if diameter and isinstance(pipeline, ClassicalPipeline)
+                else pipeline
+            )
+            results[image_id] = image_pipeline.run(nuclei_image, cell_image)
         return results
 
     def save(self, path: str | Path) -> None:
@@ -1051,6 +1225,7 @@ class AutoSegmentResult:
             "stage0_accepted": list(self.stage0.accepted),
             "stage0_rejected": list(self.stage0.rejected),
             "stage0_review": list(self.stage0.review),
+            "size": self.size.to_dict(),
         }
         if self.selected_pipeline_name == "stardist":
             payload["model"] = {
@@ -1091,6 +1266,14 @@ class AutoSegmentResult:
 
 def _escape(text: object) -> str:
     return html.escape(str(text))
+
+
+def _size_text(size: SizeEvidence) -> str:
+    if size.typical_diameter_um is not None:
+        return f"{size.typical_diameter_um:.1f} um"
+    if size.pooled_diameter_px is not None:
+        return f"{size.pooled_diameter_px:.1f} px (no pixel size given)"
+    return "none"
 
 
 def _render_report(result: AutoSegmentResult) -> str:
@@ -1139,6 +1322,10 @@ Review: {len(result.stage0.review)}.</p>
 {_escape(result.selected_pipeline_name or "none")}.
 Seed: {_escape(result.seed)}. Channels: {_escape(json.dumps(result.channels))}.</p>
 
+<h2>Object size</h2>
+<p>Source: {_escape(result.size.source)}.
+Typical diameter: {_escape(_size_text(result.size))}.</p>
+
 <h2>Parameter search</h2>
 <table><tr><th>Pipeline</th><th>Score</th><th>Parameters</th></tr>{candidate_rows}</table>
 
@@ -1157,7 +1344,81 @@ literature references are not yet included in this reduced report.</p>
 """
 
 
-def auto(  # noqa: C901, PLR0912, PLR0913
+def _pixel_sizes(
+    pixel_size_um: float | Mapping[str, float] | None, image_ids: Sequence[str]
+) -> dict[str, float]:
+    """One pixel size per accepted image, or ``{}`` when none was given."""
+    if pixel_size_um is None:
+        return {}
+    if isinstance(pixel_size_um, Mapping):
+        missing = [image_id for image_id in image_ids if image_id not in pixel_size_um]
+        if missing:
+            raise ValueError(
+                f"pixel_size_um must give a size for every accepted image; "
+                f"missing {missing}"
+            )
+        sizes = {image_id: float(pixel_size_um[image_id]) for image_id in image_ids}
+    else:
+        sizes = {image_id: float(pixel_size_um) for image_id in image_ids}
+    if not all(math.isfinite(v) and v > 0 for v in sizes.values()):
+        raise ValueError("pixel_size_um values must be finite and positive")
+    return sizes
+
+
+def _resolve_size(  # noqa: PLR0913
+    *,
+    mode: str,
+    nuclei_images: Mapping[str, object],
+    tuning_ids: Sequence[str],
+    accepted_ids: Sequence[str],
+    pixel_sizes: Mapping[str, float],
+    typical_diameter_um: float | None,
+) -> SizeEvidence:
+    """Find the typical nucleus diameter from the tuning images alone.
+
+    Estimating needs no labels, only each tuning image's own thresholded
+    mask, so the held-out images stay unseen. With pixel sizes the size is a
+    length in micrometers and each image gets its own pixel diameter.
+    """
+    if mode == "off":
+        return SizeEvidence("off")
+    if typical_diameter_um is not None:
+        return SizeEvidence(
+            "explicit_um",
+            typical_diameter_um=typical_diameter_um,
+            typical_diameter_px={
+                image_id: typical_diameter_um / pixel_sizes[image_id]
+                for image_id in accepted_ids
+            },
+            pixel_size_um=dict(pixel_sizes),
+        )
+    estimates: dict[str, float] = {}
+    for image_id in tuning_ids:
+        mask = identify_primary_objects(nuclei_images[image_id]).labels > 0
+        diameter = estimate_object_diameter(mask)
+        if diameter is not None:
+            estimates[image_id] = diameter
+    if not estimates:
+        return SizeEvidence("none", pixel_size_um=dict(pixel_sizes))
+    if pixel_sizes:
+        um = float(np.median([d * pixel_sizes[i] for i, d in estimates.items()]))
+        return SizeEvidence(
+            "estimated",
+            typical_diameter_um=um,
+            typical_diameter_px={i: um / pixel_sizes[i] for i in accepted_ids},
+            estimated_diameter_px=estimates,
+            pixel_size_um=dict(pixel_sizes),
+        )
+    pooled = float(np.median(list(estimates.values())))
+    return SizeEvidence(
+        "estimated",
+        pooled_diameter_px=pooled,
+        typical_diameter_px=dict.fromkeys(accepted_ids, pooled),
+        estimated_diameter_px=estimates,
+    )
+
+
+def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     images: Mapping[str, Mapping[str, object]],
     *,
     channels: Mapping[str, str],
@@ -1171,6 +1432,9 @@ def auto(  # noqa: C901, PLR0912, PLR0913
     review_mode: str = "optional",
     acquisition_groups: Mapping[str, str] | None = None,
     max_field_seconds: float | None = None,
+    object_size: str = "auto",
+    pixel_size_um: float | Mapping[str, float] | None = None,
+    typical_diameter_um: float | None = None,
 ) -> AutoSegmentResult:
     """Stage 0 through Stage 2: assess quality, select, and tune a pipeline.
 
@@ -1194,7 +1458,32 @@ def auto(  # noqa: C901, PLR0912, PLR0913
     ``evaluations``, and ``max_field_seconds`` optionally bounds each
     image's runtime: runs exceeding it fail with a "runtime limit"
     failure and the image is excluded from that candidate's evidence.
+
+    ``object_size="auto"`` (the default) reads the typical nucleus diameter
+    off the tuning images' own thresholded masks and uses it three ways: the
+    classical search tunes a scale around that size instead of a pixel
+    ``min_diameter``, the score counts only objects of a plausible size, and
+    a candidate whose median object is far below (fragments) or above
+    (merged) that size fails a hard constraint. Without it a high-resolution
+    image is cut into thousands of tiny pieces that still pass every check.
+    ``pixel_size_um`` (one number or a mapping by image ID, in micrometers
+    per pixel) makes the size a length that holds at any resolution;
+    without it all images are assumed to share one scale.
+    ``typical_diameter_um`` states the size instead of estimating it and
+    needs ``pixel_size_um``. The evidence is on the result's ``size``. With
+    nothing to estimate (fewer than three objects) ``size.source`` is
+    ``"none"`` and the size-less search runs. ``object_size="off"`` always
+    runs the size-less search.
     """
+    if object_size not in _OBJECT_SIZE_MODES:
+        raise ValueError(f"object_size must be one of {_OBJECT_SIZE_MODES}")
+    if typical_diameter_um is not None:
+        if object_size == "off":
+            raise ValueError("typical_diameter_um conflicts with object_size='off'")
+        if pixel_size_um is None:
+            raise ValueError("typical_diameter_um needs pixel_size_um")
+        if not (math.isfinite(typical_diameter_um) and typical_diameter_um > 0):
+            raise ValueError("typical_diameter_um must be finite and positive")
     if device != "cpu":
         raise NotImplementedError(
             f'device={device!r} is not supported; only "cpu" is implemented'
@@ -1235,6 +1524,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913
     validation_sample = {
         image_id: accepted_sample[image_id] for image_id in validation_ids
     }
+    size_evidence = SizeEvidence("off")
 
     def _result(
         status: str,
@@ -1256,11 +1546,21 @@ def auto(  # noqa: C901, PLR0912, PLR0913
             tuning_ids=tuple(tuning_ids),
             validation_ids=tuple(validation_ids),
             evaluations=evaluations or [],
+            size=size_evidence,
         )
 
     if len(stage0.accepted) < minimum_accepted:
         return _result("review_required")
 
+    size_evidence = _resolve_size(
+        mode=object_size,
+        nuclei_images={i: accepted_sample[i][0] for i in accepted_sample},
+        tuning_ids=tuning_ids,
+        accepted_ids=list(stage0.accepted),
+        pixel_sizes=_pixel_sizes(pixel_size_um, list(stage0.accepted)),
+        typical_diameter_um=typical_diameter_um,
+    )
+    diameters = size_evidence.typical_diameter_px or None
     evaluations: list[EvaluationRow] = []
     candidates: dict[str, _Trial] = {}
     for name in pipelines:
@@ -1272,6 +1572,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913
             phase="screen",
             rows=evaluations,
             max_field_seconds=max_field_seconds,
+            diameters=diameters,
         )
         trial = _search_pipeline(
             name,
@@ -1281,6 +1582,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913
             phase="tuning",
             rows=evaluations,
             max_field_seconds=max_field_seconds,
+            diameters=diameters,
         )
         if trial is not None:
             candidates[name] = trial
@@ -1307,6 +1609,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913
             phase="held_out",
             rows=evaluations,
             max_field_seconds=max_field_seconds,
+            diameters=diameters,
         )
         if not held_out:
             return _result(

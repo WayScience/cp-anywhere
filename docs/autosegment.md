@@ -122,6 +122,56 @@ limit" failure and leave the search, which ends the run as
 `.reject(...)`) without altering the original automatic recommendation;
 `result.save_review("review.json")` persists that audit trail.
 
+## Object size
+
+Without a size, the classical search tunes `nuclei_min_diameter` in
+pixels (4 to 16) and prefers whichever candidate finds more objects.
+On a high-resolution image that cuts each nucleus into many tiny pieces,
+and the run still ends as `selected`. On a real 2048 x 2048 DAPI field
+(S-BIAD1323, 0.344 um per pixel) it found about 5,400 objects with a
+median diameter of 1.5 um. The nuclei are about 14 um.
+
+`auto()` now reads the typical nucleus diameter from the tuning images
+(`object_size="auto"`, the default) and uses it three ways:
+
+- The classical search tunes a scale (0.7 to 1.3) around that size, not
+  a pixel diameter, so it works at any resolution.
+- The score counts only objects of a plausible size (0.6 to 2 times the
+  typical diameter). Fragments and merged blobs lower it.
+- A candidate whose median object is under half the typical size
+  (fragments) or over twice it (merged) fails a hard constraint.
+
+On that field the new search finds about 1,065 nuclei with a median of
+14.7 um.
+
+```python
+result = autosegment.auto(
+    images,
+    channels={"nuclei": "DAPI", "cells": "DAPI"},
+    quality_profile=profile,
+    pixel_size_um=0.344,  # one number, or a mapping by image ID
+)
+result.size.typical_diameter_um  # the evidence: 14.5
+masks = result.segment(new_images, pixel_size_um=0.688)
+```
+
+- `pixel_size_um` makes the size a length. Then `segment()` works on new
+  images at a different resolution if you pass their pixel size. Without
+  `pixel_size_um`, all images are assumed to share one scale. Read it
+  from the file with `cp_anywhere.ome`.
+- `typical_diameter_um` states the size instead of estimating it. It needs
+  `pixel_size_um`.
+- The estimate uses only the tuning images, so the held-out images stay
+  unseen. It needs at least three objects. If it finds none,
+  `result.size.source` is `"none"` and the old size-less search runs.
+  `object_size="off"` always runs the old search.
+- `result.size` is saved in `segmentation-config.json` and shown in the
+  report.
+
+The size check only helps when nuclei are the main objects in the image.
+It assumes one typical size, so a field with two very different nucleus
+sizes can fail the constraint for the smaller kind.
+
 ## The StarDist (M2) nuclei candidate
 
 StarDist uses the pretrained `2D_versatile_fluo` model on one 2D

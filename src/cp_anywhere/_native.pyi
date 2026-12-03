@@ -112,7 +112,21 @@ def identify_primary_objects(
     smoothing_filter_size: float | None = ...,
     maxima_suppression_size: float | None = ...,
     low_resolution_maxima: bool = ...,
+    intensity_scale: str | None = ...,
+    intensity_dtype_max: float | None = ...,
+    intensity_percentile_low: float = ...,
+    intensity_percentile_high: float = ...,
+    size_auto: bool = ...,
+    typical_diameter_px: float | None = ...,
+    typical_diameter_um: float | None = ...,
+    pixel_size_um: float | None = ...,
+    nucleus_min_um: float = ...,
+    nucleus_max_um: float = ...,
+    typical_nucleus_um: float = ...,
 ) -> dict[str, Any]: ...
+def estimate_object_diameter(
+    mask: np.ndarray, rows: int, cols: int
+) -> float | None: ...
 def evaluate_thresholds(
     pixels: np.ndarray,
     rows: int,

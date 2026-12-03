@@ -27,6 +27,7 @@ The result chains directly into :func:`cp_anywhere.measure`::
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -38,11 +39,96 @@ if TYPE_CHECKING:
 _MIN_DIAMETER_DEFAULT = 0.0
 _MAX_DIAMETER_DEFAULT = float("inf")
 _EXPECTED_NDIM = 2
+_MAX_PERCENT = 100.0
+_INTENSITY_SCALES = ("none", "dtype_max", "percentile")
 _RESCALE_DIVISORS = {
     np.dtype("uint8"): 255.0,
     np.dtype("uint16"): 65535.0,
     np.dtype("uint32"): 4294967295.0,
 }
+
+
+@dataclass(frozen=True)
+class SegmentationWarning:
+    """A non-fatal observation about the input or the result.
+
+    Warnings are diagnostic only: they never change labels, thresholds,
+    or counts. ``code`` is a stable identifier to branch on; ``message``
+    is plain language that says what to do about it.
+    """
+
+    code: str
+    """One of ``pixels_outside_threshold_range`` (``value`` is the fraction
+    of pixels outside the range), ``threshold_clamped_to_range`` (``value``
+    is the threshold the image asked for), ``no_background_left``
+    (``value`` is the foreground fraction), or ``declump_without_size``
+    (``value`` is the ``min_diameter`` used)."""
+
+    message: str
+    value: float
+
+
+@dataclass(frozen=True)
+class SizeConfig:
+    """Where the object size comes from (opt-in; pass as ``size=``).
+
+    CellProfiler reads object size only from ``min_diameter``. With the
+    default ``0`` its declumping smooths by 0 px and splits at every local
+    intensity peak, which shreds textured nuclei into many tiny objects.
+    Give the size here instead and cp-anywhere derives the declump
+    settings with CellProfiler's own formulas: smoothing
+    ``2.35 * d / 3.5``, maxima suppression ``d / 1.5``, with ``d`` set to
+    0.7 of the typical diameter (the smallest normal object), and a speck
+    filter at 0.3 of the typical diameter. An explicit ``min_diameter`` is
+    never overridden.
+    """
+
+    typical_diameter_px: float | None = None
+    """Typical object diameter in pixels. Wins over estimating."""
+
+    typical_diameter_um: float | None = None
+    """Typical object diameter in micrometers; needs ``pixel_size_um``.
+    The same size in micrometers holds at every pyramid level, so estimate
+    it once on a cheap level (:func:`estimate_object_size_um`) and pass it
+    to all of them. Giving both this and ``typical_diameter_px`` is an
+    error."""
+
+    pixel_size_um: float | None = None
+    """Micrometers per pixel. Keeps an estimated diameter inside
+    ``nucleus_range_um`` and, with nothing else, gives the typical
+    diameter as ``typical_nucleus_um / pixel_size_um``."""
+
+    nucleus_range_um: tuple[float, float] = (6.0, 30.0)
+    """Plausible ``(min, max)`` nucleus diameter in micrometers."""
+
+    typical_nucleus_um: float = 12.0
+    """Typical nucleus diameter in micrometers (needs ``pixel_size_um``)."""
+
+    auto: bool = False
+    """Estimate the diameter from the plain-threshold mask: the median
+    equivalent diameter of its components, ignoring specks. See
+    :func:`estimate_object_diameter`."""
+
+
+@dataclass(frozen=True)
+class SizeResolution:
+    """The evidence behind a sized run (``SegmentationResult.size``)."""
+
+    source: str
+    """``"explicit"``, ``"estimated"``, ``"estimated_clamped"``,
+    ``"explicit_um"``, ``"pixel_size"``, or ``"none"`` (no usable size;
+    nothing was changed)."""
+
+    typical_diameter_px: float | None
+    """The diameter declumping was derived from."""
+
+    estimated_diameter_px: float | None
+    """What the image itself said, when ``auto`` found enough objects."""
+
+    smoothing_filter_size: float
+    maxima_suppression_size: float
+    min_diameter: float
+    """The declump settings actually used after sizing."""
 
 
 @dataclass(frozen=True)
@@ -80,6 +166,15 @@ class SegmentationResult:
     object counts or size statistics. Diagnostic only; it never affects
     labels."""
 
+    warnings: tuple[SegmentationWarning, ...] = ()
+    """Structured :class:`SegmentationWarning` entries; empty when nothing
+    looks wrong. Check this before trusting counts from a new kind of
+    image."""
+
+    size: SizeResolution | None = None
+    """What size was used and where it came from; ``None`` unless a
+    :class:`SizeConfig` was passed."""
+
 
 def _rescale_divisor(dtype: np.dtype) -> float:
     try:
@@ -90,6 +185,90 @@ def _rescale_divisor(dtype: np.dtype) -> float:
             "and interpret threshold values in the image's own raw units, "
             "or pre-convert the image to uint8/uint16/uint32 yourself"
         ) from error
+
+
+def estimate_object_diameter(mask: object) -> float | None:
+    """Typical object diameter, in pixels, of a boolean foreground mask.
+
+    The median equivalent diameter of the mask's 8-connected components,
+    ignoring specks (components under a tenth of the size where half the
+    foreground pixels are reached). A few touching objects make some
+    components too large but cannot move the median much. Returns
+    ``None`` with fewer than three usable components, since an empty or
+    one-object field says nothing about typical size. This is the same
+    implementation ``SizeConfig(auto=True)`` and the WASM
+    ``estimateObjectDiameter`` use.
+    """
+    from cp_anywhere import _native
+
+    array = np.asarray(mask, dtype=bool)
+    if array.ndim != _EXPECTED_NDIM:
+        raise ValueError("mask must be a 2D array")
+    rows, cols = array.shape
+    return _native.estimate_object_diameter(np.ascontiguousarray(array), rows, cols)
+
+
+def estimate_object_size_um(
+    image: object,
+    pixel_size_um: float,
+    *,
+    mask: object | None = None,
+    threshold: str | float | int = "otsu",
+) -> float | None:
+    """Typical object diameter of an image, in micrometers.
+
+    Thresholds the image (``threshold``, default Otsu, no declumping) and
+    reads the typical diameter off the mask with
+    :func:`estimate_object_diameter`, then multiplies by ``pixel_size_um``.
+    A size in micrometers is the same at every pyramid level, so estimate
+    it once on a cheap, coarse level and pass it to every level as
+    ``SizeConfig(typical_diameter_um=..., pixel_size_um=...)``. Returns
+    ``None`` when the image has fewer than three usable objects.
+    """
+    if not (math.isfinite(pixel_size_um) and pixel_size_um > 0):
+        raise ValueError("pixel_size_um must be finite and positive")
+    result = identify_primary_objects(image, mask=mask, threshold=threshold)
+    diameter = estimate_object_diameter(result.labels > 0)
+    return None if diameter is None else diameter * pixel_size_um
+
+
+def _validate_intensity_scale(
+    intensity_scale: str,
+    intensity_percentiles: tuple[float, float],
+    dtype: np.dtype,
+    *,
+    rescale: bool,
+    is_integer_dtype: bool,
+) -> float | None:
+    """Check ``intensity_scale`` and return the dtype divisor it needs
+    (``None`` unless ``"dtype_max"``)."""
+    if intensity_scale not in _INTENSITY_SCALES:
+        raise ValueError(
+            f"intensity_scale must be one of {_INTENSITY_SCALES}, "
+            f"not {intensity_scale!r}"
+        )
+    if intensity_scale == "none":
+        return None
+    if rescale and is_integer_dtype:
+        raise ValueError(
+            f"intensity_scale={intensity_scale!r} would rescale a second time: "
+            "rescale=True already divides integer images by the dtype maximum. "
+            "Pass rescale=False to use intensity_scale instead"
+        )
+    if intensity_scale == "percentile":
+        low, high = intensity_percentiles
+        if not 0.0 <= low <= high <= _MAX_PERCENT:
+            raise ValueError(
+                "intensity_percentiles must satisfy 0 <= low <= high <= 100, "
+                f"not {intensity_percentiles}"
+            )
+        return None
+    if not is_integer_dtype:
+        raise TypeError(
+            "intensity_scale='dtype_max' needs an integer dtype image "
+            f"(uint8/uint16/uint32), not {dtype}; use 'percentile' for floats"
+        )
+    return _rescale_divisor(dtype)
 
 
 def _resolve_threshold(
@@ -158,6 +337,9 @@ def identify_primary_objects(
     smoothing_filter_size: float | None = None,
     maxima_suppression_size: float | None = None,
     low_resolution_maxima: bool = False,
+    intensity_scale: str = "none",
+    intensity_percentiles: tuple[float, float] = (1.0, 99.8),
+    size: SizeConfig | None = None,
 ) -> SegmentationResult:
     """Segment one 2D grayscale image into labeled primary objects.
 
@@ -283,6 +465,20 @@ def identify_primary_objects(
     other than ``"none"`` for separation to actually run, matching
     CellProfiler's own ``UN_NONE``/``WA_NONE`` no-op check.
 
+    ``intensity_scale`` (default ``"none"``, CellProfiler's own behavior:
+    the caller supplies ``[0, 1]`` pixels) opts into rescaling before
+    thresholding for images that are not already in range. ``"dtype_max"``
+    divides an integer image by its dtype maximum like CellProfiler's
+    image loader (use it with ``rescale=False``; ``rescale=True`` already
+    does this). ``"percentile"`` maps the ``intensity_percentiles``
+    (default 1 and 99.8) of the masked pixels onto ``[0, 1]`` and clips,
+    which also works for float counts. When an image is left out of range
+    anyway, :attr:`SegmentationResult.warnings` says so.
+
+    ``size`` (a :class:`SizeConfig`, default ``None``) makes the object
+    size an explicit input instead of relying on ``min_diameter``; see
+    that class. The result's ``size`` field reports what was used.
+
     ``smoothing_filter_size``/``maxima_suppression_size`` override
     CellProfiler's own automatic formulas (``2.35 * min_diameter / 3.5``
     and ``min_diameter / 1.5`` respectively) when given explicitly,
@@ -301,6 +497,13 @@ def identify_primary_objects(
     rows, cols = array.shape
 
     is_integer_dtype = array.dtype.kind in "iu"
+    scale_divisor = _validate_intensity_scale(
+        intensity_scale,
+        intensity_percentiles,
+        array.dtype,
+        rescale=rescale,
+        is_integer_dtype=is_integer_dtype,
+    )
     if rescale and is_integer_dtype:
         divisor = _rescale_divisor(array.dtype)
         pixels = np.ascontiguousarray(array, dtype=np.float64) / divisor
@@ -312,15 +515,18 @@ def identify_primary_objects(
     )
 
     if threshold_range is None:
-        threshold_range = (
-            (0.0, 1.0) if (rescale and is_integer_dtype) else (-np.inf, np.inf)
-        )
+        already_unit_range = (rescale and is_integer_dtype) or intensity_scale != "none"
+        threshold_range = (0.0, 1.0) if already_unit_range else (-np.inf, np.inf)
 
     mask_array = None
     if mask is not None:
         mask_array = np.ascontiguousarray(np.asarray(mask), dtype=bool)
         if mask_array.shape != array.shape:
             raise ValueError("mask must have the image shape")
+
+    # A default SizeConfig equals the native defaults, so ``size=None`` means
+    # "no size handling" (the native side only turns it on when something is set).
+    size_values = SizeConfig() if size is None else size
 
     raw = _native.identify_primary_objects(
         pixels,
@@ -354,6 +560,17 @@ def identify_primary_objects(
         smoothing_filter_size=smoothing_filter_size,
         maxima_suppression_size=maxima_suppression_size,
         low_resolution_maxima=low_resolution_maxima,
+        intensity_scale=None if intensity_scale == "none" else intensity_scale,
+        intensity_dtype_max=scale_divisor,
+        intensity_percentile_low=intensity_percentiles[0],
+        intensity_percentile_high=intensity_percentiles[1],
+        size_auto=size_values.auto,
+        typical_diameter_px=size_values.typical_diameter_px,
+        typical_diameter_um=size_values.typical_diameter_um,
+        pixel_size_um=size_values.pixel_size_um,
+        nucleus_min_um=size_values.nucleus_range_um[0],
+        nucleus_max_um=size_values.nucleus_range_um[1],
+        typical_nucleus_um=size_values.typical_nucleus_um,
     )
     return SegmentationResult(
         labels=raw["labels"].reshape(array.shape),
@@ -368,6 +585,15 @@ def identify_primary_objects(
         ),
         guide_threshold=raw["guide_threshold"],
         pre_declump_foreground_fraction=float(raw["pre_declump_foreground_fraction"]),
+        warnings=tuple(
+            SegmentationWarning(
+                code=str(entry["code"]),
+                message=str(entry["message"]),
+                value=float(entry["value"]),
+            )
+            for entry in raw["warnings"]
+        ),
+        size=None if raw["size"] is None else SizeResolution(**raw["size"]),
     )
 
 

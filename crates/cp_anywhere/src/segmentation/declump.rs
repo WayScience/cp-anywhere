@@ -79,12 +79,12 @@ pub enum WatershedMethod {
     Shape,
     Propagate,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Smoothing {
     Automatic,
     Manual(f64),
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MaximaSuppression {
     Automatic,
     Manual(f64),
