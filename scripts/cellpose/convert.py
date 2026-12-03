@@ -95,9 +95,7 @@ def download_weights(workdir: Path) -> Path:
         with urllib.request.urlopen(MODEL_URL) as response:
             weights.write_bytes(response.read())
     if _sha256_file(weights) != WEIGHTS_SHA256:
-        raise SystemExit(
-            f"nucleitorch_0 SHA-256 mismatch (expected {WEIGHTS_SHA256})"
-        )
+        raise SystemExit(f"nucleitorch_0 SHA-256 mismatch (expected {WEIGHTS_SHA256})")
     return weights
 
 
@@ -172,8 +170,12 @@ def style_swap_parity(net) -> dict:
         return style / torch.sum(style**2, axis=1, keepdim=True) ** 0.5
 
     rng = torch.Generator().manual_seed(0)
-    shapes = [(1, _NCHAN, 224, 224), (1, _NCHAN, 64, 64), (1, _NCHAN, 80, 224),
-              (1, _NCHAN, 256, 176)]
+    shapes = [
+        (1, _NCHAN, 224, 224),
+        (1, _NCHAN, 64, 64),
+        (1, _NCHAN, 80, 224),
+        (1, _NCHAN, 256, 176),
+    ]
     worst_dy, worst_ds = 0.0, 0.0
     for shape in shapes:
         img = torch.randn(shape, generator=rng)
@@ -248,14 +250,16 @@ def export_artifacts(net, workdir: Path, out_dir: Path) -> dict:
         probe = torch.randn((1, _NCHAN, height, width), generator=rng)
         with torch.no_grad():
             torch_flows, torch_style, _ = net.forward(probe)
-        flows, style = session.run(
-            ["flows", "style"], {"image": probe.numpy()}
-        )
+        flows, style = session.run(["flows", "style"], {"image": probe.numpy()})
         flows_diff = float(
-            np_abs(flows.astype("float64") - torch_flows.numpy().astype("float64")).max()
+            np_abs(
+                flows.astype("float64") - torch_flows.numpy().astype("float64")
+            ).max()
         )
         style_diff = float(
-            np_abs(style.astype("float64") - torch_style.numpy().astype("float64")).max()
+            np_abs(
+                style.astype("float64") - torch_style.numpy().astype("float64")
+            ).max()
         )
         if flows_diff > _MAX_FLOWS_DIFF or style_diff > _MAX_STYLE_DIFF:
             raise SystemExit(
@@ -269,7 +273,9 @@ def export_artifacts(net, workdir: Path, out_dir: Path) -> dict:
                 "max_abs_style_diff": style_diff,
             }
         )
-        print(f"head parity {height}x{width}: flows={flows_diff:.3e} style={style_diff:.3e}")
+        print(
+            f"head parity {height}x{width}: flows={flows_diff:.3e} style={style_diff:.3e}"
+        )
 
     return {
         "onnx_path": onnx_path,
@@ -325,7 +331,6 @@ def _probes() -> dict:
 def run_oracle(_net_unused, weights: Path, image, diameter: float = _DIAM_MEAN):
     """Run the real pinned Cellpose eval, recording decode stage counts."""
     import torch
-
     from cellpose import dynamics, models, utils
 
     stage: dict = {}
@@ -339,7 +344,9 @@ def run_oracle(_net_unused, weights: Path, image, diameter: float = _DIAM_MEAN):
 
     orig_remove = dynamics.remove_bad_flow_masks
 
-    def remove_spy(masks, flows, threshold=0.4, device=torch.device("cpu"), _o=orig_remove):
+    def remove_spy(
+        masks, flows, threshold=0.4, device=torch.device("cpu"), _o=orig_remove
+    ):
         stage["postflowqc"] = int(masks.max())
         out = _o(masks, flows, threshold=threshold, device=device)
         stage["postremove"] = int(out.max())
@@ -371,7 +378,9 @@ def run_oracle(_net_unused, weights: Path, image, diameter: float = _DIAM_MEAN):
     return masks.astype("uint16"), stage
 
 
-def write_fixtures(fixtures: Path, out_dir: Path, workdir: Path, artifacts: dict) -> None:
+def write_fixtures(
+    fixtures: Path, out_dir: Path, workdir: Path, artifacts: dict
+) -> None:
     import numpy as np
     import onnxruntime as ort
     import torch
@@ -424,7 +433,9 @@ def write_fixtures(fixtures: Path, out_dir: Path, workdir: Path, artifacts: dict
             "oracle_labels": int(masks.max()),
             "stages": stages,
         }
-        print(f"probe {name}: {image.shape} oracle labels {int(masks.max())} stages {stages}")
+        print(
+            f"probe {name}: {image.shape} oracle labels {int(masks.max())} stages {stages}"
+        )
 
     # Head fixture for a tract-vs-torch replay: a deterministic tile at
     # the canonical 224 size (the real pipeline's tile size for all
@@ -440,9 +451,7 @@ def write_fixtures(fixtures: Path, out_dir: Path, workdir: Path, artifacts: dict
     np.save(fixtures / "head_input_224.npy", tile.numpy())
     np.save(fixtures / "head_input_224_torch_flows.npy", torch_flows.numpy())
     np.save(fixtures / "head_input_224_torch_style.npy", torch_style.numpy())
-    ort_flows, ort_style = session.run(
-        ["flows", "style"], {"image": tile.numpy()}
-    )
+    ort_flows, ort_style = session.run(["flows", "style"], {"image": tile.numpy()})
     details["head_input_224_ort_flows_diff"] = float(
         np_abs(ort_flows - torch_flows.numpy()).max()
     )
@@ -488,8 +497,6 @@ def verify_only(net, existing_dir: Path) -> None:
     import onnxruntime as ort
     import torch
 
-    import numpy as np
-
     onnx_path = existing_dir / "nucleitorch_0.onnx"
     if not onnx_path.exists():
         raise SystemExit(f"verify-only: {onnx_path} does not exist")
@@ -504,12 +511,8 @@ def verify_only(net, existing_dir: Path) -> None:
         with torch.no_grad():
             torch_flows, torch_style, _ = net.forward(probe)
         flows, style = session.run(["flows", "style"], {"image": probe.numpy()})
-        worst_flows = max(
-            worst_flows, float(np_abs(flows - torch_flows.numpy()).max())
-        )
-        worst_style = max(
-            worst_style, float(np_abs(style - torch_style.numpy()).max())
-        )
+        worst_flows = max(worst_flows, float(np_abs(flows - torch_flows.numpy()).max()))
+        worst_style = max(worst_style, float(np_abs(style - torch_style.numpy()).max()))
     print(f"verify parity: flows={worst_flows:.3e} style={worst_style:.3e}")
     if worst_flows > _MAX_FLOWS_DIFF or worst_style > _MAX_STYLE_DIFF:
         raise SystemExit("verify-only parity beyond limits")
