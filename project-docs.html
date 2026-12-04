@@ -2474,7 +2474,7 @@ one documented tolerance exception, identical to the one below).</p>
 <td><p>Not implemented (explicit gap)</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">low_res_maxima</span></code> downsampled maxima detection</p></td>
-<td><p>Not implemented (explicit gap)</p></td>
+<td><p>Covered</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">threshold.global_operation</span> <span class="pre">=</span> <span class="pre">&quot;Measurement&quot;</span></code></p></td>
 <td><p>Not implemented (explicit gap)</p></td>
@@ -3160,6 +3160,57 @@ limit” failure and leave the search, which ends the run as
 <code class="docutils literal notranslate"><span class="pre">.reject(...)</span></code>) without altering the original automatic recommendation;
 <code class="docutils literal notranslate"><span class="pre">result.save_review(&quot;review.json&quot;)</span></code> persists that audit trail.</p>
 </section>
+<section id="search-methods-and-set-object-policies">
+<h2>Search methods and set object policies<a class="headerlink" href="#search-methods-and-set-object-policies" title="Link to this heading">#</a></h2>
+<p>The classical search tries propagation, intensity and gradient watershed,
+and distance-based cell expansion. It also tries cell threshold log
+transforms, Otsu, Robust Background, and Li nuclear thresholds, and
+shape- or intensity-based declumping. A threshold is not used for distance
+expansion. Search is seeded and bounded by <code class="docutils literal notranslate"><span class="pre">trials</span></code>.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">nuclei_exclude_border=True</span></code> or <code class="docutils literal notranslate"><span class="pre">cells_discard_edge=True</span></code> to discard
+objects touching the image edge. Both default to <code class="docutils literal notranslate"><span class="pre">False</span></code>. The nucleus and
+cell policies are independent: a nucleus can remain after its cell is
+removed. <code class="docutils literal notranslate"><span class="pre">nuclei_size_range_px=(0.6,</span> <span class="pre">1.5)</span></code> keeps nuclei from 0.6 to 1.5
+times the typical nucleus diameter, resolved in pixels for each field.
+These limits stay fixed as the search changes how declumping works. If
+there is no size estimate, supply <code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> and <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code>.</p>
+</section>
+<section id="fit-to-reference-labels">
+<h2>Fit to reference labels<a class="headerlink" href="#fit-to-reference-labels" title="Link to this heading">#</a></h2>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">reference={image_id:</span> <span class="pre">{&quot;nuclei&quot;:</span> <span class="pre">nuclei_labels,</span> <span class="pre">&quot;cells&quot;:</span> <span class="pre">cell_labels}}</span></code>
+with entries for every accepted image. Use 2D nonnegative integer label
+arrays on the same grid as the images, with zero for background. This mode
+is for classical candidates. It selects nuclei first by one-to-one object
+F1 at an intersection-over-union of 0.5. It holds those nuclei fixed and
+selects cells by foreground Dice. The first cell trials compare the methods
+at the same configuration before random tuning. Use <code class="docutils literal notranslate"><span class="pre">acquisition_groups</span></code> to
+hold out entire acquisitions. <code class="docutils literal notranslate"><span class="pre">result.reference_scores</span></code> and the HTML report
+show separate tuning and held-out means. A run without held-out fields has no
+held-out score. Agreement with an automated reference is not accuracy
+against hand labels.</p>
+<p>You can also call <code class="docutils literal notranslate"><span class="pre">instance_f1</span></code> and <code class="docutils literal notranslate"><span class="pre">foreground_dice</span></code> directly from
+<code class="docutils literal notranslate"><span class="pre">cp_anywhere.segmentation_metrics</span></code>.</p>
+<p>For a selected classical configuration, <code class="docutils literal notranslate"><span class="pre">result.capability_ladder(...)</span></code>
+measures agreement on the same images as you add border filters, fixed size
+limits, and then your threshold overrides. It runs those settings without
+refitting. This helps tell which change closed a gap without making that
+change the default for other datasets.</p>
+</section>
+<section id="seed-and-export-cellprofiler-settings">
+<h2>Seed and export CellProfiler settings<a class="headerlink" href="#seed-and-export-cellprofiler-settings" title="Link to this heading">#</a></h2>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">seed_cppipe=&quot;reference.cppipe&quot;</span></code> to start from one enabled, linked
+IdentifyPrimaryObjects and IdentifySecondaryObjects pair. Use their input
+image names as the nuclear and cell channels. Supply those images after
+any preprocessing in the pipeline. The first trial uses the saved Identify
+settings; later trials vary searchable settings, not the saved size, border,
+fill-hole, or declumping-scale policies. Supply <code class="docutils literal notranslate"><span class="pre">reference</span></code> in the same
+call to fit against archived labels instead of ranking by plausibility.</p>
+<p>Call <code class="docutils literal notranslate"><span class="pre">result.write_cppipe(&quot;tuned.cppipe&quot;)</span></code> to write the selected settings
+back into a copy of the seed. Other modules stay in place. The JSON that
+<code class="docutils literal notranslate"><span class="pre">result.save(...)</span></code> writes includes the effective Identify configuration.
+This is not a way to export a learned model or to synthesize a pipeline
+from scratch.</p>
+</section>
 <section id="uneven-nuclear-staining">
 <h2>Uneven nuclear staining<a class="headerlink" href="#uneven-nuclear-staining" title="Link to this heading">#</a></h2>
 <p>Pass <code class="docutils literal notranslate"><span class="pre">pipelines=[&quot;classical&quot;,</span> <span class="pre">&quot;classical_staining&quot;]</span></code> to compare the two
@@ -3185,7 +3236,7 @@ median diameter of 1.5 um. The nuclei are about 14 um.</p>
 <p><code class="docutils literal notranslate"><span class="pre">auto()</span></code> now reads the typical nucleus diameter from the tuning images
 (<code class="docutils literal notranslate"><span class="pre">object_size=&quot;auto&quot;</span></code>, the default) and uses it three ways:</p>
 <ul class="simple">
-<li><p>The classical search tunes a scale (0.7 to 1.3) around that size, not
+<li><p>The classical search tunes a scale (0.7 to 1.6) around that size, not
 a pixel diameter, so it works at any resolution.</p></li>
 <li><p>The score counts only objects of a plausible size (0.6 to 2 times the
 typical diameter). Fragments and merged blobs lower it.</p></li>

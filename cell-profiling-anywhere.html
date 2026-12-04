@@ -1049,14 +1049,19 @@ Change <code class="docutils literal notranslate"><span class="pre">output</span
 selected pipeline: classical
 </pre></div>
 </div>
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>nuclei_threshold_correction_factor     0.743400
-nuclei_threshold_range_min             0.000552
-nuclei_min_diameter                   10.000000
-nuclei_diameter_scale                  0.903240
-cells_threshold_correction_factor      0.749128
-cells_regularization_factor            0.102725
-cells_distance_to_dilate               9.078131
-dtype: float64
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>nuclei_threshold                            otsu
+nuclei_unclump_method                      shape
+nuclei_watershed_method                    shape
+cells_method                          distance_n
+cells_log_transform                        False
+nuclei_threshold_correction_factor      0.905685
+nuclei_threshold_range_min              0.025786
+nuclei_min_diameter                         10.0
+nuclei_diameter_scale                   1.473808
+cells_threshold_correction_factor       1.229758
+cells_regularization_factor             0.085999
+cells_distance_to_dilate               18.324021
+dtype: object
 </pre></div>
 </div>
 </div>
@@ -1100,7 +1105,7 @@ dtype: float64
       <td>field-1</td>
       <td>screen</td>
       <td>classical</td>
-      <td>0.004233</td>
+      <td>0.002890</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1108,7 +1113,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004207</td>
+      <td>0.003096</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1116,7 +1121,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004334</td>
+      <td>0.003171</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1124,7 +1129,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003686</td>
+      <td>0.003100</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1132,7 +1137,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004371</td>
+      <td>0.002633</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1140,7 +1145,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003989</td>
+      <td>0.002377</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1148,7 +1153,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004539</td>
+      <td>0.003265</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1156,7 +1161,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004652</td>
+      <td>0.003256</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1164,7 +1169,7 @@ dtype: float64
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004629</td>
+      <td>0.003021</td>
       <td>[]</td>
     </tr>
   </tbody>
@@ -1186,7 +1191,7 @@ dtype: float64
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="_images/92f88a2b33552cbfde05b9e944486cf5c316c686be9def37ed7b852cbf3206a6.png" src="_images/92f88a2b33552cbfde05b9e944486cf5c316c686be9def37ed7b852cbf3206a6.png" />
+<img alt="_images/aa376cc2515e273b072a9890d84f163a01416bbffc3030f9f252e0f9d83767ef.png" src="_images/aa376cc2515e273b072a9890d84f163a01416bbffc3030f9f252e0f9d83767ef.png" />
 </div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">selection.status</span></code> is one of:</p>

@@ -423,6 +423,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">UTC</span><span class="p">,</span> <span class="n">datetime</span>
@@ -433,10 +434,13 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrayLike</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">_native</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._autosegment_cppipe</span><span class="w"> </span><span class="kn">import</span> <span class="n">CppipeSeed</span><span class="p">,</span> <span class="n">load_seed</span><span class="p">,</span> <span class="n">write_cppipe</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.quality</span><span class="w"> </span><span class="kn">import</span> <span class="n">QcProfile</span><span class="p">,</span> <span class="n">QualityGateResult</span><span class="p">,</span> <span class="n">assess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.segment</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">SegmentationResult</span><span class="p">,</span>
     <span class="n">SizeConfig</span><span class="p">,</span>
     <span class="n">estimate_object_diameter</span><span class="p">,</span>
     <span class="n">identify_primary_objects</span><span class="p">,</span>
@@ -444,6 +448,7 @@
     <span class="n">identify_tertiary_objects</span><span class="p">,</span>
     <span class="n">object_shape_summary</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.segmentation_metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">foreground_dice</span><span class="p">,</span> <span class="n">instance_f1</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Sequence</span>
@@ -569,26 +574,58 @@
 
 <span class="c1"># Stage 2&#39;s search space: sensible method-specific ranges,</span>
 <span class="c1"># not a Cartesian grid. Keys match ClassicalPipeline&#39;s own override names.</span>
-<span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.3</span><span class="p">),</span>
+<span class="n">Parameter</span> <span class="o">=</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">bool</span>
+<span class="n">ParameterSpace</span> <span class="o">=</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="nb">bool</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span>
+<span class="n">_CLASSICAL_NAMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">)</span>
+
+<span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">:</span> <span class="n">ParameterSpace</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;cells_method&quot;</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">&quot;propagation&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;watershed_gradient&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;watershed_image&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;distance_n&quot;</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">:</span> <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="s2">&quot;nuclei_threshold&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;otsu&quot;</span><span class="p">,</span> <span class="s2">&quot;robust_background&quot;</span><span class="p">,</span> <span class="s2">&quot;li&quot;</span><span class="p">),</span>
+    <span class="s2">&quot;nuclei_unclump_method&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="s2">&quot;intensity&quot;</span><span class="p">),</span>
+    <span class="s2">&quot;nuclei_watershed_method&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span> <span class="s2">&quot;intensity&quot;</span><span class="p">),</span>
+    <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">),</span>
     <span class="c1"># Absolute floor on the computed threshold (RxRx19a-reanalysis PR#18</span>
     <span class="c1"># calibrates 0.038 against DNA-channel bleedthrough; the range stays</span>
     <span class="c1"># dataset-agnostic and the CellProfiler default 0.0 stays in it).</span>
     <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">),</span>
     <span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">4.0</span><span class="p">,</span> <span class="mf">16.0</span><span class="p">),</span>
-    <span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.3</span><span class="p">),</span>
+    <span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">),</span>
     <span class="s2">&quot;cells_regularization_factor&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.01</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">),</span>
     <span class="s2">&quot;cells_distance_to_dilate&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">),</span>
 <span class="p">}</span>
 
 <span class="c1"># With an estimated object size the pixel range for ``nuclei_min_diameter`` is</span>
 <span class="c1"># replaced by a scale around that size, so the search works at any resolution.</span>
-<span class="n">CLASSICAL_SIZED_PARAMETER_SPACE</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+<span class="n">CLASSICAL_SIZED_PARAMETER_SPACE</span><span class="p">:</span> <span class="n">ParameterSpace</span> <span class="o">=</span> <span class="p">{</span>
     <span class="o">**</span><span class="p">{</span>
         <span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">&quot;nuclei_min_diameter&quot;</span>
     <span class="p">},</span>
-    <span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.3</span><span class="p">),</span>
+    <span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.7</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">),</span>
 <span class="p">}</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ObjectPolicy</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fixed border and size choices, not part of the search.&quot;&quot;&quot;</span>
+
+    <span class="n">nuclei_exclude_border</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">cells_discard_edge</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">nuclei_size_range_px</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">nuclei_size_range_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nuclei_size_range_px</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">low</span><span class="p">)</span> <span class="ow">and</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">high</span><span class="p">)</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">low</span> <span class="o">&lt;=</span> <span class="n">high</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;nuclei_size_range_px must contain positive, ordered &quot;</span>
+                    <span class="s2">&quot;diameter scales&quot;</span>
+                <span class="p">)</span>
 
 
 <div class="viewcode-block" id="SegmentationOutcome">
@@ -601,7 +638,7 @@
     <span class="n">cells</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">cytoplasm</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
     <span class="n">pipeline_name</span><span class="p">:</span> <span class="nb">str</span>
-    <span class="n">parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span>
     <span class="n">stats</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span></div>
 
 
@@ -667,16 +704,23 @@
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;CellProfiler-compatible Nuclei -&gt; Cells -&gt; Cytoplasm, one named pipeline.&quot;&quot;&quot;</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;classical&quot;</span>
-    <span class="n">overrides</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
     <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;The typical nucleus diameter for the image being run. When set, the</span>
 <span class="sd">    declump settings come from it (see :class:`cp_anywhere.SizeConfig`) and</span>
 <span class="sd">    ``nuclei_min_diameter`` is not used.&quot;&quot;&quot;</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="n">ObjectPolicy</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ObjectPolicy</span><span class="p">)</span>
+    <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 
     <span class="n">_staining_aware</span> <span class="o">=</span> <span class="kc">False</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">defaults</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">defaults</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]:</span>
         <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">&quot;nuclei_threshold&quot;</span><span class="p">:</span> <span class="s2">&quot;otsu&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;nuclei_unclump_method&quot;</span><span class="p">:</span> <span class="s2">&quot;shape&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;nuclei_watershed_method&quot;</span><span class="p">:</span> <span class="s2">&quot;shape&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;cells_method&quot;</span><span class="p">:</span> <span class="s2">&quot;propagation&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span>
@@ -686,18 +730,45 @@
             <span class="s2">&quot;cells_distance_to_dilate&quot;</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span>
         <span class="p">}</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">parameters</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">overrides</span><span class="p">)</span>
         <span class="n">merged</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">defaults</span><span class="p">()</span>
         <span class="n">merged</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">overrides</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">merged</span>
 
-<div class="viewcode-block" id="ClassicalPipeline.run">
-<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.run">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nuclei_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationOutcome</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the full Nuclei -&gt; Cells -&gt; Cytoplasm chain on one field.&quot;&quot;&quot;</span>
+<div class="viewcode-block" id="ClassicalPipeline.seeded_settings">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.seeded_settings">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">seeded_settings</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return effective Identify kwargs without changing the seed policy.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;no CellProfiler pipeline supplied&quot;</span><span class="p">)</span>
+        <span class="n">primary</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">primary</span><span class="p">)</span>
+        <span class="n">secondary</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">overrides</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">stage</span><span class="p">,</span> <span class="n">setting</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">stage</span> <span class="o">==</span> <span class="s2">&quot;nuclei&quot;</span> <span class="ow">and</span> <span class="n">setting</span> <span class="o">==</span> <span class="s2">&quot;threshold_range_min&quot;</span><span class="p">:</span>
+                <span class="n">primary</span><span class="p">[</span><span class="s2">&quot;threshold_range&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">primary</span><span class="p">[</span><span class="s2">&quot;threshold_range&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">elif</span> <span class="n">stage</span> <span class="o">==</span> <span class="s2">&quot;nuclei&quot;</span><span class="p">:</span>
+                <span class="n">primary</span><span class="p">[</span><span class="n">setting</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+            <span class="k">elif</span> <span class="n">setting</span> <span class="o">==</span> <span class="s2">&quot;distance_to_dilate&quot;</span><span class="p">:</span>
+                <span class="c1"># CellProfiler stores a whole-pixel expansion distance.</span>
+                <span class="n">secondary</span><span class="p">[</span><span class="n">setting</span><span class="p">]</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">secondary</span><span class="p">[</span><span class="n">setting</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+        <span class="k">return</span> <span class="n">primary</span><span class="p">,</span> <span class="n">secondary</span></div>
+
+
+<div class="viewcode-block" id="ClassicalPipeline.run_nuclei">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.run_nuclei">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_nuclei</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nuclei_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Segment nuclei once; their labels can seed several cell methods.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">primary_settings</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeded_settings</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">identify_primary_objects</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="o">**</span><span class="n">primary_settings</span><span class="p">)</span>
         <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span>
         <span class="n">diameter_px</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">])</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
             <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
@@ -713,30 +784,86 @@
             <span class="n">threshold_smoothing</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="p">(</span>
                 <span class="n">diameter_px</span>
                 <span class="k">if</span> <span class="n">diameter_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-                <span class="k">else</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">]</span>
+                <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">])</span>
             <span class="p">)</span>
-        <span class="n">primary</span> <span class="o">=</span> <span class="n">identify_primary_objects</span><span class="p">(</span>
+        <span class="n">min_diameter</span> <span class="o">=</span> <span class="mf">0.0</span> <span class="k">if</span> <span class="n">size</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">])</span>
+        <span class="n">max_diameter</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">inf</span>
+        <span class="n">smoothing</span> <span class="o">=</span> <span class="n">suppression</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">bounds</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">nuclei_size_range_px</span>
+        <span class="k">if</span> <span class="n">bounds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">diameter_px</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;nuclei_size_range_px requires a typical nucleus diameter&quot;</span>
+                <span class="p">)</span>
+            <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">bounds</span>
+            <span class="n">min_diameter</span> <span class="o">=</span> <span class="n">low</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
+            <span class="n">max_diameter</span> <span class="o">=</span> <span class="n">high</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
+            <span class="c1"># Match SizeConfig&#39;s defaults (segmentation/size.rs), but use the</span>
+            <span class="c1"># tuned size for declumping and the fixed bounds for filtering.</span>
+            <span class="n">declump_diameter</span> <span class="o">=</span> <span class="mf">0.7</span> <span class="o">*</span> <span class="n">diameter_px</span>
+            <span class="n">smoothing</span> <span class="o">=</span> <span class="mf">2.35</span> <span class="o">*</span> <span class="n">declump_diameter</span> <span class="o">/</span> <span class="mf">3.5</span>
+            <span class="n">suppression</span> <span class="o">=</span> <span class="n">declump_diameter</span> <span class="o">/</span> <span class="mf">1.5</span>
+        <span class="k">return</span> <span class="n">identify_primary_objects</span><span class="p">(</span>
             <span class="n">nuclei_image</span><span class="p">,</span>
+            <span class="n">threshold</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold&quot;</span><span class="p">]),</span>
             <span class="n">log_transform</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_staining_aware</span><span class="p">,</span>
             <span class="n">threshold_smoothing_scale</span><span class="o">=</span><span class="n">threshold_smoothing</span><span class="p">,</span>
-            <span class="n">threshold_correction_factor</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">],</span>
-            <span class="n">threshold_range</span><span class="o">=</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">),</span>
-            <span class="n">min_diameter</span><span class="o">=</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">size</span> <span class="k">else</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">],</span>
-            <span class="n">unclump_method</span><span class="o">=</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span>
-            <span class="n">watershed_method</span><span class="o">=</span><span class="s2">&quot;shape&quot;</span><span class="p">,</span>
+            <span class="n">threshold_correction_factor</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span>
+                <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">]</span>
+            <span class="p">),</span>
+            <span class="n">threshold_range</span><span class="o">=</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">]),</span> <span class="mf">1.0</span><span class="p">),</span>
+            <span class="n">exclude_border_objects</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">nuclei_exclude_border</span><span class="p">,</span>
+            <span class="n">unclump_method</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_unclump_method&quot;</span><span class="p">]),</span>
+            <span class="n">watershed_method</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_watershed_method&quot;</span><span class="p">]),</span>
             <span class="n">size</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
-        <span class="p">)</span>
+            <span class="n">exclude_size</span><span class="o">=</span><span class="n">bounds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">min_diameter</span><span class="o">=</span><span class="n">min_diameter</span><span class="p">,</span>
+            <span class="n">max_diameter</span><span class="o">=</span><span class="n">max_diameter</span><span class="p">,</span>
+            <span class="n">smoothing_filter_size</span><span class="o">=</span><span class="n">smoothing</span><span class="p">,</span>
+            <span class="n">maxima_suppression_size</span><span class="o">=</span><span class="n">suppression</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ClassicalPipeline.run">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.run">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nuclei_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationOutcome</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the full Nuclei -&gt; Cells -&gt; Cytoplasm chain on one field.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">run_from_nuclei</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">run_nuclei</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">),</span> <span class="n">cell_image</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ClassicalPipeline.run_from_nuclei">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.run_from_nuclei">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_from_nuclei</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">primary</span><span class="p">:</span> <span class="n">SegmentationResult</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">:</span> <span class="nb">object</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationOutcome</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Keep the primary labels fixed while growing cells.&quot;&quot;&quot;</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span>
+        <span class="n">secondary_settings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">secondary_settings</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeded_settings</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">secondary_settings</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;method&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_method&quot;</span><span class="p">]),</span>
+                <span class="s2">&quot;log_transform&quot;</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_log_transform&quot;</span><span class="p">]),</span>
+                <span class="s2">&quot;discard_edge&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">cells_discard_edge</span><span class="p">,</span>
+                <span class="s2">&quot;threshold_correction_factor&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span>
+                    <span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">]</span>
+                <span class="p">),</span>
+                <span class="s2">&quot;regularization_factor&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_regularization_factor&quot;</span><span class="p">]),</span>
+                <span class="s2">&quot;distance_to_dilate&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_distance_to_dilate&quot;</span><span class="p">]),</span>
+            <span class="p">}</span>
         <span class="n">secondary</span> <span class="o">=</span> <span class="n">identify_secondary_objects</span><span class="p">(</span>
             <span class="n">cell_image</span><span class="p">,</span>
             <span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span>
             <span class="n">primary_labels_in</span><span class="o">=</span><span class="n">primary</span><span class="o">.</span><span class="n">unedited_labels</span><span class="p">,</span>
-            <span class="n">method</span><span class="o">=</span><span class="s2">&quot;propagation&quot;</span><span class="p">,</span>
-            <span class="n">threshold_correction_factor</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">],</span>
-            <span class="n">regularization_factor</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_regularization_factor&quot;</span><span class="p">],</span>
-            <span class="n">distance_to_dilate</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;cells_distance_to_dilate&quot;</span><span class="p">],</span>
+            <span class="o">**</span><span class="n">secondary_settings</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">tertiary</span> <span class="o">=</span> <span class="n">identify_tertiary_objects</span><span class="p">(</span>
-            <span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">secondary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">shrink_primary</span><span class="o">=</span><span class="kc">False</span>
+            <span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span>
+            <span class="n">secondary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span>
+            <span class="n">shrink_primary</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">shrink_primary</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">stats</span> <span class="o">=</span> <span class="p">{</span>
             <span class="s2">&quot;nuclei&quot;</span><span class="p">:</span> <span class="n">_compartment_stats</span><span class="p">(</span><span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">),</span>
@@ -1245,7 +1372,7 @@
     <span class="s2">&quot;cellpose&quot;</span><span class="p">:</span> <span class="n">CellposePipeline</span><span class="p">,</span>
     <span class="s2">&quot;splinedist&quot;</span><span class="p">:</span> <span class="n">SplineDistPipeline</span><span class="p">,</span>
 <span class="p">}</span>
-<span class="n">_PARAMETER_SPACES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
+<span class="n">_PARAMETER_SPACES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ParameterSpace</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;classical&quot;</span><span class="p">:</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">,</span>
     <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">,</span>
     <span class="c1"># StarDist&#39;s architecture/weights are fixed (pretrained); only its two</span>
@@ -1278,7 +1405,10 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_hard_constraint_failures</span><span class="p">(</span>
-    <span class="n">outcome</span><span class="p">:</span> <span class="n">SegmentationOutcome</span><span class="p">,</span> <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">outcome</span><span class="p">:</span> <span class="n">SegmentationOutcome</span><span class="p">,</span>
+    <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">cells_discard_edge</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Plan section 5.4: invalid labels, broken parent-child, unreasonable coverage.</span>
 
@@ -1320,16 +1450,44 @@
         <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;whole-cell mask covers nearly the entire image&quot;</span><span class="p">)</span>
     <span class="n">nucleus_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">nuclei</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="o">-</span> <span class="p">{</span><span class="mi">0</span><span class="p">}</span>
     <span class="n">cell_ids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">cells</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span> <span class="o">-</span> <span class="p">{</span><span class="mi">0</span><span class="p">}</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">nucleus_ids</span> <span class="o">&lt;=</span> <span class="n">cell_ids</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cells_discard_edge</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">nucleus_ids</span> <span class="o">&lt;=</span> <span class="n">cell_ids</span><span class="p">:</span>
         <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;a nucleus has no matching cell (broken parent-child link)&quot;</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">failures</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_sample_parameters</span><span class="p">(</span>
-    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">space</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_sample_parameters</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">space</span><span class="p">:</span> <span class="n">ParameterSpace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]:</span>
     <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">())}</span>
+    <span class="n">categorical_rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">sampled</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)):</span>
+            <span class="n">sampled</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">categorical_rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">sampled</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">sampled</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_make_pipeline</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">],</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="n">ObjectPolicy</span><span class="p">,</span>
+    <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="p">(</span>
+    <span class="n">ClassicalPipeline</span>
+    <span class="o">|</span> <span class="n">StarDistPipeline</span>
+    <span class="o">|</span> <span class="n">InstanSegPipeline</span>
+    <span class="o">|</span> <span class="n">CellposePipeline</span>
+    <span class="o">|</span> <span class="n">SplineDistPipeline</span>
+<span class="p">):</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span><span class="p">:</span>
+        <span class="n">factory</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">StainingAwarePipeline</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;classical_staining&quot;</span> <span class="k">else</span> <span class="n">ClassicalPipeline</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">factory</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="o">=</span><span class="n">overrides</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span> <span class="n">cppipe</span><span class="o">=</span><span class="n">cppipe</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="n">name</span><span class="p">](</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">overrides</span><span class="o">=</span><span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">overrides</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="EvaluationRow">
@@ -1348,10 +1506,11 @@
 
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">_Trial</span><span class="p">:</span>
-    <span class="n">parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="n">parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span>
     <span class="n">score</span><span class="p">:</span> <span class="nb">float</span>
     <span class="n">outcomes</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationOutcome</span><span class="p">]</span>
     <span class="n">failures</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span>
+    <span class="n">reference_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_size_aware_count</span><span class="p">(</span><span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">typical_diameter_px</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1443,6 +1602,8 @@
     <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">],</span>
     <span class="n">max_field_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">diameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">primary_results</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationResult</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">fit_reference</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationOutcome</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Run one configuration over a sample, timing each image.</span>
 
@@ -1460,14 +1621,32 @@
             <span class="k">if</span> <span class="n">typical</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">ClassicalPipeline</span><span class="p">)</span>
             <span class="k">else</span> <span class="n">pipeline</span>
         <span class="p">)</span>
-        <span class="n">outcome</span> <span class="o">=</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">primary_results</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span>
+            <span class="n">image_pipeline</span><span class="p">,</span> <span class="n">ClassicalPipeline</span>
+        <span class="p">):</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">run_from_nuclei</span><span class="p">(</span>
+                <span class="n">primary_results</span><span class="p">[</span><span class="n">image_id</span><span class="p">],</span> <span class="n">cell_image</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">outcome</span> <span class="o">=</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span>
         <span class="c1"># Per-object shape statistics ride along with every candidate&#39;s</span>
         <span class="c1"># stats (for all pipelines, on their own nuclei labels): a</span>
         <span class="c1"># diagnostic for auto-selection logic that wants to penalize</span>
         <span class="c1"># scattered irregular slivers, with no built-in cutoff.</span>
         <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span><span class="p">[</span><span class="s2">&quot;nuclei_shape&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">object_shape_summary</span><span class="p">(</span><span class="n">outcome</span><span class="o">.</span><span class="n">nuclei</span><span class="p">)</span>
         <span class="n">runtime_seconds</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span>
-        <span class="n">problems</span> <span class="o">=</span> <span class="n">_hard_constraint_failures</span><span class="p">(</span><span class="n">outcome</span><span class="p">,</span> <span class="n">typical</span><span class="p">)</span>
+        <span class="n">problems</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">[]</span>
+            <span class="k">if</span> <span class="n">fit_reference</span>
+            <span class="k">else</span> <span class="n">_hard_constraint_failures</span><span class="p">(</span>
+                <span class="n">outcome</span><span class="p">,</span>
+                <span class="n">typical</span><span class="p">,</span>
+                <span class="n">cells_discard_edge</span><span class="o">=</span><span class="p">(</span>
+                    <span class="nb">isinstance</span><span class="p">(</span><span class="n">image_pipeline</span><span class="p">,</span> <span class="n">ClassicalPipeline</span><span class="p">)</span>
+                    <span class="ow">and</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">cells_discard_edge</span>
+                <span class="p">),</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
         <span class="k">if</span> <span class="n">max_field_seconds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">runtime_seconds</span> <span class="o">&gt;</span> <span class="n">max_field_seconds</span><span class="p">:</span>
             <span class="n">problems</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="o">*</span><span class="n">problems</span><span class="p">,</span>
@@ -1491,6 +1670,200 @@
     <span class="k">return</span> <span class="n">outcomes</span><span class="p">,</span> <span class="n">failures</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_search_space</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">diameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ParameterSpace</span><span class="p">:</span>
+    <span class="n">space</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">CLASSICAL_SIZED_PARAMETER_SPACE</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span> <span class="ow">and</span> <span class="n">diameters</span>
+        <span class="k">else</span> <span class="n">_PARAMETER_SPACES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">space</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">&quot;nuclei_min_diameter&quot;</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">cppipe</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;threshold_scope&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;adaptive&quot;</span><span class="p">:</span>
+            <span class="n">space</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;nuclei_threshold&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">&quot;threshold&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="p">:</span>
+            <span class="c1"># Distance-N does not use a threshold; do not invent inactive settings.</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span>
+                <span class="s2">&quot;cells_method&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;cells_regularization_factor&quot;</span><span class="p">,</span>
+            <span class="p">):</span>
+                <span class="n">space</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">bounds</span> <span class="o">=</span> <span class="n">cppipe</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;threshold_range&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">bounds</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="n">bounds</span>
+            <span class="n">space</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">high</span><span class="p">),</span> <span class="mf">0.05</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">space</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span>
+        <span class="c1"># An absolute intensity floor can erase dim fields wholesale.</span>
+        <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">space</span>
+
+
+<span class="n">ReferenceLabels</span> <span class="o">=</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_reference_scores</span><span class="p">(</span>
+    <span class="n">outcomes</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationOutcome</span><span class="p">],</span> <span class="n">reference</span><span class="p">:</span> <span class="n">ReferenceLabels</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;nuclei_f1&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="n">instance_f1</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">nuclei</span><span class="p">,</span> <span class="n">reference</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">&quot;nuclei&quot;</span><span class="p">])</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">]</span>
+            <span class="p">)</span>
+        <span class="p">),</span>
+        <span class="s2">&quot;cells_dice&quot;</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="n">foreground_dice</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">cells</span><span class="p">,</span> <span class="n">reference</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">&quot;cells&quot;</span><span class="p">])</span>
+                    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">]</span>
+            <span class="p">)</span>
+        <span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_validate_reference</span><span class="p">(</span>
+    <span class="n">sample</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span> <span class="n">reference</span><span class="p">:</span> <span class="n">ReferenceLabels</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">images</span> <span class="ow">in</span> <span class="n">sample</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">for</span> <span class="n">role</span><span class="p">,</span> <span class="n">image</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">((</span><span class="s2">&quot;nuclei&quot;</span><span class="p">,</span> <span class="s2">&quot;cells&quot;</span><span class="p">),</span> <span class="n">images</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">image_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reference</span> <span class="ow">or</span> <span class="n">role</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">reference</span><span class="p">[</span><span class="n">image_id</span><span class="p">]:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;missing </span><span class="si">{</span><span class="n">role</span><span class="si">}</span><span class="s2"> reference labels for </span><span class="si">{</span><span class="n">image_id</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">reference</span><span class="p">[</span><span class="n">image_id</span><span class="p">][</span><span class="n">role</span><span class="p">])</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="n">labels</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="n">_IMAGE_NDIM</span>
+                <span class="ow">or</span> <span class="n">labels</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="p">)</span><span class="o">.</span><span class="n">shape</span>
+                <span class="ow">or</span> <span class="n">labels</span><span class="o">.</span><span class="n">dtype</span><span class="o">.</span><span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">&quot;iu&quot;</span>
+                <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">labels</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;reference </span><span class="si">{</span><span class="n">role</span><span class="si">}</span><span class="s2"> labels for </span><span class="si">{</span><span class="n">image_id</span><span class="si">!r}</span><span class="s2"> must be &quot;</span>
+                    <span class="s2">&quot;matching 2D nonnegative integers&quot;</span>
+                <span class="p">)</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_ReferenceSearch</span><span class="p">:</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">sample</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span>
+    <span class="n">reference</span><span class="p">:</span> <span class="n">ReferenceLabels</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">]</span>
+    <span class="n">diameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="n">ObjectPolicy</span>
+    <span class="n">max_field_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_primary</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationResult</span><span class="p">]:</span>
+        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">ClassicalPipeline</span><span class="p">)</span>
+        <span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+            <span class="n">typical</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">diameters</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">image_id</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">diameters</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="n">primary</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">typical_diameter_px</span><span class="o">=</span><span class="n">typical</span><span class="p">)</span><span class="o">.</span><span class="n">run_nuclei</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+            <span class="n">elapsed</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span>
+            <span class="n">failures</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_field_seconds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">elapsed</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_field_seconds</span><span class="p">:</span>
+                <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;runtime limit exceeded during nuclei tuning&quot;</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">results</span><span class="p">[</span><span class="n">image_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">primary</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">EvaluationRow</span><span class="p">(</span><span class="n">image_id</span><span class="p">,</span> <span class="s2">&quot;nuclei_tuning&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">elapsed</span><span class="p">,</span> <span class="n">failures</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">results</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">tune</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">trials</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Trial</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">space</span> <span class="o">=</span> <span class="n">_search_space</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">diameters</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="p">)</span>
+        <span class="n">nuclei_space</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;nuclei_&quot;</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="n">cells_space</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">key</span><span class="p">:</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;cells_&quot;</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="n">best_nuclei</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SegmentationResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">nuclei_settings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">best_f1</span> <span class="o">=</span> <span class="o">-</span><span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">trials</span><span class="p">):</span>
+            <span class="n">overrides</span> <span class="o">=</span> <span class="n">_sample_parameters</span><span class="p">(</span><span class="n">seed</span> <span class="o">+</span> <span class="n">index</span><span class="p">,</span> <span class="n">nuclei_space</span><span class="p">)</span> <span class="k">if</span> <span class="n">index</span> <span class="k">else</span> <span class="p">{}</span>
+            <span class="n">primaries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_primary</span><span class="p">(</span><span class="n">overrides</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">primaries</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">primaries</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">f1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+                    <span class="p">[</span>
+                        <span class="n">instance_f1</span><span class="p">(</span><span class="n">primary</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">&quot;nuclei&quot;</span><span class="p">])</span>
+                        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">primary</span> <span class="ow">in</span> <span class="n">primaries</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="p">]</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">f1</span> <span class="o">&gt;</span> <span class="n">best_f1</span><span class="p">:</span>
+                <span class="n">best_f1</span><span class="p">,</span> <span class="n">nuclei_settings</span><span class="p">,</span> <span class="n">best_nuclei</span> <span class="o">=</span> <span class="n">f1</span><span class="p">,</span> <span class="n">overrides</span><span class="p">,</span> <span class="n">primaries</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">best_nuclei</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">best</span><span class="p">:</span> <span class="n">_Trial</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">base_method</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="p">[</span><span class="s2">&quot;method&quot;</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="s2">&quot;propagation&quot;</span>
+        <span class="p">)</span>
+        <span class="n">other_methods</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+            <span class="n">method</span>
+            <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="n">cells_space</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;cells_method&quot;</span><span class="p">,</span> <span class="p">())</span>
+            <span class="k">if</span> <span class="n">method</span> <span class="o">!=</span> <span class="n">base_method</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">trials</span><span class="p">):</span>
+            <span class="c1"># Compare the cell methods at the same settings before random</span>
+            <span class="c1"># tuning. Otherwise a short search can miss a method entirely.</span>
+            <span class="k">if</span> <span class="n">index</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">overrides</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">elif</span> <span class="n">index</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">other_methods</span><span class="p">):</span>
+                <span class="n">overrides</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;cells_method&quot;</span><span class="p">:</span> <span class="n">other_methods</span><span class="p">[</span><span class="n">index</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]}</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">overrides</span> <span class="o">=</span> <span class="n">_sample_parameters</span><span class="p">(</span><span class="n">seed</span> <span class="o">+</span> <span class="n">index</span><span class="p">,</span> <span class="n">cells_space</span><span class="p">)</span>
+            <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">nuclei_settings</span><span class="p">,</span> <span class="o">**</span><span class="n">overrides</span><span class="p">},</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span>
+            <span class="p">)</span>
+            <span class="n">outcomes</span><span class="p">,</span> <span class="n">failures</span> <span class="o">=</span> <span class="n">_run_pipeline_on_sample</span><span class="p">(</span>
+                <span class="n">pipeline</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">sample</span><span class="p">,</span>
+                <span class="n">phase</span><span class="o">=</span><span class="s2">&quot;cells_tuning&quot;</span><span class="p">,</span>
+                <span class="n">rows</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span>
+                <span class="n">max_field_seconds</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">max_field_seconds</span><span class="p">,</span>
+                <span class="n">diameters</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">diameters</span><span class="p">,</span>
+                <span class="n">primary_results</span><span class="o">=</span><span class="n">best_nuclei</span><span class="p">,</span>
+                <span class="n">fit_reference</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">failures</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">dice</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+                    <span class="p">[</span>
+                        <span class="n">foreground_dice</span><span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">cells</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="s2">&quot;cells&quot;</span><span class="p">])</span>
+                        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">o</span> <span class="ow">in</span> <span class="n">outcomes</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="p">]</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">best</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">dice</span> <span class="o">&gt;</span> <span class="n">best</span><span class="o">.</span><span class="n">score</span><span class="p">:</span>
+                <span class="n">best</span> <span class="o">=</span> <span class="n">_Trial</span><span class="p">(</span>
+                    <span class="n">pipeline</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span>
+                    <span class="n">dice</span><span class="p">,</span>
+                    <span class="n">outcomes</span><span class="p">,</span>
+                    <span class="n">failures</span><span class="p">,</span>
+                    <span class="p">{</span><span class="s2">&quot;nuclei_f1&quot;</span><span class="p">:</span> <span class="n">best_f1</span><span class="p">,</span> <span class="s2">&quot;cells_dice&quot;</span><span class="p">:</span> <span class="n">dice</span><span class="p">},</span>
+                <span class="p">)</span>
+        <span class="k">return</span> <span class="n">best</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_search_pipeline</span><span class="p">(</span>  <span class="c1"># noqa: PLR0913</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">sample</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">object</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
@@ -1501,27 +1874,25 @@
     <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">],</span>
     <span class="n">max_field_seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">diameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="n">ObjectPolicy</span> <span class="o">=</span> <span class="n">ObjectPolicy</span><span class="p">(),</span>
+    <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Trial</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Stage 2: a bounded, reproducible random search over one pipeline.&quot;&quot;&quot;</span>
     <span class="n">best</span><span class="p">:</span> <span class="n">_Trial</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">space</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">CLASSICAL_SIZED_PARAMETER_SPACE</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">diameters</span>
-        <span class="k">else</span> <span class="n">_PARAMETER_SPACES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-    <span class="p">)</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span>
-        <span class="c1"># A fixed floor in camera units can erase dim fields wholesale.</span>
-        <span class="n">space</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">}</span>
+    <span class="n">space</span> <span class="o">=</span> <span class="n">_search_space</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">diameters</span><span class="p">,</span> <span class="n">cppipe</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">trial_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">trials</span><span class="p">):</span>
         <span class="c1"># Score the default staining-aware configuration before tuning it,</span>
         <span class="c1"># as with StarDist. InstanSeg and SplineDist have no tunables.</span>
         <span class="n">overrides</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">{}</span>
             <span class="k">if</span> <span class="n">trial_index</span> <span class="o">==</span> <span class="mi">0</span>
-            <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;classical_staining&quot;</span><span class="p">,</span> <span class="s2">&quot;stardist&quot;</span><span class="p">,</span> <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span> <span class="s2">&quot;splinedist&quot;</span><span class="p">)</span>
+            <span class="ow">and</span> <span class="p">(</span>
+                <span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;classical_staining&quot;</span><span class="p">,</span> <span class="s2">&quot;stardist&quot;</span><span class="p">,</span> <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span> <span class="s2">&quot;splinedist&quot;</span><span class="p">)</span>
+            <span class="p">)</span>
             <span class="k">else</span> <span class="n">_sample_parameters</span><span class="p">(</span><span class="n">seed</span> <span class="o">+</span> <span class="n">trial_index</span><span class="p">,</span> <span class="n">space</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="n">name</span><span class="p">](</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="o">=</span><span class="n">overrides</span><span class="p">)</span>
+        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="p">,</span> <span class="n">policy</span><span class="p">,</span> <span class="n">cppipe</span><span class="p">)</span>
         <span class="n">outcomes</span><span class="p">,</span> <span class="n">failures</span> <span class="o">=</span> <span class="n">_run_pipeline_on_sample</span><span class="p">(</span>
             <span class="n">pipeline</span><span class="p">,</span>
             <span class="n">sample</span><span class="p">,</span>
@@ -1593,7 +1964,7 @@
     <span class="n">status</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">stage0</span><span class="p">:</span> <span class="n">QualityGateResult</span>
     <span class="n">selected_pipeline_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="n">selected_parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">selected_parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Trial</span><span class="p">]</span>
     <span class="n">channels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span>
@@ -1602,6 +1973,9 @@
     <span class="n">evaluations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
     <span class="n">tuning_ids</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
     <span class="n">validation_ids</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+    <span class="n">policy</span><span class="p">:</span> <span class="n">ObjectPolicy</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="n">ObjectPolicy</span><span class="p">)</span>
+    <span class="n">reference_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">cppipe</span><span class="p">:</span> <span class="n">CppipeSeed</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">size</span><span class="p">:</span> <span class="n">SizeEvidence</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="k">lambda</span><span class="p">:</span> <span class="n">SizeEvidence</span><span class="p">(</span><span class="s2">&quot;off&quot;</span><span class="p">))</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Where the object size came from and what it was.&quot;&quot;&quot;</span>
 
@@ -1645,9 +2019,11 @@
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;no pipeline was selected; status is review_required&quot;</span><span class="p">)</span>
-        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span><span class="p">](</span>
-            <span class="n">name</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span><span class="p">,</span>
-            <span class="n">overrides</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">),</span>
+        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
         <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">channels</span> <span class="ow">in</span> <span class="n">images</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
@@ -1661,6 +2037,80 @@
             <span class="p">)</span>
             <span class="n">results</span><span class="p">[</span><span class="n">image_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">results</span></div>
+
+
+<div class="viewcode-block" id="AutoSegmentResult.capability_ladder">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.AutoSegmentResult.capability_ladder">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">capability_ladder</span><span class="p">(</span>  <span class="c1"># noqa: PLR0913</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">images</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+        <span class="n">reference</span><span class="p">:</span> <span class="n">ReferenceLabels</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">nuclei_size_range_px</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+        <span class="n">threshold_overrides</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">],</span>
+        <span class="n">nuclei_exclude_border</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">cells_discard_edge</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">pixel_size_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Measure cumulative changes against labels, without refitting.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;capability_ladder needs an unseeded classical selection&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">images</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;capability_ladder needs images and selected settings&quot;</span><span class="p">)</span>
+        <span class="n">sample</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">image_id</span><span class="p">:</span> <span class="p">(</span>
+                <span class="n">channels</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;nuclei&quot;</span><span class="p">]],</span>
+                <span class="n">channels</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="s2">&quot;cells&quot;</span><span class="p">]],</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">channels</span> <span class="ow">in</span> <span class="n">images</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span>
+        <span class="n">_validate_reference</span><span class="p">(</span><span class="n">sample</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">set</span><span class="p">(</span><span class="n">threshold_overrides</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="p">{</span>
+            <span class="s2">&quot;nuclei_threshold&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;cells_threshold_correction_factor&quot;</span><span class="p">,</span>
+        <span class="p">}:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;threshold_overrides must contain only threshold settings&quot;</span><span class="p">)</span>
+        <span class="n">border</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span>
+            <span class="n">nuclei_exclude_border</span><span class="o">=</span><span class="n">nuclei_exclude_border</span><span class="p">,</span>
+            <span class="n">cells_discard_edge</span><span class="o">=</span><span class="n">cells_discard_edge</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">border</span><span class="p">,</span> <span class="n">nuclei_size_range_px</span><span class="o">=</span><span class="n">nuclei_size_range_px</span><span class="p">)</span>
+        <span class="n">stages</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;autoseg&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="p">,</span>
+            <span class="s2">&quot;border&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">border</span><span class="p">),</span>
+            <span class="s2">&quot;size&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">size</span><span class="p">),</span>
+            <span class="s2">&quot;threshold&quot;</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span>
+                <span class="bp">self</span><span class="p">,</span>
+                <span class="n">policy</span><span class="o">=</span><span class="n">size</span><span class="p">,</span>
+                <span class="n">selected_parameters</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">,</span> <span class="o">**</span><span class="n">threshold_overrides</span><span class="p">},</span>
+            <span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">stage</span><span class="p">:</span> <span class="n">_reference_scores</span><span class="p">(</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">images</span><span class="p">,</span> <span class="n">pixel_size_um</span><span class="o">=</span><span class="n">pixel_size_um</span><span class="p">),</span> <span class="n">reference</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">stage</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">stages</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="AutoSegmentResult.write_cppipe">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.AutoSegmentResult.write_cppipe">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">write_cppipe</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the selected Identify settings into a copy of the seed pipeline.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;write_cppipe requires a selected result from seed_cppipe&quot;</span><span class="p">)</span>
+        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">ClassicalPipeline</span><span class="p">(</span>
+            <span class="n">overrides</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">,</span> <span class="n">cppipe</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span>
+        <span class="p">)</span>
+        <span class="n">primary</span><span class="p">,</span> <span class="n">secondary</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">seeded_settings</span><span class="p">()</span>
+        <span class="n">write_cppipe</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="p">,</span> <span class="n">primary</span><span class="p">,</span> <span class="n">secondary</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AutoSegmentResult.save">
@@ -1678,7 +2128,23 @@
             <span class="s2">&quot;stage0_rejected&quot;</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stage0</span><span class="o">.</span><span class="n">rejected</span><span class="p">),</span>
             <span class="s2">&quot;stage0_review&quot;</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">stage0</span><span class="o">.</span><span class="n">review</span><span class="p">),</span>
             <span class="s2">&quot;size&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(),</span>
+            <span class="s2">&quot;reference_scores&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">reference_scores</span><span class="p">,</span>
+            <span class="s2">&quot;object_policy&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;nuclei_exclude_border&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">nuclei_exclude_border</span><span class="p">,</span>
+                <span class="s2">&quot;cells_discard_edge&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">cells_discard_edge</span><span class="p">,</span>
+                <span class="s2">&quot;nuclei_size_range_px&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">nuclei_size_range_px</span><span class="p">,</span>
+            <span class="p">},</span>
         <span class="p">}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">pipeline</span> <span class="o">=</span> <span class="n">ClassicalPipeline</span><span class="p">(</span>
+                <span class="n">overrides</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">,</span> <span class="n">cppipe</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span>
+            <span class="p">)</span>
+            <span class="n">primary</span><span class="p">,</span> <span class="n">secondary</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">seeded_settings</span><span class="p">()</span>
+            <span class="n">payload</span><span class="p">[</span><span class="s2">&quot;cppipe_settings&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;primary&quot;</span><span class="p">:</span> <span class="n">primary</span><span class="p">,</span>
+                <span class="s2">&quot;secondary&quot;</span><span class="p">:</span> <span class="n">secondary</span><span class="p">,</span>
+                <span class="s2">&quot;shrink_primary&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">shrink_primary</span><span class="p">,</span>
+            <span class="p">}</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="o">==</span> <span class="s2">&quot;stardist&quot;</span><span class="p">:</span>
             <span class="n">payload</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
                 <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">_STARDIST_MODEL_NAME</span><span class="p">,</span>
@@ -1747,6 +2213,20 @@
         <span class="sa">f</span><span class="s2">&quot;&lt;td&gt;</span><span class="si">{</span><span class="n">_escape</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">trial</span><span class="o">.</span><span class="n">parameters</span><span class="p">))</span><span class="si">}</span><span class="s2">&lt;/td&gt;&lt;/tr&gt;&quot;</span>
         <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
     <span class="p">)</span>
+    <span class="n">reference_note</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">reference_scores</span><span class="p">:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;&lt;tr&gt;&lt;td&gt;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">&lt;/td&gt;&lt;td&gt;</span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;nuclei_f1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&lt;/td&gt;&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;&lt;td&gt;</span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;cells_dice&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&lt;/td&gt;&lt;/tr&gt;&quot;</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">scores</span> <span class="o">:=</span> <span class="n">result</span><span class="o">.</span><span class="n">reference_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">phase</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s1">&#39;&lt;tr&gt;&lt;td&gt;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s1">&lt;/td&gt;&lt;td colspan=&quot;2&quot;&gt;Not available&lt;/td&gt;&lt;/tr&gt;&#39;</span>
+            <span class="k">for</span> <span class="n">phase</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">&quot;tuning&quot;</span><span class="p">,</span> <span class="s2">&quot;Tuning&quot;</span><span class="p">),</span> <span class="p">(</span><span class="s2">&quot;held_out&quot;</span><span class="p">,</span> <span class="s2">&quot;Held out&quot;</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="n">reference_note</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="s2">&quot;&lt;h2&gt;Reference agreement&lt;/h2&gt;&quot;</span>
+            <span class="s2">&quot;&lt;table&gt;&lt;tr&gt;&lt;th&gt;Split&lt;/th&gt;&lt;th&gt;Nuclei F1 (IoU 0.5)&lt;/th&gt;&quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;&lt;th&gt;Cells foreground Dice&lt;/th&gt;&lt;/tr&gt;</span><span class="si">{</span><span class="n">rows</span><span class="si">}</span><span class="s2">&lt;/table&gt;&quot;</span>
+        <span class="p">)</span>
     <span class="n">model_note</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
     <span class="k">if</span> <span class="s2">&quot;stardist&quot;</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="p">:</span>
         <span class="n">model_note</span> <span class="o">=</span> <span class="p">(</span>
@@ -1788,6 +2268,7 @@
 
 <span class="s2">&lt;h2&gt;Parameter search&lt;/h2&gt;</span>
 <span class="s2">&lt;table&gt;&lt;tr&gt;&lt;th&gt;Pipeline&lt;/th&gt;&lt;th&gt;Score&lt;/th&gt;&lt;th&gt;Parameters&lt;/th&gt;&lt;/tr&gt;</span><span class="si">{</span><span class="n">candidate_rows</span><span class="si">}</span><span class="s2">&lt;/table&gt;</span>
+<span class="si">{</span><span class="n">reference_note</span><span class="si">}</span>
 
 <span class="s2">&lt;h2&gt;Human review&lt;/h2&gt;</span>
 <span class="s2">&lt;p&gt;Review mode: </span><span class="si">{</span><span class="n">_escape</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">review</span><span class="o">.</span><span class="n">review_mode</span><span class="p">)</span><span class="si">}</span><span class="s2">.</span>
@@ -1897,6 +2378,11 @@
     <span class="n">object_size</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
     <span class="n">pixel_size_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">typical_diameter_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">nuclei_exclude_border</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">cells_discard_edge</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">nuclei_size_range_px</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reference</span><span class="p">:</span> <span class="n">ReferenceLabels</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">seed_cppipe</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AutoSegmentResult</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Stage 0 through Stage 2: assess quality, select, and tune a pipeline.</span>
 
@@ -1937,7 +2423,46 @@
 <span class="sd">    nothing to estimate (fewer than three objects) ``size.source`` is</span>
 <span class="sd">    ``&quot;none&quot;`` and the size-less search runs. ``object_size=&quot;off&quot;`` always</span>
 <span class="sd">    runs the size-less search.</span>
+
+<span class="sd">    The classical border flags are fixed, not searched. Despite its name,</span>
+<span class="sd">    ``nuclei_size_range_px`` takes two multiples of the typical diameter;</span>
+<span class="sd">    each field&#39;s equivalent pixel bounds are fixed before the search.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">policy</span> <span class="o">=</span> <span class="n">ObjectPolicy</span><span class="p">(</span>
+        <span class="n">nuclei_exclude_border</span><span class="p">,</span> <span class="n">cells_discard_edge</span><span class="p">,</span> <span class="n">nuclei_size_range_px</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">policy</span> <span class="o">!=</span> <span class="n">ObjectPolicy</span><span class="p">()</span> <span class="ow">or</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">pipelines</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">&quot;reference fitting and fixed border/size policies require &quot;</span>
+            <span class="s2">&quot;classical pipelines&quot;</span>
+        <span class="p">)</span>
+    <span class="n">cppipe</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">seed_cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">pipelines</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;seed_cppipe requires the classical pipeline&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">policy</span> <span class="o">!=</span> <span class="n">ObjectPolicy</span><span class="p">()</span> <span class="ow">or</span> <span class="n">typical_diameter_um</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">&quot;seed_cppipe fixes border and size; do not supply another policy&quot;</span>
+            <span class="p">)</span>
+        <span class="n">cppipe</span> <span class="o">=</span> <span class="n">load_seed</span><span class="p">(</span><span class="n">seed_cppipe</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;nuclei&quot;</span><span class="p">),</span> <span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;cells&quot;</span><span class="p">))</span> <span class="o">!=</span> <span class="p">(</span>
+            <span class="n">cppipe</span><span class="o">.</span><span class="n">nuclei_image</span><span class="p">,</span>
+            <span class="n">cppipe</span><span class="o">.</span><span class="n">cells_image</span><span class="p">,</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;channels must match the seed cppipe Identify input names&quot;</span><span class="p">)</span>
+        <span class="n">policy</span> <span class="o">=</span> <span class="n">ObjectPolicy</span><span class="p">(</span>
+            <span class="n">nuclei_exclude_border</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">cppipe</span><span class="o">.</span><span class="n">primary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;exclude_border_objects&quot;</span><span class="p">)),</span>
+            <span class="n">cells_discard_edge</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;discard_edge&quot;</span><span class="p">)),</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">object_size</span> <span class="o">==</span> <span class="s2">&quot;off&quot;</span> <span class="ow">and</span> <span class="n">nuclei_size_range_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;nuclei_size_range_px needs object_size=&#39;auto&#39;&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">object_size</span> <span class="o">==</span> <span class="s2">&quot;off&quot;</span> <span class="ow">and</span> <span class="n">pixel_size_um</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+            <span class="s2">&quot;object_size=&#39;off&#39; ignores the known pixel size and can over-split nuclei&quot;</span><span class="p">,</span>
+            <span class="n">stacklevel</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">object_size</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_OBJECT_SIZE_MODES</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;object_size must be one of </span><span class="si">{</span><span class="n">_OBJECT_SIZE_MODES</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">typical_diameter_um</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -1988,12 +2513,13 @@
         <span class="n">image_id</span><span class="p">:</span> <span class="n">accepted_sample</span><span class="p">[</span><span class="n">image_id</span><span class="p">]</span> <span class="k">for</span> <span class="n">image_id</span> <span class="ow">in</span> <span class="n">validation_ids</span>
     <span class="p">}</span>
     <span class="n">size_evidence</span> <span class="o">=</span> <span class="n">SizeEvidence</span><span class="p">(</span><span class="s2">&quot;off&quot;</span><span class="p">)</span>
+    <span class="n">reference_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_result</span><span class="p">(</span>
         <span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="o">*</span><span class="p">,</span>
         <span class="n">selected_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-        <span class="n">selected_parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">selected_parameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Trial</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">evaluations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AutoSegmentResult</span><span class="p">:</span>
@@ -2010,25 +2536,53 @@
             <span class="n">validation_ids</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">validation_ids</span><span class="p">),</span>
             <span class="n">evaluations</span><span class="o">=</span><span class="n">evaluations</span> <span class="ow">or</span> <span class="p">[],</span>
             <span class="n">size</span><span class="o">=</span><span class="n">size_evidence</span><span class="p">,</span>
+            <span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
+            <span class="n">reference_scores</span><span class="o">=</span><span class="n">reference_scores</span><span class="p">,</span>
+            <span class="n">cppipe</span><span class="o">=</span><span class="n">cppipe</span><span class="p">,</span>
         <span class="p">)</span>
 
     <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">stage0</span><span class="o">.</span><span class="n">accepted</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">minimum_accepted</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_result</span><span class="p">(</span><span class="s2">&quot;review_required&quot;</span><span class="p">)</span>
 
-    <span class="n">size_evidence</span> <span class="o">=</span> <span class="n">_resolve_size</span><span class="p">(</span>
-        <span class="n">mode</span><span class="o">=</span><span class="n">object_size</span><span class="p">,</span>
-        <span class="n">nuclei_images</span><span class="o">=</span><span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="n">accepted_sample</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">accepted_sample</span><span class="p">},</span>
-        <span class="n">tuning_ids</span><span class="o">=</span><span class="n">tuning_ids</span><span class="p">,</span>
-        <span class="n">accepted_ids</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">stage0</span><span class="o">.</span><span class="n">accepted</span><span class="p">),</span>
-        <span class="n">pixel_sizes</span><span class="o">=</span><span class="n">_pixel_sizes</span><span class="p">(</span><span class="n">pixel_size_um</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">stage0</span><span class="o">.</span><span class="n">accepted</span><span class="p">)),</span>
-        <span class="n">typical_diameter_um</span><span class="o">=</span><span class="n">typical_diameter_um</span><span class="p">,</span>
+    <span class="n">size_evidence</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">SizeEvidence</span><span class="p">(</span><span class="s2">&quot;cppipe&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">else</span> <span class="n">_resolve_size</span><span class="p">(</span>
+            <span class="n">mode</span><span class="o">=</span><span class="n">object_size</span><span class="p">,</span>
+            <span class="n">nuclei_images</span><span class="o">=</span><span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="n">accepted_sample</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">accepted_sample</span><span class="p">},</span>
+            <span class="n">tuning_ids</span><span class="o">=</span><span class="n">tuning_ids</span><span class="p">,</span>
+            <span class="n">accepted_ids</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">stage0</span><span class="o">.</span><span class="n">accepted</span><span class="p">),</span>
+            <span class="n">pixel_sizes</span><span class="o">=</span><span class="n">_pixel_sizes</span><span class="p">(</span><span class="n">pixel_size_um</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">stage0</span><span class="o">.</span><span class="n">accepted</span><span class="p">)),</span>
+            <span class="n">typical_diameter_um</span><span class="o">=</span><span class="n">typical_diameter_um</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="p">)</span>
     <span class="n">diameters</span> <span class="o">=</span> <span class="n">size_evidence</span><span class="o">.</span><span class="n">typical_diameter_px</span> <span class="ow">or</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">policy</span><span class="o">.</span><span class="n">nuclei_size_range_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">diameters</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">&quot;nuclei_size_range_px requires an estimated or supplied typical diameter&quot;</span>
+        <span class="p">)</span>
     <span class="n">evaluations</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">EvaluationRow</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">_Trial</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_validate_reference</span><span class="p">(</span><span class="n">accepted_sample</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">fit</span> <span class="o">=</span> <span class="n">_ReferenceSearch</span><span class="p">(</span>
+                <span class="n">name</span><span class="p">,</span>
+                <span class="n">tuning_sample</span><span class="p">,</span>
+                <span class="n">reference</span><span class="p">,</span>
+                <span class="n">evaluations</span><span class="p">,</span>
+                <span class="n">diameters</span><span class="p">,</span>
+                <span class="n">policy</span><span class="p">,</span>
+                <span class="n">max_field_seconds</span><span class="p">,</span>
+                <span class="n">cppipe</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">trial</span> <span class="o">=</span> <span class="n">fit</span><span class="o">.</span><span class="n">tune</span><span class="p">(</span><span class="n">trials</span><span class="p">,</span> <span class="n">seed</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">trial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">candidates</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">trial</span>
+            <span class="k">continue</span>
         <span class="c1"># Stage 1 screens each candidate&#39;s published defaults, Stage 2 tunes.</span>
-        <span class="n">screen_pipeline</span> <span class="o">=</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="n">name</span><span class="p">](</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="o">=</span><span class="p">{})</span>
+        <span class="n">screen_pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">{},</span> <span class="n">policy</span><span class="p">,</span> <span class="n">cppipe</span><span class="p">)</span>
         <span class="n">_run_pipeline_on_sample</span><span class="p">(</span>
             <span class="n">screen_pipeline</span><span class="p">,</span>
             <span class="n">tuning_sample</span><span class="p">,</span>
@@ -2046,6 +2600,8 @@
             <span class="n">rows</span><span class="o">=</span><span class="n">evaluations</span><span class="p">,</span>
             <span class="n">max_field_seconds</span><span class="o">=</span><span class="n">max_field_seconds</span><span class="p">,</span>
             <span class="n">diameters</span><span class="o">=</span><span class="n">diameters</span><span class="p">,</span>
+            <span class="n">policy</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
+            <span class="n">cppipe</span><span class="o">=</span><span class="n">cppipe</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">trial</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">candidates</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">trial</span>
@@ -2053,8 +2609,17 @@
     <span class="k">if</span> <span class="ow">not</span> <span class="n">candidates</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">_result</span><span class="p">(</span><span class="s2">&quot;review_required&quot;</span><span class="p">,</span> <span class="n">evaluations</span><span class="o">=</span><span class="n">evaluations</span><span class="p">)</span>
 
-    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">score</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reference_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;nuclei_f1&quot;</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">score</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">best_name</span><span class="p">,</span> <span class="n">best_trial</span> <span class="o">=</span> <span class="n">ranked</span><span class="p">[:</span> <span class="n">top_k</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranked</span><span class="p">)][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">reference_scores</span><span class="p">[</span><span class="s2">&quot;tuning&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">best_trial</span><span class="o">.</span><span class="n">reference_scores</span>
 
     <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;selected&quot;</span>
     <span class="k">if</span> <span class="n">review_mode</span> <span class="o">==</span> <span class="s2">&quot;required&quot;</span><span class="p">:</span>
@@ -2063,8 +2628,8 @@
     <span class="c1"># Stage 2 validation: rerun the tuned configuration on held-out</span>
     <span class="c1"># acquisitions so selection confidence rests on unseen evidence.</span>
     <span class="k">if</span> <span class="n">validation_sample</span><span class="p">:</span>
-        <span class="n">tuned_pipeline</span> <span class="o">=</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="n">best_name</span><span class="p">](</span>
-            <span class="n">name</span><span class="o">=</span><span class="n">best_name</span><span class="p">,</span> <span class="n">overrides</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">best_trial</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span>
+        <span class="n">tuned_pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span>
+            <span class="n">best_name</span><span class="p">,</span> <span class="n">best_trial</span><span class="o">.</span><span class="n">parameters</span><span class="p">,</span> <span class="n">policy</span><span class="p">,</span> <span class="n">cppipe</span>
         <span class="p">)</span>
         <span class="n">held_out</span><span class="p">,</span> <span class="n">_held_out_failures</span> <span class="o">=</span> <span class="n">_run_pipeline_on_sample</span><span class="p">(</span>
             <span class="n">tuned_pipeline</span><span class="p">,</span>
@@ -2073,8 +2638,13 @@
             <span class="n">rows</span><span class="o">=</span><span class="n">evaluations</span><span class="p">,</span>
             <span class="n">max_field_seconds</span><span class="o">=</span><span class="n">max_field_seconds</span><span class="p">,</span>
             <span class="n">diameters</span><span class="o">=</span><span class="n">diameters</span><span class="p">,</span>
+            <span class="n">fit_reference</span><span class="o">=</span><span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">held_out</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">held_out</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">validation_sample</span><span class="p">):</span>
+            <span class="n">reference_scores</span><span class="p">[</span><span class="s2">&quot;held_out&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_reference_scores</span><span class="p">(</span><span class="n">held_out</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">held_out</span> <span class="ow">or</span> <span class="p">(</span>
+            <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">held_out</span><span class="p">)</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">validation_sample</span><span class="p">)</span>
+        <span class="p">):</span>
             <span class="k">return</span> <span class="n">_result</span><span class="p">(</span>
                 <span class="s2">&quot;review_required&quot;</span><span class="p">,</span> <span class="n">candidates</span><span class="o">=</span><span class="n">candidates</span><span class="p">,</span> <span class="n">evaluations</span><span class="o">=</span><span class="n">evaluations</span>
             <span class="p">)</span>

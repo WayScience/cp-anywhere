@@ -420,6 +420,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span><span class="p">,</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">math</span><span class="w"> </span><span class="kn">import</span> <span class="n">isfinite</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">os.path</span><span class="w"> </span><span class="kn">import</span> <span class="n">splitext</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
@@ -447,7 +448,13 @@
     <span class="n">translate_overlay</span><span class="p">,</span>
     <span class="n">validate_overlay_order</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere.save_images</span><span class="w"> </span><span class="kn">import</span> <span class="n">BIT_DEPTH_8</span><span class="p">,</span> <span class="n">save_array</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere.save_images</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BIT_DEPTH_8</span><span class="p">,</span>
+    <span class="n">BIT_DEPTH_16</span><span class="p">,</span>
+    <span class="n">BIT_DEPTH_FLOAT</span><span class="p">,</span>
+    <span class="n">BIT_DEPTH_RAW</span><span class="p">,</span>
+    <span class="n">save_array</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere.segment</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">SecondaryObjectsResult</span><span class="p">,</span>
     <span class="n">identify_primary_objects</span><span class="p">,</span>
@@ -1052,9 +1059,8 @@
 <span class="c1"># a real pipeline.dump() of the pinned oracle -- see</span>
 <span class="c1"># scripts/cppipe/generate_save_images_pipeline.py). Settings not listed</span>
 <span class="c1"># as a SaveImagesStep field below are consumed positionally to validate</span>
-<span class="c1"># the settings count. Some settings apply only to rejected modes.</span>
-<span class="c1"># Others (directory resolution, cycle timing, filename measurements,</span>
-<span class="c1"># subfolders, and TIFF compression) are not executed by this importer.</span>
+<span class="c1"># the settings count and reject unsupported active settings. The caller</span>
+<span class="c1"># chooses the directory; the pipeline&#39;s Directory setting never resolves.</span>
 <span class="n">_SAVE_IMAGES_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">&quot;save_image_or_figure&quot;</span><span class="p">,</span>
     <span class="s2">&quot;image_name&quot;</span><span class="p">,</span>
@@ -1076,41 +1082,32 @@
     <span class="s2">&quot;tiff_compress&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">_SAVE_IMAGES_FILE_FORMATS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;tiff&quot;</span><span class="p">,</span> <span class="s2">&quot;png&quot;</span><span class="p">,</span> <span class="s2">&quot;jpeg&quot;</span><span class="p">,</span> <span class="s2">&quot;npy&quot;</span><span class="p">}</span>
+<span class="n">_SAVE_IMAGES_FROM_SOURCE</span> <span class="o">=</span> <span class="s2">&quot;From image filename&quot;</span>
+<span class="n">_SAVE_IMAGES_SINGLE_NAME</span> <span class="o">=</span> <span class="s2">&quot;Single name&quot;</span>
+<span class="n">_SAVE_IMAGES_BIT_DEPTHS</span> <span class="o">=</span> <span class="p">{</span><span class="n">BIT_DEPTH_8</span><span class="p">,</span> <span class="n">BIT_DEPTH_16</span><span class="p">,</span> <span class="n">BIT_DEPTH_FLOAT</span><span class="p">,</span> <span class="n">BIT_DEPTH_RAW</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_require_save_basename</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">description</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">value</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;.&quot;</span><span class="p">,</span> <span class="s2">&quot;..&quot;</span><span class="p">}</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">value</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">&quot;/</span><span class="se">\\</span><span class="s2">:</span><span class="se">\0</span><span class="s2">&quot;</span><span class="p">),</span>
+        <span class="sa">f</span><span class="s2">&quot;SaveImages: </span><span class="si">{</span><span class="n">description</span><span class="si">}</span><span class="s2"> must be a file basename, got </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
 <div class="viewcode-block" id="SaveImagesStep">
 <a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.cppipe.SaveImagesStep">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SaveImagesStep</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One translated ``SaveImages`` module.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Explicit image output. ``Pipeline.run()`` does not write files.</span>
 
-<span class="sd">    Only ``save_image_or_figure == &quot;Image&quot;`` (not ``&quot;Mask&quot;``,</span>
-<span class="sd">    ``&quot;Cropping&quot;``, or ``&quot;Movie/Stack&quot;``, which need a cropping mask or</span>
-<span class="sd">    multi-cycle frame-stacking concept this project does not have) and</span>
-<span class="sd">    ``file_name_method == &quot;Single name&quot;`` (not ``&quot;From image</span>
-<span class="sd">    filename&quot;``/``&quot;Sequential numbers&quot;``, which need per-image-set</span>
-<span class="sd">    source-file/metadata tracking this project does not have) are</span>
-<span class="sd">    supported -- explicit, documented gaps. ``&quot;h5&quot;`` (``FF_H5``) is a</span>
-<span class="sd">    separate, not-yet-implemented gap (see</span>
-<span class="sd">    :func:`cp_anywhere.save_images.save_array`&#39;s own module docstring);</span>
-<span class="sd">    ``&quot;tiff&quot;``/``&quot;png&quot;``/``&quot;jpeg&quot;``/``&quot;npy&quot;`` are supported.</span>
-
-<span class="sd">    Like :class:`ExportToDatabaseStep`, this project never resolves a</span>
-<span class="sd">    CellProfiler ``Directory`` setting&#39;s &quot;Default Output/Input Folder&quot;</span>
-<span class="sd">    choice to an absolute path -- the caller supplies ``path`` to</span>
-<span class="sd">    :meth:`write`, exactly as the caller supplies every image array to</span>
-<span class="sd">    :meth:`Pipeline.run`. ``file_name`` is kept as the module&#39;s raw</span>
-<span class="sd">    name setting. The directory setting is not retained, and</span>
-<span class="sd">    ``write()`` uses only the caller-supplied destination.</span>
-
-<span class="sd">    ``Pipeline.run()`` does not execute these save steps automatically.</span>
-<span class="sd">    Cycle timing, filename measurements, subfolders, and TIFF compression</span>
-<span class="sd">    settings are not implemented. See ``spec/illumination.md``.</span>
-
-<span class="sd">    Real CellProfiler&#39;s own ``get_bit_depth()`` forces 8-bit for every</span>
-<span class="sd">    file format except TIFF/HDF5, regardless of the ``bit_depth``</span>
-<span class="sd">    setting&#39;s own value -- :attr:`effective_bit_depth` already applies</span>
-<span class="sd">    that rule.</span>
+<span class="sd">    :meth:`write_to_directory` applies the naming settings in a directory</span>
+<span class="sd">    supplied by the caller. For ``From image filename``, supply the original</span>
+<span class="sd">    basename for ``file_image_name``, which can differ from ``image_name``.</span>
+<span class="sd">    :meth:`write` instead uses an explicit destination without resolving</span>
+<span class="sd">    the name. See ``spec/cppipe-compatibility.md`` for supported settings.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">image_name</span><span class="p">:</span> <span class="nb">str</span>
@@ -1118,6 +1115,65 @@
     <span class="n">file_format</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">bit_depth</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">file_name_method</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_SAVE_IMAGES_SINGLE_NAME</span>
+    <span class="n">file_image_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">file_name_suffix</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">tiff_compress</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">pathname</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">source_file_name_feature</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;CellProfiler image measurement that supplies this step&#39;s basename.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;FileName_</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span><span class="si">}</span><span class="s2">&quot;</span>
+
+<div class="viewcode-block" id="SaveImagesStep.resolve_filename">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.cppipe.SaveImagesStep.resolve_filename">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">resolve_filename</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">source_filenames</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return a basename, using the caller&#39;s original filenames by image name.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_name_method</span> <span class="o">==</span> <span class="n">_SAVE_IMAGES_FROM_SOURCE</span><span class="p">:</span>
+            <span class="n">feature</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">source_file_name_feature</span>
+            <span class="k">if</span> <span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="n">source_filenames</span> <span class="ow">is</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">source_filenames</span>
+            <span class="p">):</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="s2">&quot;SaveImages: missing original filename for &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">feature</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">&#39;file_image_name&#39;</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+                <span class="k">raise</span> <span class="n">CppipeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="n">source</span> <span class="o">=</span> <span class="n">source_filenames</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span><span class="p">]</span>
+            <span class="n">_require_save_basename</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">feature</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_image_name</span><span class="p">)</span>
+            <span class="n">stem</span> <span class="o">=</span> <span class="n">splitext</span><span class="p">(</span><span class="n">source</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">file_name_suffix</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_require</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">file_name_method</span> <span class="o">==</span> <span class="n">_SAVE_IMAGES_SINGLE_NAME</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;SaveImages: unsupported file_name_method=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">file_name_method</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">stem</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">file_name</span>
+        <span class="n">basename</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">file_format</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="n">_require_save_basename</span><span class="p">(</span><span class="n">basename</span><span class="p">,</span> <span class="s2">&quot;resolved name&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">basename</span></div>
+
+
+<div class="viewcode-block" id="SaveImagesStep.write_to_directory">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.cppipe.SaveImagesStep.write_to_directory">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">write_to_directory</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">image</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">source_filenames</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Resolve the filename, write the array, and return the destination.&quot;&quot;&quot;</span>
+        <span class="n">destination</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">resolve_filename</span><span class="p">(</span><span class="n">source_filenames</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">destination</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">destination</span></div>
+
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">effective_bit_depth</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1145,7 +1201,12 @@
                 <span class="s2">&quot;module&#39;s Overwrite setting is No&quot;</span>
             <span class="p">)</span>
             <span class="k">raise</span> <span class="n">CppipeError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
-        <span class="n">save_array</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">bit_depth</span><span class="o">=</span><span class="n">bit_depth</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">effective_bit_depth</span><span class="p">)</span></div>
+        <span class="n">save_array</span><span class="p">(</span>
+            <span class="n">image</span><span class="p">,</span>
+            <span class="n">destination</span><span class="p">,</span>
+            <span class="n">bit_depth</span><span class="o">=</span><span class="n">bit_depth</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">effective_bit_depth</span><span class="p">,</span>
+            <span class="n">tiff_compress</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">tiff_compress</span><span class="p">,</span>
+        <span class="p">)</span></div>
 </div>
 
 
@@ -1820,13 +1881,12 @@
         <span class="s1">&#39;gap (only &quot;Image&quot; is supported, not &quot;Mask&quot;/&quot;Cropping&quot;/&#39;</span>
         <span class="s1">&#39;&quot;Movie/Stack&quot;)&#39;</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">method</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_name_method&quot;</span><span class="p">]</span>
     <span class="n">_require</span><span class="p">(</span>
-        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_name_method&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;Single name&quot;</span><span class="p">,</span>
+        <span class="n">method</span> <span class="ow">in</span> <span class="p">{</span><span class="n">_SAVE_IMAGES_SINGLE_NAME</span><span class="p">,</span> <span class="n">_SAVE_IMAGES_FROM_SOURCE</span><span class="p">},</span>
         <span class="s2">&quot;SaveImages file_name_method=&quot;</span>
-        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">values</span><span class="p">[</span><span class="s1">&#39;file_name_method&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> is an explicit, out-of-scope gap &quot;</span>
-        <span class="s1">&#39;(only &quot;Single name&quot; is supported -- &quot;From image filename&quot;/&#39;</span>
-        <span class="s1">&#39;&quot;Sequential numbers&quot; need per-image-set source-file/metadata &#39;</span>
-        <span class="s2">&quot;tracking this project does not have)&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">method</span><span class="si">!r}</span><span class="s2"> is out-of-scope &quot;</span>
+        <span class="s2">&quot;(only Single name and From image filename are supported)&quot;</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">_require</span><span class="p">(</span>
         <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_format&quot;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SAVE_IMAGES_FILE_FORMATS</span><span class="p">,</span>
@@ -1838,12 +1898,62 @@
         <span class="n">values</span><span class="p">[</span><span class="s2">&quot;overwrite&quot;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_YES_NO</span><span class="p">,</span>
         <span class="s2">&quot;SaveImages requires a Yes/No Overwrite flag&quot;</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;when_to_save&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;Every cycle&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;SaveImages: When to save must be Every cycle&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;update_file_names&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;No&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;SaveImages: Record the file and path must be No&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;create_subdirectories&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;No&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;SaveImages: Create subfolders must be No&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="n">values</span><span class="p">[</span><span class="s2">&quot;image_name&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;None&quot;</span><span class="p">},</span>
+        <span class="s2">&quot;SaveImages: requires a named image_name&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">source</span> <span class="o">=</span> <span class="n">suffix</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="n">_SAVE_IMAGES_FROM_SOURCE</span><span class="p">:</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_image_name&quot;</span><span class="p">]</span>
+        <span class="n">_require</span><span class="p">(</span>
+            <span class="n">source</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;None&quot;</span><span class="p">},</span>
+            <span class="s2">&quot;SaveImages: From image filename requires a named file_image_name&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">wants_suffix</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;wants_file_name_suffix&quot;</span><span class="p">]</span>
+        <span class="n">_require</span><span class="p">(</span>
+            <span class="n">wants_suffix</span> <span class="ow">in</span> <span class="n">_YES_NO</span><span class="p">,</span> <span class="s2">&quot;SaveImages: Append a suffix must be Yes or No&quot;</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">_YES_NO</span><span class="p">[</span><span class="n">wants_suffix</span><span class="p">]:</span>
+            <span class="n">suffix</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_name_suffix&quot;</span><span class="p">]</span>
+    <span class="n">naming_text</span> <span class="o">=</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;single_file_name&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">suffix</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">_require</span><span class="p">(</span>
+        <span class="sa">r</span><span class="s2">&quot;\g&lt;&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">naming_text</span> <span class="ow">and</span> <span class="s2">&quot;(?&lt;&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">naming_text</span><span class="p">,</span>
+        <span class="s2">&quot;SaveImages: filename metadata substitution is not supported&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">compress</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="k">if</span> <span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_format&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="s2">&quot;tiff&quot;</span><span class="p">:</span>
+        <span class="n">_require</span><span class="p">(</span>
+            <span class="n">values</span><span class="p">[</span><span class="s2">&quot;bit_depth&quot;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_SAVE_IMAGES_BIT_DEPTHS</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;SaveImages: unsupported TIFF bit_depth=</span><span class="si">{</span><span class="n">values</span><span class="p">[</span><span class="s1">&#39;bit_depth&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">_require</span><span class="p">(</span>
+            <span class="n">values</span><span class="p">[</span><span class="s2">&quot;tiff_compress&quot;</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_YES_NO</span><span class="p">,</span>
+            <span class="s2">&quot;SaveImages: Save with lossless compression must be Yes or No&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">compress</span> <span class="o">=</span> <span class="n">_YES_NO</span><span class="p">[</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;tiff_compress&quot;</span><span class="p">]]</span>
     <span class="k">return</span> <span class="n">SaveImagesStep</span><span class="p">(</span>
         <span class="n">image_name</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;image_name&quot;</span><span class="p">],</span>
         <span class="n">file_name</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;single_file_name&quot;</span><span class="p">],</span>
         <span class="n">file_format</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;file_format&quot;</span><span class="p">],</span>
         <span class="n">bit_depth</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;bit_depth&quot;</span><span class="p">],</span>
         <span class="n">overwrite</span><span class="o">=</span><span class="n">_YES_NO</span><span class="p">[</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;overwrite&quot;</span><span class="p">]],</span>
+        <span class="n">file_name_method</span><span class="o">=</span><span class="n">method</span><span class="p">,</span>
+        <span class="n">file_image_name</span><span class="o">=</span><span class="n">source</span><span class="p">,</span>
+        <span class="n">file_name_suffix</span><span class="o">=</span><span class="n">suffix</span><span class="p">,</span>
+        <span class="n">tiff_compress</span><span class="o">=</span><span class="n">compress</span><span class="p">,</span>
+        <span class="n">pathname</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">&quot;pathname&quot;</span><span class="p">],</span>
     <span class="p">)</span>
 
 

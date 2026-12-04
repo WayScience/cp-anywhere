@@ -884,9 +884,8 @@
 <span class="sd">    matching ``automatic_smoothing``/``automatic_suppression`` set to</span>
 <span class="sd">    ``False`` with an explicit ``Float`` Setting value.</span>
 <span class="sd">    ``low_resolution_maxima`` (``IdentifyPrimaryObjects.low_res_maxima``)</span>
-<span class="sd">    only takes effect when ``min_diameter &gt; 10.0`` (CellProfiler&#39;s own</span>
-<span class="sd">    gate); when both are true, maxima are found on a downsampled copy</span>
-<span class="sd">    of the image for speed -- not yet implemented, raises if triggered.</span>
+<span class="sd">    only takes effect when ``min_diameter &gt; 10.0``. It finds maxima on a</span>
+<span class="sd">    smaller grid and maps them back before the full-resolution watershed.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">_native</span>
 
