@@ -156,6 +156,9 @@ pub fn declump(
             maxima_suppression_size: 7.0,
         });
     }
+    if !config.minimum_diameter.is_finite() {
+        return Err("declumping requires a finite minimum diameter".into());
+    }
     let owned_mask;
     let mask = if let Some(m) = mask {
         m
@@ -167,7 +170,6 @@ pub fn declump(
         Smoothing::Automatic => 2.35 * config.minimum_diameter / 3.5,
         Smoothing::Manual(x) => x,
     };
-    let blurred = smooth(image, mask, width, height, smoothing);
     let resize = if config.minimum_diameter > 10.0 && (config.basic || config.low_resolution_maxima)
     {
         10.0 / config.minimum_diameter
@@ -193,16 +195,16 @@ pub fn declump(
             }
         }
     };
-    if resize < 1.0 {
-        return Err("low resolution not yet implemented".into());
-    }
+
     // Shape unclump: distance-transform the (hole-filled, if the main
     // fill_holes setting is "Never") foreground, jitter it with the
     // SAME fixed-seed(0) legacy RNG draw CellProfiler itself uses (to
     // break exact distance ties into unique maxima), then find maxima
     // on THIS jittered array instead of the blurred intensity image.
+    let shape_maxima = !config.basic && config.unclump == UnclumpMethod::Shape;
+    let low_resolution = resize < 1.0 && width > 0 && height > 0;
     let mut shape_distance: Option<Vec<f64>> = None;
-    let maxima_source: Vec<f64> = if !config.basic && config.unclump == UnclumpMethod::Shape {
+    let maxima_source: Vec<f64> = if shape_maxima {
         let mut foreground: Vec<bool> = labels.iter().map(|&l| l > 0).collect();
         if config.fill_holes_for_shape {
             let mut filled = labels.to_vec();
@@ -217,15 +219,22 @@ pub fn declump(
         shape_distance = Some(d.clone());
         d
     } else {
-        blurred
+        smooth(image, mask, width, height, smoothing, low_resolution)
     };
-    let binary = maxima(
-        &maxima_source,
-        labels,
-        width,
-        height,
-        (suppression - 0.5).max(1.0),
-    );
+    let radius = (suppression - 0.5).max(1.0);
+    let binary = if low_resolution {
+        low_resolution_maxima(
+            &maxima_source,
+            labels,
+            width,
+            height,
+            radius,
+            resize,
+            !shape_maxima,
+        )
+    } else {
+        maxima(&maxima_source, labels, width, height, radius)
+    };
     let (labeled_maxima, count) = label8(&binary, width, height);
     let output = if !config.basic && config.watershed == WatershedMethod::Propagate {
         propagate(labels, &labeled_maxima, width, height)
@@ -250,7 +259,16 @@ pub fn declump(
         let elevation: Vec<f64> = d.iter().map(|&v| max - v).collect();
         watershed(&elevation, labels, &labeled_maxima, width, height)
     } else {
-        let elevation = image.iter().map(|&x| 1.0 - x).collect::<Vec<_>>();
+        let elevation = image
+            .iter()
+            .map(|&x| {
+                if low_resolution {
+                    f64::from(1.0_f32 - x as f32)
+                } else {
+                    1.0 - x
+                }
+            })
+            .collect::<Vec<_>>();
         watershed(&elevation, labels, &labeled_maxima, width, height)
     };
     Ok(DeclumpResult {
@@ -260,9 +278,10 @@ pub fn declump(
         maxima_suppression_size: suppression / resize,
     })
 }
-fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64) -> Vec<f64> {
+fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64, float32: bool) -> Vec<f64> {
+    let narrow = |x: f64| if float32 { f64::from(x as f32) } else { x };
     if size == 0.0 {
-        return image.to_vec();
+        return image.iter().copied().map(narrow).collect();
     }
     let sigma = size / 2.35;
     let radius = ((size / 2.0) as usize).max(1);
@@ -273,7 +292,7 @@ fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64) -> Vec<f6
                 * (-0.5 * (r as f64).powi(2) / sigma.powi(2)).exp(),
         );
     }
-    let convolve = |src: &[f64], axis: usize| {
+    let convolve = |src: &[f64], axis: usize, is_image: bool| {
         let mut dst = vec![0.0; src.len()];
         for y in 0..h {
             for x in 0..w {
@@ -293,7 +312,7 @@ fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64) -> Vec<f6
                     };
                     v += (a + b) * weights[r];
                 }
-                dst[p] = v;
+                dst[p] = if is_image { narrow(v) } else { v };
             }
         }
         dst
@@ -305,15 +324,15 @@ fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64) -> Vec<f6
     let masked = image
         .iter()
         .zip(mask)
-        .map(|(&x, &b)| if b { x } else { 0.0 })
+        .map(|(&x, &b)| if b { narrow(x) } else { 0.0 })
         .collect::<Vec<_>>();
-    let edge = convolve(&convolve(&m, 0), 1);
-    let blurred = convolve(&convolve(&masked, 0), 1);
+    let edge = convolve(&convolve(&m, 0, false), 1, false);
+    let blurred = convolve(&convolve(&masked, 0, true), 1, true);
     blurred
         .iter()
         .zip(edge)
         .zip(mask)
-        .map(|((&x, e), &b)| if b { x / e } else { 0.0 })
+        .map(|((&x, e), &b)| if b { narrow(x / e) } else { 0.0 })
         .collect()
 }
 
@@ -538,6 +557,10 @@ pub(crate) fn distance_transform_edt(foreground: &[bool], w: usize, h: usize) ->
 }
 
 fn maxima(image: &[f64], labels: &[u32], w: usize, h: usize, radius: f64) -> Vec<bool> {
+    shrink(local_maxima(image, labels, w, h, radius), w, h)
+}
+
+fn local_maxima(image: &[f64], labels: &[u32], w: usize, h: usize, radius: f64) -> Vec<bool> {
     let r = radius as isize;
     let mut offsets = Vec::new();
     for dy in -r..=r {
@@ -547,7 +570,7 @@ fn maxima(image: &[f64], labels: &[u32], w: usize, h: usize, radius: f64) -> Vec
             }
         }
     }
-    let binary = (0..image.len())
+    (0..image.len())
         .map(|p| {
             labels[p] > 0
                 && image[p] > 0.0
@@ -556,8 +579,76 @@ fn maxima(image: &[f64], labels: &[u32], w: usize, h: usize, radius: f64) -> Vec
                         .is_none_or(|q| labels[q] != labels[p] || image[p] >= image[q])
                 })
         })
-        .collect::<Vec<_>>();
-    shrink(binary, w, h)
+        .collect()
+}
+
+fn low_resolution_maxima(
+    image: &[f64],
+    labels: &[u32],
+    width: usize,
+    height: usize,
+    radius: f64,
+    scale: f64,
+    float32: bool,
+) -> Vec<bool> {
+    use crate::granularity::{cubic_bspline_prefilter_2d, sample_cubic};
+
+    // NumPy mgrid with a fractional stop contains ceil(stop) samples. SciPy
+    // uses cubic for the image, nearest neighbor for labels, and zero beyond
+    // the last pixel center in either case.
+    let small_height = (height as f64 * scale).ceil() as usize;
+    let small_width = (width as f64 * scale).ceil() as usize;
+    let coefficients = cubic_bspline_prefilter_2d(image, height, width);
+    let mut small_image = Vec::with_capacity(small_height * small_width);
+    let mut small_labels = Vec::with_capacity(small_image.capacity());
+    for row in 0..small_height {
+        let y = row as f64 / scale;
+        for col in 0..small_width {
+            let x = col as f64 / scale;
+            // SciPy filters in f64 but stores interpolated intensity in the
+            // CellProfiler Image's float32 dtype. Shape distances are f64.
+            // Comparisons must use the stored dtype to keep plateaus tied.
+            let value = sample_cubic(&coefficients, height, width, y, x);
+            small_image.push(if float32 {
+                f64::from(value as f32)
+            } else {
+                value
+            });
+            small_labels.push(if y <= (height - 1) as f64 && x <= (width - 1) as f64 {
+                labels[(y + 0.5) as usize * width + (x + 0.5) as usize]
+            } else {
+                0
+            });
+        }
+    }
+    let small_maxima: Vec<f64> = local_maxima(
+        &small_image,
+        &small_labels,
+        small_width,
+        small_height,
+        radius,
+    )
+    .into_iter()
+    .map(|value| f64::from(u8::from(value)))
+    .collect();
+
+    // CellProfiler derives the inverse factor from the row counts and uses
+    // it for both axes (even for rectangular fields). Shrink only after
+    // expanding the maxima mask back to the original grid.
+    let inverse_scale = height as f64 / small_height as f64;
+    let coefficients = cubic_bspline_prefilter_2d(&small_maxima, small_height, small_width);
+    let binary = (0..image.len())
+        .map(|p| {
+            sample_cubic(
+                &coefficients,
+                small_height,
+                small_width,
+                (p / width) as f64 / inverse_scale,
+                (p % width) as f64 / inverse_scale,
+            ) > 0.5
+        })
+        .collect();
+    shrink(binary, width, height)
 }
 
 #[cfg(test)]
@@ -570,6 +661,58 @@ mod tests {
             .enumerate()
             .filter_map(|(i, &b)| b.then_some((i / w, i % w)))
             .collect()
+    }
+
+    #[test]
+    fn low_resolution_rejects_a_nonfinite_minimum_diameter() {
+        let error = declump(
+            &[0.5; 4],
+            None,
+            &[1; 4],
+            2,
+            2,
+            1,
+            &DeclumpConfig {
+                unclump: UnclumpMethod::Intensity,
+                watershed: WatershedMethod::Intensity,
+                minimum_diameter: f64::INFINITY,
+                smoothing: Smoothing::Manual(0.0),
+                low_resolution_maxima: true,
+                ..DeclumpConfig::default()
+            },
+        )
+        .expect_err("infinite diameter should not create an empty interpolation grid");
+        assert!(error.contains("minimum diameter"));
+    }
+
+    #[test]
+    fn low_resolution_plateau_shrinks_to_the_cellprofiler_marker() {
+        // Live 4.2.8 replay of declump_low_resolution_plateau.cppipe.
+        let (width, height) = (23, 18);
+        let result = declump(
+            &vec![f64::from(0.85_f32); width * height],
+            None,
+            &vec![1; width * height],
+            width,
+            height,
+            1,
+            &DeclumpConfig {
+                unclump: UnclumpMethod::Intensity,
+                watershed: WatershedMethod::Intensity,
+                minimum_diameter: 13.0,
+                smoothing: Smoothing::Manual(0.0),
+                suppression: MaximaSuppression::Manual(4.0),
+                low_resolution_maxima: true,
+                ..DeclumpConfig::default()
+            },
+        )
+        .unwrap();
+        let markers = result
+            .labeled_maxima
+            .iter()
+            .map(|&id| id > 0)
+            .collect::<Vec<_>>();
+        assert_eq!(coords(&markers, width), vec![(8, 10)]);
     }
 
     #[test]
@@ -860,7 +1003,7 @@ mod tests {
             0.41718884260016226, 0.43408592924827394, 0.45841501037314986, 0.46770934769548034, 0.4868638967055498, 0.5106551784970451, 0.5038223599054911, 0.5148731271448701, 0.5087897053962643,
             0.3744748844634584, 0.4051617004194337, 0.45000528988883026, 0.47192134311628076, 0.5046911337812299, 0.5373203517807172, 0.5339026555466009, 0.5469501130148586, 0.5374002241462942,
         ];
-        let result = smooth(&image, &mask, 9, 8, 2.35 * 10.0 / 3.5);
+        let result = smooth(&image, &mask, 9, 8, 2.35 * 10.0 / 3.5, false);
         for (got, want) in result.iter().zip(&expected) {
             assert!((got - want).abs() < 1e-9, "{got} vs {want}");
         }

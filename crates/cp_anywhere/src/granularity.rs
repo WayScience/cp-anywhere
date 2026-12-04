@@ -228,7 +228,7 @@ fn sample_bilinear(
 /// extended with MIRROR indexing, not `cval` -- confirmed via
 /// `_get_spline_boundary_mode` in `ni_interpolation.c`, which maps
 /// `NI_EXTEND_CONSTANT` to `NI_EXTEND_MIRROR` for exactly this purpose.
-fn sample_cubic(data: &[f64], rows: usize, cols: usize, r: f64, c: f64) -> f64 {
+pub(crate) fn sample_cubic(data: &[f64], rows: usize, cols: usize, r: f64, c: f64) -> f64 {
     if r < 0.0 || r > (rows - 1) as f64 || c < 0.0 || c > (cols - 1) as f64 {
         return 0.0;
     }
@@ -297,7 +297,7 @@ fn cubic_bspline_prefilter_1d(data: &mut [f64]) {
 }
 
 /// Separable 2D cubic B-spline prefilter (rows, then columns).
-fn cubic_bspline_prefilter_2d(data: &[f64], rows: usize, cols: usize) -> Vec<f64> {
+pub(crate) fn cubic_bspline_prefilter_2d(data: &[f64], rows: usize, cols: usize) -> Vec<f64> {
     let mut out = data.to_vec();
     for row in out.chunks_exact_mut(cols) {
         cubic_bspline_prefilter_1d(row);

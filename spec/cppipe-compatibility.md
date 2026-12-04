@@ -438,22 +438,26 @@ on the tested cases. Existing cross-runtime tolerances are unchanged.
 ## `SaveImages`: explicit writes, not automatic pipeline output
 
 Revision 16 has 18 positional fields and maps to `SaveImagesStep`.
-The importer accepts `Image`, `Single name`, and TIFF/PNG/JPEG/NPY output.
+The importer accepts `Image`, `Single name` or `From image filename`, and TIFF/PNG/JPEG/NPY output.
 It rejects mask/cropping output, movie stacks, HDF5, and other naming methods.
+
+The plan records `image_name` (the array to save) and `file_image_name` (the original image that supplies the name).
+For a step that names `DNA` as its source, `step.resolve_filename({"DNA": "field.ome.tif"})` uses the value of CellProfiler's `FileName_DNA` measurement.
+It removes only the last extension, adds the configured literal suffix if enabled, and appends the output extension.
+It rejects missing source names and paths supplied instead of basenames.
+`step.write_to_directory(image, directory, source_filenames={"DNA": "field.ome.tif"})` applies those settings and returns the written path.
 
 `step.write(image, path)` writes a caller-supplied array to an explicit destination.
 Its overwrite check respects the imported `overwrite` flag.
 `effective_bit_depth` honors the imported depth for TIFF and forces 8-bit
 conversion for PNG/JPEG.
-NPY bypasses conversion.
+TIFF honors lossless compression. NPY bypasses conversion.
 The direct `save_array` API instead uses the caller's explicit bit depth.
 
-`Pipeline.run()` does not execute save steps or expose corrected arrays for them.
-Callers use the standalone correction API for explicit image output.
-Directory resolution, metadata substitution, cycle timing, filename measurements,
-subfolders, and TIFF compression configuration are not implemented.
-The importer currently consumes some unsupported configuration without rejecting it.
-These are compatibility gaps, not guarantees from a successful import.
+`Pipeline.run_detailed()` exposes corrected arrays but does not execute save steps.
+Rust and WASM expose the plan and leave file writes to the host.
+The plan keeps `pathname` for inspection; the caller supplies the destination directory.
+The importer rejects metadata substitution in names, first- or last-cycle output, filename measurements, and source subfolder creation.
 `spec/illumination.md` records the full current scope and reproduction commands.
 
 ## A combined-measurement superset, not a subset

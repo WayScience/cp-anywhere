@@ -27,7 +27,7 @@ one documented tolerance exception, identical to the one below).
 | Watershed separation (`watershed_method`: None/Intensity/Shape/Propagate)                       | Covered                        |
 | Manual smoothing-filter-size / maxima-suppression-size overrides                                | Covered                        |
 | `unclump_method = "Laplacian of Gaussian"`                                                      | Not implemented (explicit gap) |
-| `low_res_maxima` downsampled maxima detection                                                   | Not implemented (explicit gap) |
+| `low_res_maxima` downsampled maxima detection                                                   | Covered                        |
 | `threshold.global_operation = "Measurement"`                                                    | Not implemented (explicit gap) |
 | 3D/volumetric segmentation, `IdentifySecondaryObjects`/`IdentifyTertiaryObjects`                | Out of scope for this release  |
 

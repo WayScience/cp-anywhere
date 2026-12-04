@@ -126,6 +126,75 @@ def test_save_images_is_translated_and_writes_a_real_file(tmp_path: Path) -> Non
     assert loaded.dtype == np.uint16
 
 
+def test_save_images_from_source_matches_cellprofiler_and_writes(
+    tmp_path: Path,
+) -> None:
+    pipeline = load_pipeline(FIXTURE_DIR / "save_images_from_source.cppipe")
+    (step,) = pipeline.save_images_steps
+    assert step.image_name == "DNACorrected"
+    assert step.file_name_method == "From image filename"
+    assert step.source_file_name_feature == "FileName_DNA"
+    assert step.pathname == "Default Output Folder|"
+    oracle = FIXTURE_DIR / "save_images_from_source.expected.json"
+    expected = json.loads(oracle.read_text(encoding="utf-8"))
+    pixels = np.linspace(0.0, 1.0, 16).reshape(4, 4)
+    for source, name in expected.items():
+        filenames = {"DNA": source, "DNACorrected": "not-the-source.tif"}
+        assert step.resolve_filename(filenames) == name
+        path = step.write_to_directory(pixels, tmp_path, source_filenames=filenames)
+        assert path == tmp_path / name
+        with tifffile.TiffFile(path) as tiff:
+            assert tiff.pages[0].compression == tifffile.COMPRESSION.ADOBE_DEFLATE
+            np.testing.assert_array_equal(
+                tiff.asarray(),
+                np.rint(pixels * np.iinfo(np.uint16).max).astype(np.uint16),
+            )
+        with pytest.raises(CppipeError, match="already exists"):
+            step.write_to_directory(pixels, tmp_path, source_filenames=filenames)
+
+
+def test_save_images_from_source_refuses_missing_or_unsafe_basenames() -> None:
+    (step,) = load_pipeline(
+        FIXTURE_DIR / "save_images_from_source.cppipe"
+    ).save_images_steps
+    with pytest.raises(CppipeError, match="FileName_DNA"):
+        step.resolve_filename({"DNACorrected": "not-the-source.tif"})
+    for value in ("", "..", "../escape.tif", r"C:\outside\image.tif"):
+        with pytest.raises(CppipeError, match="basename"):
+            step.resolve_filename({"DNA": value})
+
+
+def test_save_images_from_source_uses_only_enabled_suffix(tmp_path: Path) -> None:
+    text = (FIXTURE_DIR / "save_images_from_source.cppipe").read_text()
+    path = tmp_path / "no_suffix.cppipe"
+    path.write_text(text.replace("file name?:Yes", "file name?:No"))
+    (step,) = load_pipeline(path).save_images_steps
+    assert step.file_name_suffix is None
+    assert step.resolve_filename({"DNA": "field.ome.tif"}) == "field.ome.tiff"
+
+
+@pytest.mark.parametrize(
+    ("original", "changed", "error"),
+    [
+        ("file prefix:DNA", "file prefix:None", "file_image_name"),
+        ("image name:_corrected", r"image name:_\g<Well>", "metadata"),
+        ("image name:_corrected", "image name:_(?<Well>)", "metadata"),
+        ("When to save:Every cycle", "When to save:Last cycle", "When to save"),
+        ("the saved image?:No", "the saved image?:Yes", "Record the file and path"),
+        ("the output folder?:No", "the output folder?:Yes", "Create subfolders"),
+    ],
+)
+def test_save_images_does_not_drop_active_unsupported_settings(
+    tmp_path: Path, original: str, changed: str, error: str
+) -> None:
+    text = (FIXTURE_DIR / "save_images_from_source.cppipe").read_text()
+    assert original in text
+    path = tmp_path / "changed.cppipe"
+    path.write_text(text.replace(original, changed))
+    with pytest.raises(CppipeError, match=error):
+        load_pipeline(path)
+
+
 def test_save_images_overwrite_false_refuses_an_existing_file(tmp_path: Path) -> None:
     text = (FIXTURE_DIR / "save_images.cppipe").read_text()
     text = text.replace(

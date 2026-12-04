@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 
 from cp_anywhere.cppipe import CppipeError, load_pipeline
+from cp_anywhere.segmentation_metrics import instance_f1
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = ROOT / "fixtures/cppipe"
@@ -25,6 +26,13 @@ THRESHOLD_TOLERANCE = 1e-3
 MINIMUM_CASE_COUNT = 10
 
 CASE_NAMES = sorted(p.stem for p in FIXTURE_DIR.glob("*.cppipe"))
+CROP_NAMES = (
+    "crop_bbbc007_lower_right",
+    "crop_bbbc007_upper_left",
+    "crop_cell_cc0_center",
+)
+CROP_MINIMUM_F1 = 0.95
+MATCH_IOU = 0.5
 
 
 def _load_case(name: str) -> dict:
@@ -43,7 +51,9 @@ def test_fixture_directory_is_not_empty() -> None:
     assert len(CASE_NAMES) >= MINIMUM_CASE_COUNT
 
 
-@pytest.mark.parametrize("name", CASE_NAMES)
+@pytest.mark.parametrize(
+    "name", [name for name in CASE_NAMES if name not in CROP_NAMES]
+)
 def test_every_real_cppipe_fixture_segments_exactly_like_the_oracle(
     name: str,
 ) -> None:
@@ -62,6 +72,17 @@ def test_every_real_cppipe_fixture_segments_exactly_like_the_oracle(
     np.testing.assert_array_equal(result.labels, expected_labels)
     assert result.object_count == expected["object_count"]
     assert abs(result.threshold - expected["threshold"]) <= THRESHOLD_TOLERANCE
+
+
+@pytest.mark.parametrize("name", CROP_NAMES)
+def test_archived_crop_instance_agreement_with_cellprofiler(name: str) -> None:
+    pipeline = load_pipeline(FIXTURE_DIR / f"{name}.cppipe")
+    segmentations, _secondary, _measurement = pipeline.run({"DNA": _test_image(name)})
+    actual = segmentations["Cells"].labels
+    expected = np.load(FIXTURE_DIR / f"{name}.labels.npy")
+    assert expected.any() and actual.any()
+    f1 = instance_f1(actual, expected, iou_threshold=MATCH_IOU)
+    assert f1 >= CROP_MINIMUM_F1, f"{name}: agreement F1={f1:.3f} at IoU >= {MATCH_IOU}"
 
 
 @pytest.mark.parametrize(

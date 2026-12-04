@@ -69,6 +69,7 @@ def save_array(
     path: str | Path,
     *,
     bit_depth: str = BIT_DEPTH_16,
+    tiff_compress: bool = False,
 ) -> None:
     """Write ``image`` to ``path`` the way real CellProfiler's
     ``SaveImages`` module does, dispatching on the file suffix exactly
@@ -79,6 +80,7 @@ def save_array(
     CellProfiler's own setting values -- see ``BIT_DEPTH_*`` above).
     ``.npy`` bypasses ``bit_depth`` entirely, matching real
     CellProfiler's own ``FF_NPY`` branch (plain ``numpy.save``).
+    For TIFF, ``tiff_compress`` enables lossless deflate at level 6.
     """
     path = Path(path)
     suffix = path.suffix.lower()
@@ -92,7 +94,12 @@ def save_array(
     if suffix in _TIFF_SUFFIXES:
         import tifffile
 
-        tifffile.imwrite(path, pixels)
+        if tiff_compress:
+            tifffile.imwrite(
+                path, pixels, compression="zlib", compressionargs={"level": 6}
+            )
+        else:
+            tifffile.imwrite(path, pixels)
         return
     if suffix in _PILLOW_SUFFIXES:
         from PIL import Image as PILImage

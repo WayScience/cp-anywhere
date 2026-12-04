@@ -485,9 +485,8 @@ def identify_primary_objects(
     matching ``automatic_smoothing``/``automatic_suppression`` set to
     ``False`` with an explicit ``Float`` Setting value.
     ``low_resolution_maxima`` (``IdentifyPrimaryObjects.low_res_maxima``)
-    only takes effect when ``min_diameter > 10.0`` (CellProfiler's own
-    gate); when both are true, maxima are found on a downsampled copy
-    of the image for speed -- not yet implemented, raises if triggered.
+    only takes effect when ``min_diameter > 10.0``. It finds maxima on a
+    smaller grid and maps them back before the full-resolution watershed.
     """
     from cp_anywhere import _native
 
