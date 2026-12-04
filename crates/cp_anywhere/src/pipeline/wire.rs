@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use super::{pixel_count, Dtype, PipelineInputs, Plane, RunResult};
+use crate::segmentation::SegmentationResult;
 
 /// Interpretation of a packed input plane.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -113,6 +114,44 @@ fn float(value: f64) -> Value {
     }
 }
 
+/// One primary-object result in the shape of the Python `SegmentationResult`
+/// (`dataclasses.asdict`), so the cross-runtime parity check can compare them.
+fn primary_to_json(result: &SegmentationResult) -> Value {
+    let warnings: Vec<Value> = result
+        .warnings
+        .iter()
+        .map(|warning| {
+            json!({
+                "code": warning.code,
+                "message": warning.message,
+                "value": float(warning.value),
+            })
+        })
+        .collect();
+    let size = result.size.as_ref().map(|size| {
+        json!({
+            "source": size.source.as_str(),
+            "typical_diameter_px": size.typical_diameter_px.map(float),
+            "estimated_diameter_px": size.estimated_diameter_px.map(float),
+            "smoothing_filter_size": float(size.smoothing_filter_size),
+            "maxima_suppression_size": float(size.maxima_suppression_size),
+            "min_diameter": float(size.min_diameter),
+        })
+    });
+    json!({
+        "labels": result.labels,
+        "small_removed_labels": result.small_removed_labels,
+        "unedited_labels": result.unedited_labels,
+        "object_count": result.object_count,
+        "threshold": float(result.threshold),
+        "threshold_map": result.threshold_map.as_deref().map(floats),
+        "guide_threshold": result.guide_threshold.map(float),
+        "pre_declump_foreground_fraction": float(result.pre_declump_foreground_fraction),
+        "warnings": warnings,
+        "size": size,
+    })
+}
+
 fn floats(values: &[f64]) -> Value {
     Value::Array(values.iter().copied().map(float).collect())
 }
@@ -124,23 +163,7 @@ impl RunResult {
         let primary: Map<_, _> = self
             .primary
             .iter()
-            .map(|(name, result)| {
-                (
-                    name.clone(),
-                    json!({
-                        "labels": result.labels,
-                        "small_removed_labels": result.small_removed_labels,
-                        "unedited_labels": result.unedited_labels,
-                        "object_count": result.object_count,
-                        "threshold": float(result.threshold),
-                        "threshold_map": result.threshold_map.as_deref().map(floats),
-                        "guide_threshold": result.guide_threshold.map(float),
-                        "pre_declump_foreground_fraction": float(
-                            result.pre_declump_foreground_fraction,
-                        ),
-                    }),
-                )
-            })
+            .map(|(name, result)| (name.clone(), primary_to_json(result)))
             .collect();
         let secondary: Map<_, _> = self
             .secondary
@@ -207,6 +230,7 @@ impl RunResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::segmentation::{SegmentationWarning, SizeResolution, SizeSource};
 
     #[test]
     fn legacy_image_descriptor_still_has_four_fields() {
@@ -219,5 +243,89 @@ mod tests {
         let images = unpack_images(vec![descriptor], &[1.0, 65535.0]).unwrap();
         assert_eq!(images[0].0, "DNA");
         assert_eq!(images[0].1.values, [1.0, 65535.0]);
+    }
+
+    fn segmentation(
+        warnings: Vec<SegmentationWarning>,
+        size: Option<SizeResolution>,
+    ) -> SegmentationResult {
+        SegmentationResult {
+            labels: vec![1, 0],
+            small_removed_labels: vec![1, 0],
+            unedited_labels: vec![1, 0],
+            object_count: 1,
+            threshold: 0.5,
+            threshold_map: None,
+            guide_threshold: None,
+            pre_declump_foreground_fraction: 0.5,
+            warnings,
+            size,
+        }
+    }
+
+    #[test]
+    fn primary_json_carries_warnings_and_size_like_the_python_result() {
+        let warning = SegmentationWarning {
+            code: "pixels_outside_threshold_range",
+            message: "most pixels are above the range".to_string(),
+            value: 1.0,
+        };
+        let size = SizeResolution {
+            source: SizeSource::Estimated,
+            typical_diameter_px: Some(20.5),
+            estimated_diameter_px: Some(20.5),
+            smoothing_filter_size: 4.0,
+            maxima_suppression_size: 9.0,
+            min_diameter: 6.0,
+        };
+
+        let json = primary_to_json(&segmentation(vec![warning], Some(size)));
+
+        assert_eq!(
+            json["warnings"],
+            json!([{
+                "code": "pixels_outside_threshold_range",
+                "message": "most pixels are above the range",
+                "value": 1.0,
+            }])
+        );
+        assert_eq!(
+            json["size"],
+            json!({
+                "source": "estimated",
+                "typical_diameter_px": 20.5,
+                "estimated_diameter_px": 20.5,
+                "smoothing_filter_size": 4.0,
+                "maxima_suppression_size": 9.0,
+                "min_diameter": 6.0,
+            })
+        );
+    }
+
+    #[test]
+    fn primary_json_without_warnings_or_size_has_an_empty_list_and_null() {
+        let json = primary_to_json(&segmentation(Vec::new(), None));
+
+        assert_eq!(json["warnings"], json!([]));
+        assert!(json["size"].is_null());
+        assert_eq!(json["pre_declump_foreground_fraction"], json!(0.5));
+    }
+
+    #[test]
+    fn primary_json_names_non_finite_numbers_like_the_other_fields() {
+        let size = SizeResolution {
+            source: SizeSource::None,
+            typical_diameter_px: None,
+            estimated_diameter_px: None,
+            smoothing_filter_size: f64::NAN,
+            maxima_suppression_size: f64::INFINITY,
+            min_diameter: 0.0,
+        };
+
+        let json = primary_to_json(&segmentation(Vec::new(), Some(size)));
+
+        assert_eq!(json["size"]["smoothing_filter_size"], json!("NaN"));
+        assert_eq!(json["size"]["maxima_suppression_size"], json!("Infinity"));
+        assert!(json["size"]["typical_diameter_px"].is_null());
     }
 }
