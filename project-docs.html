@@ -2208,7 +2208,7 @@ add required reviewers under Settings -&gt; Environments -&gt; release.</p></li>
 <ol class="arabic simple">
 <li><p>Sign in at <a class="reference external" href="https://pypi.org/manage/account/publishing/">https://pypi.org/manage/account/publishing/</a>.</p></li>
 <li><p>Add a pending GitHub publisher: PyPI project name <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code>,
-owner <code class="docutils literal notranslate"><span class="pre">wayscience</span></code>, repository <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code>, workflow filename
+owner <code class="docutils literal notranslate"><span class="pre">WayScience</span></code>, repository <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code>, workflow filename
 <code class="docutils literal notranslate"><span class="pre">publish-pypi.yml</span></code>, environment name <code class="docutils literal notranslate"><span class="pre">release</span></code>.</p></li>
 <li><p>Nothing else to do – the first tagged release creates the project
 and publishes to it automatically.</p></li>
@@ -2219,10 +2219,11 @@ has no “pending publisher” equivalent: a trusted publisher can only be
 attached to a package that already exists, so the very first publish
 cannot go through OIDC.</p>
 <ol class="arabic">
-<li><p>Use a disposable checkout. Publish a bootstrap prerelease so the
-GitHub workflow can publish the first stable version. For a first
-stable release of <code class="docutils literal notranslate"><span class="pre">v0.1.0</span></code>, use:</p>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>tools/sync_release_version.py<span class="w"> </span>v0.1.0-rc.1
+<li><p>Use a disposable checkout of <code class="docutils literal notranslate"><span class="pre">main</span></code>. Publish a bootstrap prerelease
+so the GitHub workflow can publish the first stable version. npm
+never reuses a version, so the prerelease is used up. If the next
+release is <code class="docutils literal notranslate"><span class="pre">v0.0.5</span></code>, use:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>tools/sync_release_version.py<span class="w"> </span>v0.0.5-rc.1
 python<span class="w"> </span>scripts/wasm/build_package.py
 npm<span class="w"> </span>publish<span class="w"> </span>./crates/cp_anywhere_wasm/pkg<span class="w"> </span>--access<span class="w"> </span>public<span class="w"> </span>--tag<span class="w"> </span>next
 </pre></div>
@@ -2230,8 +2231,10 @@ npm<span class="w"> </span>publish<span class="w"> </span>./crates/cp_anywhere_w
 </li>
 <li><p>Once <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code> exists on npm, go to its package settings
 -&gt; Publishing access -&gt; add a trusted publisher: GitHub Actions,
-owner <code class="docutils literal notranslate"><span class="pre">wayscience</span></code>, repository <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code>, workflow filename
-<code class="docutils literal notranslate"><span class="pre">publish-npm.yml</span></code>, environment <code class="docutils literal notranslate"><span class="pre">release</span></code>.</p></li>
+owner <code class="docutils literal notranslate"><span class="pre">WayScience</span></code>, repository <code class="docutils literal notranslate"><span class="pre">cp-anywhere</span></code>, workflow filename
+<code class="docutils literal notranslate"><span class="pre">publish-npm.yml</span></code>, environment <code class="docutils literal notranslate"><span class="pre">release</span></code>. Use the same capital
+letters as the real repository: <code class="docutils literal notranslate"><span class="pre">repository.url</span></code> in the package
+must match it for provenance.</p></li>
 <li><p>Enable direct <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">publish</span></code> for the trusted publisher. Publish the
 first stable version through GitHub Releases, not by hand.</p></li>
 </ol>
