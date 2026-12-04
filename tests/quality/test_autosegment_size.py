@@ -11,19 +11,23 @@ import pytest
 
 from cp_anywhere import autosegment, quality
 from cp_anywhere.autosegment import ClassicalPipeline
+from cp_anywhere.segmentation_metrics import instance_f1
 
 SIDE = 256
 NUCLEI = 7
 FIELDS = 4
 TRUE_DIAMETER_PX = 38.0
 TRIALS = 12
-SCALE_RANGE = (0.7, 1.3)
+SCALE_RANGE = (0.7, 1.6)
+MIN_F1_GAIN = 0.5
 KNOWN_DIAMETER_UM = 19.0
 SINGLE_NUCLEUS_RADIUS = 14
 SEED = 7
 
 
-def _field(index: int, side: int = SIDE, nucleus: int = 34) -> np.ndarray:
+def _field_and_labels(
+    index: int, side: int = SIDE, nucleus: int = 34
+) -> tuple[np.ndarray, np.ndarray]:
     """Seven bright nuclei with coarse chromatin-like texture.
 
     The texture makes ragged masks with holes, which is what real DAPI looks
@@ -38,11 +42,17 @@ def _field(index: int, side: int = SIDE, nucleus: int = 34) -> np.ndarray:
         if all(math.hypot(cy - a, cx - b) > nucleus * 1.3 for a, b in centers):
             centers.append((cy, cx))
     blocks = np.kron(rng.random((side // 3 + 1,) * 2), np.ones((3, 3)))[:side, :side]
-    for cy, cx in centers:
+    labels = np.zeros_like(image, dtype=np.uint32)
+    for label, (cy, cx) in enumerate(centers, 1):
         distance = np.hypot(rows - cy, cols - cx)
+        labels[distance < nucleus / 2] = label
         core = np.clip(1 - distance / (nucleus / 2 * 1.15), 0, 1) ** 0.4
         image = np.maximum(image, 0.04 + 0.8 * core * (0.2 + 0.8 * blocks))
-    return (image * 65535).astype(np.uint16)
+    return (image * 65535).astype(np.uint16), labels
+
+
+def _field(index: int) -> np.ndarray:
+    return _field_and_labels(index)[0]
 
 
 def _images(count: int = FIELDS) -> dict[str, dict[str, np.ndarray]]:
@@ -97,6 +107,16 @@ def test_with_size_the_nuclei_come_out_whole() -> None:
         assert 0.7 * TRUE_DIAMETER_PX <= median <= 1.3 * TRUE_DIAMETER_PX, median
 
 
+def test_size_aware_selection_beats_size_off_on_unseen_textured_nuclei() -> None:
+    off = _run(object_size="off")
+    sized = _run()
+    image, labels = _field_and_labels(101)
+    test = {"withheld": {"DNA": image}}
+    before = instance_f1(off.segment(test)["withheld"].nuclei, labels)
+    after = instance_f1(sized.segment(test)["withheld"].nuclei, labels)
+    assert after - before >= MIN_F1_GAIN
+
+
 def test_size_evidence_reports_what_was_estimated() -> None:
     result = _run()
     size = result.size
@@ -114,7 +134,7 @@ def test_the_search_range_is_a_scale_around_the_estimate_not_pixels() -> None:
     assert result.selected_parameters is not None
     assert "nuclei_diameter_scale" in result.selected_parameters
     low, high = SCALE_RANGE
-    assert low <= result.selected_parameters["nuclei_diameter_scale"] <= high
+    assert low <= float(result.selected_parameters["nuclei_diameter_scale"]) <= high
 
 
 def test_pixel_size_makes_the_size_a_length_that_survives_a_new_scale() -> None:

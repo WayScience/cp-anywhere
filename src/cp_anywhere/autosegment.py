@@ -44,6 +44,7 @@ import json
 import math
 import random
 import time
+import warnings
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -54,10 +55,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from . import _native
+from ._autosegment_cppipe import CppipeSeed, load_seed, write_cppipe
 from .quality import QcProfile, QualityGateResult, assess
 from .segment import (
+    SegmentationResult,
     SizeConfig,
     estimate_object_diameter,
     identify_primary_objects,
@@ -65,6 +69,7 @@ from .segment import (
     identify_tertiary_objects,
     object_shape_summary,
 )
+from .segmentation_metrics import foreground_dice, instance_f1
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -190,26 +195,58 @@ _SPLINEDIST_AXES_DIV_BY = 16
 
 # Stage 2's search space: sensible method-specific ranges,
 # not a Cartesian grid. Keys match ClassicalPipeline's own override names.
-CLASSICAL_PARAMETER_SPACE: dict[str, tuple[float, float]] = {
-    "nuclei_threshold_correction_factor": (0.7, 1.3),
+Parameter = float | str | bool
+ParameterSpace = Mapping[str, tuple[float, float] | tuple[str | bool, ...]]
+_CLASSICAL_NAMES = ("classical", "classical_staining")
+
+CLASSICAL_PARAMETER_SPACE: ParameterSpace = {
+    "cells_method": (
+        "propagation",
+        "watershed_gradient",
+        "watershed_image",
+        "distance_n",
+    ),
+    "cells_log_transform": (False, True),
+    "nuclei_threshold": ("otsu", "robust_background", "li"),
+    "nuclei_unclump_method": ("shape", "intensity"),
+    "nuclei_watershed_method": ("shape", "intensity"),
+    "nuclei_threshold_correction_factor": (0.7, 1.6),
     # Absolute floor on the computed threshold (RxRx19a-reanalysis PR#18
     # calibrates 0.038 against DNA-channel bleedthrough; the range stays
     # dataset-agnostic and the CellProfiler default 0.0 stays in it).
     "nuclei_threshold_range_min": (0.0, 0.05),
     "nuclei_min_diameter": (4.0, 16.0),
-    "cells_threshold_correction_factor": (0.7, 1.3),
+    "cells_threshold_correction_factor": (0.7, 1.6),
     "cells_regularization_factor": (0.01, 0.2),
     "cells_distance_to_dilate": (5.0, 20.0),
 }
 
 # With an estimated object size the pixel range for ``nuclei_min_diameter`` is
 # replaced by a scale around that size, so the search works at any resolution.
-CLASSICAL_SIZED_PARAMETER_SPACE: dict[str, tuple[float, float]] = {
+CLASSICAL_SIZED_PARAMETER_SPACE: ParameterSpace = {
     **{
         k: v for k, v in CLASSICAL_PARAMETER_SPACE.items() if k != "nuclei_min_diameter"
     },
-    "nuclei_diameter_scale": (0.7, 1.3),
+    "nuclei_diameter_scale": (0.7, 1.6),
 }
+
+
+@dataclass(frozen=True)
+class ObjectPolicy:
+    """Fixed border and size choices, not part of the search."""
+
+    nuclei_exclude_border: bool = False
+    cells_discard_edge: bool = False
+    nuclei_size_range_px: tuple[float, float] | None = None
+
+    def __post_init__(self) -> None:
+        if self.nuclei_size_range_px is not None:
+            low, high = self.nuclei_size_range_px
+            if not (math.isfinite(low) and math.isfinite(high) and 0 < low <= high):
+                raise ValueError(
+                    "nuclei_size_range_px must contain positive, ordered "
+                    "diameter scales"
+                )
 
 
 @dataclass(frozen=True)
@@ -220,7 +257,7 @@ class SegmentationOutcome:
     cells: np.ndarray
     cytoplasm: np.ndarray
     pipeline_name: str
-    parameters: Mapping[str, float]
+    parameters: Mapping[str, Parameter]
     stats: dict[str, dict[str, float]]
 
 
@@ -280,16 +317,23 @@ class ClassicalPipeline:
     """CellProfiler-compatible Nuclei -> Cells -> Cytoplasm, one named pipeline."""
 
     name: str = "classical"
-    overrides: dict[str, float] = field(default_factory=dict)
+    overrides: Mapping[str, Parameter] = field(default_factory=dict)
     typical_diameter_px: float | None = None
     """The typical nucleus diameter for the image being run. When set, the
     declump settings come from it (see :class:`cp_anywhere.SizeConfig`) and
     ``nuclei_min_diameter`` is not used."""
+    policy: ObjectPolicy = field(default_factory=ObjectPolicy)
+    cppipe: CppipeSeed | None = None
 
     _staining_aware = False
 
-    def defaults(self) -> dict[str, float]:
+    def defaults(self) -> dict[str, Parameter]:
         return {
+            "nuclei_threshold": "otsu",
+            "nuclei_unclump_method": "shape",
+            "nuclei_watershed_method": "shape",
+            "cells_method": "propagation",
+            "cells_log_transform": False,
             "nuclei_threshold_correction_factor": 1.0,
             "nuclei_threshold_range_min": 0.0,
             "nuclei_min_diameter": 10.0,
@@ -299,16 +343,40 @@ class ClassicalPipeline:
             "cells_distance_to_dilate": 10.0,
         }
 
-    def parameters(self) -> dict[str, float]:
+    def parameters(self) -> dict[str, Parameter]:
+        if self.cppipe is not None:
+            return dict(self.overrides)
         merged = self.defaults()
         merged.update(self.overrides)
         return merged
 
-    def run(self, nuclei_image: object, cell_image: object) -> SegmentationOutcome:
-        """Run the full Nuclei -> Cells -> Cytoplasm chain on one field."""
+    def seeded_settings(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Return effective Identify kwargs without changing the seed policy."""
+        if self.cppipe is None:
+            raise ValueError("no CellProfiler pipeline supplied")
+        primary: dict[str, Any] = dict(self.cppipe.primary)
+        secondary: dict[str, Any] = dict(self.cppipe.secondary)
+        for key, value in self.overrides.items():
+            stage, setting = key.split("_", 1)
+            if stage == "nuclei" and setting == "threshold_range_min":
+                primary["threshold_range"] = (value, primary["threshold_range"][1])
+            elif stage == "nuclei":
+                primary[setting] = value
+            elif setting == "distance_to_dilate":
+                # CellProfiler stores a whole-pixel expansion distance.
+                secondary[setting] = round(float(value))
+            else:
+                secondary[setting] = value
+        return primary, secondary
+
+    def run_nuclei(self, nuclei_image: object) -> SegmentationResult:
+        """Segment nuclei once; their labels can seed several cell methods."""
+        if self.cppipe is not None:
+            primary_settings, _ = self.seeded_settings()
+            return identify_primary_objects(nuclei_image, **primary_settings)
         params = self.parameters()
         diameter_px = (
-            self.typical_diameter_px * params["nuclei_diameter_scale"]
+            self.typical_diameter_px * float(params["nuclei_diameter_scale"])
             if self.typical_diameter_px
             else None
         )
@@ -324,30 +392,80 @@ class ClassicalPipeline:
             threshold_smoothing = 0.1 * (
                 diameter_px
                 if diameter_px is not None
-                else params["nuclei_min_diameter"]
+                else float(params["nuclei_min_diameter"])
             )
-        primary = identify_primary_objects(
+        min_diameter = 0.0 if size else float(params["nuclei_min_diameter"])
+        max_diameter = math.inf
+        smoothing = suppression = None
+        bounds = self.policy.nuclei_size_range_px
+        if bounds is not None:
+            if self.typical_diameter_px is None or diameter_px is None:
+                raise ValueError(
+                    "nuclei_size_range_px requires a typical nucleus diameter"
+                )
+            low, high = bounds
+            min_diameter = low * self.typical_diameter_px
+            max_diameter = high * self.typical_diameter_px
+            # Match SizeConfig's defaults (segmentation/size.rs), but use the
+            # tuned size for declumping and the fixed bounds for filtering.
+            declump_diameter = 0.7 * diameter_px
+            smoothing = 2.35 * declump_diameter / 3.5
+            suppression = declump_diameter / 1.5
+        return identify_primary_objects(
             nuclei_image,
+            threshold=str(params["nuclei_threshold"]),
             log_transform=self._staining_aware,
             threshold_smoothing_scale=threshold_smoothing,
-            threshold_correction_factor=params["nuclei_threshold_correction_factor"],
-            threshold_range=(params["nuclei_threshold_range_min"], 1.0),
-            min_diameter=0.0 if size else params["nuclei_min_diameter"],
-            unclump_method="shape",
-            watershed_method="shape",
+            threshold_correction_factor=float(
+                params["nuclei_threshold_correction_factor"]
+            ),
+            threshold_range=(float(params["nuclei_threshold_range_min"]), 1.0),
+            exclude_border_objects=self.policy.nuclei_exclude_border,
+            unclump_method=str(params["nuclei_unclump_method"]),
+            watershed_method=str(params["nuclei_watershed_method"]),
             size=size,
+            exclude_size=bounds is not None,
+            min_diameter=min_diameter,
+            max_diameter=max_diameter,
+            smoothing_filter_size=smoothing,
+            maxima_suppression_size=suppression,
         )
+
+    def run(self, nuclei_image: object, cell_image: object) -> SegmentationOutcome:
+        """Run the full Nuclei -> Cells -> Cytoplasm chain on one field."""
+        return self.run_from_nuclei(self.run_nuclei(nuclei_image), cell_image)
+
+    def run_from_nuclei(
+        self, primary: SegmentationResult, cell_image: object
+    ) -> SegmentationOutcome:
+        """Keep the primary labels fixed while growing cells."""
+        params = self.parameters()
+        secondary_settings: dict[str, Any]
+        if self.cppipe is not None:
+            _, secondary_settings = self.seeded_settings()
+        else:
+            secondary_settings = {
+                "method": str(params["cells_method"]),
+                "log_transform": bool(params["cells_log_transform"]),
+                "discard_edge": self.policy.cells_discard_edge,
+                "threshold_correction_factor": float(
+                    params["cells_threshold_correction_factor"]
+                ),
+                "regularization_factor": float(params["cells_regularization_factor"]),
+                "distance_to_dilate": float(params["cells_distance_to_dilate"]),
+            }
         secondary = identify_secondary_objects(
             cell_image,
             primary.labels,
             primary_labels_in=primary.unedited_labels,
-            method="propagation",
-            threshold_correction_factor=params["cells_threshold_correction_factor"],
-            regularization_factor=params["cells_regularization_factor"],
-            distance_to_dilate=params["cells_distance_to_dilate"],
+            **secondary_settings,
         )
         tertiary = identify_tertiary_objects(
-            primary.labels, secondary.labels, shrink_primary=False
+            primary.labels,
+            secondary.labels,
+            shrink_primary=self.cppipe.shrink_primary
+            if self.cppipe is not None
+            else False,
         )
         stats = {
             "nuclei": _compartment_stats(primary.labels),
@@ -842,7 +960,7 @@ _PIPELINE_FACTORIES = {
     "cellpose": CellposePipeline,
     "splinedist": SplineDistPipeline,
 }
-_PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
+_PARAMETER_SPACES: dict[str, ParameterSpace] = {
     "classical": CLASSICAL_PARAMETER_SPACE,
     "classical_staining": CLASSICAL_PARAMETER_SPACE,
     # StarDist's architecture/weights are fixed (pretrained); only its two
@@ -875,7 +993,10 @@ _PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
 
 
 def _hard_constraint_failures(
-    outcome: SegmentationOutcome, typical_diameter_px: float | None = None
+    outcome: SegmentationOutcome,
+    typical_diameter_px: float | None = None,
+    *,
+    cells_discard_edge: bool = False,
 ) -> list[str]:
     """Plan section 5.4: invalid labels, broken parent-child, unreasonable coverage.
 
@@ -917,16 +1038,44 @@ def _hard_constraint_failures(
         failures.append("whole-cell mask covers nearly the entire image")
     nucleus_ids = set(np.unique(outcome.nuclei).tolist()) - {0}
     cell_ids = set(np.unique(outcome.cells).tolist()) - {0}
-    if not nucleus_ids <= cell_ids:
+    if not cells_discard_edge and not nucleus_ids <= cell_ids:
         failures.append("a nucleus has no matching cell (broken parent-child link)")
     return failures
 
 
-def _sample_parameters(
-    seed: int, space: Mapping[str, tuple[float, float]]
-) -> dict[str, float]:
+def _sample_parameters(seed: int, space: ParameterSpace) -> dict[str, Parameter]:
     rng = random.Random(seed)
-    return {name: rng.uniform(low, high) for name, (low, high) in sorted(space.items())}
+    categorical_rng = random.Random(seed)
+    sampled: dict[str, Parameter] = {}
+    for name, values in sorted(space.items()):
+        if isinstance(values[0], (str, bool)):
+            sampled[name] = categorical_rng.choice(values)
+        else:
+            sampled[name] = rng.uniform(float(values[0]), float(values[1]))
+    return sampled
+
+
+def _make_pipeline(
+    name: str,
+    overrides: Mapping[str, Parameter],
+    policy: ObjectPolicy,
+    cppipe: CppipeSeed | None = None,
+) -> (
+    ClassicalPipeline
+    | StarDistPipeline
+    | InstanSegPipeline
+    | CellposePipeline
+    | SplineDistPipeline
+):
+    if name in _CLASSICAL_NAMES:
+        factory = (
+            StainingAwarePipeline if name == "classical_staining" else ClassicalPipeline
+        )
+        return factory(name=name, overrides=overrides, policy=policy, cppipe=cppipe)
+    return _PIPELINE_FACTORIES[name](
+        name=name,
+        overrides={key: float(value) for key, value in overrides.items()},
+    )
 
 
 @dataclass(frozen=True)
@@ -942,10 +1091,11 @@ class EvaluationRow:
 
 @dataclass
 class _Trial:
-    parameters: Mapping[str, float]
+    parameters: Mapping[str, Parameter]
     score: float
     outcomes: dict[str, SegmentationOutcome]
     failures: dict[str, list[str]]
+    reference_scores: dict[str, float] = field(default_factory=dict)
 
 
 def _size_aware_count(labels: np.ndarray, typical_diameter_px: float) -> float:
@@ -1037,6 +1187,8 @@ def _run_pipeline_on_sample(  # noqa: PLR0913
     rows: list[EvaluationRow],
     max_field_seconds: float | None = None,
     diameters: Mapping[str, float] | None = None,
+    primary_results: Mapping[str, SegmentationResult] | None = None,
+    fit_reference: bool = False,
 ) -> tuple[dict[str, SegmentationOutcome], dict[str, list[str]]]:
     """Run one configuration over a sample, timing each image.
 
@@ -1054,14 +1206,32 @@ def _run_pipeline_on_sample(  # noqa: PLR0913
             if typical and isinstance(pipeline, ClassicalPipeline)
             else pipeline
         )
-        outcome = image_pipeline.run(nuclei_image, cell_image)
+        if primary_results is not None and isinstance(
+            image_pipeline, ClassicalPipeline
+        ):
+            outcome = image_pipeline.run_from_nuclei(
+                primary_results[image_id], cell_image
+            )
+        else:
+            outcome = image_pipeline.run(nuclei_image, cell_image)
         # Per-object shape statistics ride along with every candidate's
         # stats (for all pipelines, on their own nuclei labels): a
         # diagnostic for auto-selection logic that wants to penalize
         # scattered irregular slivers, with no built-in cutoff.
         outcome.stats["nuclei_shape"] = object_shape_summary(outcome.nuclei)
         runtime_seconds = time.perf_counter() - started
-        problems = _hard_constraint_failures(outcome, typical)
+        problems = (
+            []
+            if fit_reference
+            else _hard_constraint_failures(
+                outcome,
+                typical,
+                cells_discard_edge=(
+                    isinstance(image_pipeline, ClassicalPipeline)
+                    and image_pipeline.policy.cells_discard_edge
+                ),
+            )
+        )
         if max_field_seconds is not None and runtime_seconds > max_field_seconds:
             problems = [
                 *problems,
@@ -1085,6 +1255,200 @@ def _run_pipeline_on_sample(  # noqa: PLR0913
     return outcomes, failures
 
 
+def _search_space(
+    name: str, diameters: Mapping[str, float] | None, cppipe: CppipeSeed | None = None
+) -> ParameterSpace:
+    space = (
+        CLASSICAL_SIZED_PARAMETER_SPACE
+        if name in _CLASSICAL_NAMES and diameters
+        else _PARAMETER_SPACES[name]
+    )
+    if cppipe is not None:
+        space = {
+            key: value for key, value in space.items() if key != "nuclei_min_diameter"
+        }
+        if cppipe.primary.get("threshold_scope") == "adaptive":
+            space.pop("nuclei_threshold", None)
+        if "threshold" not in cppipe.secondary:
+            # Distance-N does not use a threshold; do not invent inactive settings.
+            for key in (
+                "cells_method",
+                "cells_log_transform",
+                "cells_threshold_correction_factor",
+                "cells_regularization_factor",
+            ):
+                space.pop(key, None)
+        bounds = cppipe.primary.get("threshold_range")
+        if isinstance(bounds, tuple):
+            _, high = bounds
+            space["nuclei_threshold_range_min"] = (0.0, min(float(high), 0.05))
+        return space
+    if name == "classical_staining":
+        # An absolute intensity floor can erase dim fields wholesale.
+        return {k: v for k, v in space.items() if k != "nuclei_threshold_range_min"}
+    return space
+
+
+ReferenceLabels = Mapping[str, Mapping[str, ArrayLike]]
+
+
+def _reference_scores(
+    outcomes: Mapping[str, SegmentationOutcome], reference: ReferenceLabels
+) -> dict[str, float]:
+    return {
+        "nuclei_f1": float(
+            np.mean(
+                [
+                    instance_f1(o.nuclei, reference[i]["nuclei"])
+                    for i, o in outcomes.items()
+                ]
+            )
+        ),
+        "cells_dice": float(
+            np.mean(
+                [
+                    foreground_dice(o.cells, reference[i]["cells"])
+                    for i, o in outcomes.items()
+                ]
+            )
+        ),
+    }
+
+
+def _validate_reference(
+    sample: Mapping[str, tuple[object, object]], reference: ReferenceLabels
+) -> None:
+    for image_id, images in sample.items():
+        for role, image in zip(("nuclei", "cells"), images, strict=True):
+            if image_id not in reference or role not in reference[image_id]:
+                raise ValueError(f"missing {role} reference labels for {image_id!r}")
+            labels = np.asarray(reference[image_id][role])
+            if (
+                labels.ndim != _IMAGE_NDIM
+                or labels.shape != np.asarray(image).shape
+                or labels.dtype.kind not in "iu"
+                or np.any(labels < 0)
+            ):
+                raise ValueError(
+                    f"reference {role} labels for {image_id!r} must be "
+                    "matching 2D nonnegative integers"
+                )
+
+
+@dataclass
+class _ReferenceSearch:
+    name: str
+    sample: Mapping[str, tuple[object, object]]
+    reference: ReferenceLabels
+    rows: list[EvaluationRow]
+    diameters: Mapping[str, float] | None
+    policy: ObjectPolicy
+    max_field_seconds: float | None
+    cppipe: CppipeSeed | None = None
+
+    def _primary(
+        self, overrides: Mapping[str, Parameter]
+    ) -> dict[str, SegmentationResult]:
+        pipeline = _make_pipeline(self.name, overrides, self.policy, self.cppipe)
+        assert isinstance(pipeline, ClassicalPipeline)
+        results = {}
+        for image_id, (image, _) in self.sample.items():
+            started = time.perf_counter()
+            typical = self.diameters.get(image_id) if self.diameters else None
+            primary = replace(pipeline, typical_diameter_px=typical).run_nuclei(image)
+            elapsed = time.perf_counter() - started
+            failures = []
+            if self.max_field_seconds is not None and elapsed > self.max_field_seconds:
+                failures.append("runtime limit exceeded during nuclei tuning")
+            else:
+                results[image_id] = primary
+            self.rows.append(
+                EvaluationRow(image_id, "nuclei_tuning", self.name, elapsed, failures)
+            )
+        return results
+
+    def tune(self, trials: int, seed: int) -> _Trial | None:
+        space = _search_space(self.name, self.diameters, self.cppipe)
+        nuclei_space = {
+            key: value for key, value in space.items() if key.startswith("nuclei_")
+        }
+        cells_space = {
+            key: value for key, value in space.items() if key.startswith("cells_")
+        }
+        best_nuclei: dict[str, SegmentationResult] = {}
+        nuclei_settings: dict[str, Parameter] = {}
+        best_f1 = -1.0
+        for index in range(trials):
+            overrides = _sample_parameters(seed + index, nuclei_space) if index else {}
+            primaries = self._primary(overrides)
+            if len(primaries) != len(self.sample) or not primaries:
+                continue
+            f1 = float(
+                np.mean(
+                    [
+                        instance_f1(primary.labels, self.reference[i]["nuclei"])
+                        for i, primary in primaries.items()
+                    ]
+                )
+            )
+            if f1 > best_f1:
+                best_f1, nuclei_settings, best_nuclei = f1, overrides, primaries
+        if not best_nuclei:
+            return None
+        best: _Trial | None = None
+        base_method = (
+            self.cppipe.secondary["method"]
+            if self.cppipe is not None
+            else "propagation"
+        )
+        other_methods = tuple(
+            method
+            for method in cells_space.get("cells_method", ())
+            if method != base_method
+        )
+        for index in range(trials):
+            # Compare the cell methods at the same settings before random
+            # tuning. Otherwise a short search can miss a method entirely.
+            if index == 0:
+                overrides = {}
+            elif index <= len(other_methods):
+                overrides = {"cells_method": other_methods[index - 1]}
+            else:
+                overrides = _sample_parameters(seed + index, cells_space)
+            pipeline = _make_pipeline(
+                self.name, {**nuclei_settings, **overrides}, self.policy, self.cppipe
+            )
+            outcomes, failures = _run_pipeline_on_sample(
+                pipeline,
+                self.sample,
+                phase="cells_tuning",
+                rows=self.rows,
+                max_field_seconds=self.max_field_seconds,
+                diameters=self.diameters,
+                primary_results=best_nuclei,
+                fit_reference=True,
+            )
+            if failures:
+                continue
+            dice = float(
+                np.mean(
+                    [
+                        foreground_dice(o.cells, self.reference[i]["cells"])
+                        for i, o in outcomes.items()
+                    ]
+                )
+            )
+            if best is None or dice > best.score:
+                best = _Trial(
+                    pipeline.parameters(),
+                    dice,
+                    outcomes,
+                    failures,
+                    {"nuclei_f1": best_f1, "cells_dice": dice},
+                )
+        return best
+
+
 def _search_pipeline(  # noqa: PLR0913
     name: str,
     sample: Mapping[str, tuple[object, object]],
@@ -1095,27 +1459,25 @@ def _search_pipeline(  # noqa: PLR0913
     rows: list[EvaluationRow],
     max_field_seconds: float | None = None,
     diameters: Mapping[str, float] | None = None,
+    policy: ObjectPolicy = ObjectPolicy(),
+    cppipe: CppipeSeed | None = None,
 ) -> _Trial | None:
     """Stage 2: a bounded, reproducible random search over one pipeline."""
     best: _Trial | None = None
-    space = (
-        CLASSICAL_SIZED_PARAMETER_SPACE
-        if name in ("classical", "classical_staining") and diameters
-        else _PARAMETER_SPACES[name]
-    )
-    if name == "classical_staining":
-        # A fixed floor in camera units can erase dim fields wholesale.
-        space = {k: v for k, v in space.items() if k != "nuclei_threshold_range_min"}
+    space = _search_space(name, diameters, cppipe)
     for trial_index in range(trials):
         # Score the default staining-aware configuration before tuning it,
         # as with StarDist. InstanSeg and SplineDist have no tunables.
         overrides = (
             {}
             if trial_index == 0
-            and name in ("classical_staining", "stardist", "instanseg", "splinedist")
+            and (
+                cppipe is not None
+                or name in ("classical_staining", "stardist", "instanseg", "splinedist")
+            )
             else _sample_parameters(seed + trial_index, space)
         )
-        pipeline = _PIPELINE_FACTORIES[name](name=name, overrides=overrides)
+        pipeline = _make_pipeline(name, overrides, policy, cppipe)
         outcomes, failures = _run_pipeline_on_sample(
             pipeline,
             sample,
@@ -1182,7 +1544,7 @@ class AutoSegmentResult:
     status: str
     stage0: QualityGateResult
     selected_pipeline_name: str | None
-    selected_parameters: Mapping[str, float] | None
+    selected_parameters: Mapping[str, Parameter] | None
     candidates: dict[str, _Trial]
     channels: dict[str, str]
     seed: int
@@ -1191,6 +1553,9 @@ class AutoSegmentResult:
     evaluations: list[EvaluationRow] = field(default_factory=list)
     tuning_ids: tuple[str, ...] = ()
     validation_ids: tuple[str, ...] = ()
+    policy: ObjectPolicy = field(default_factory=ObjectPolicy)
+    reference_scores: dict[str, dict[str, float]] = field(default_factory=dict)
+    cppipe: CppipeSeed | None = field(default=None, repr=False)
     size: SizeEvidence = field(default_factory=lambda: SizeEvidence("off"))
     """Where the object size came from and what it was."""
 
@@ -1232,9 +1597,11 @@ class AutoSegmentResult:
         """
         if self.selected_pipeline_name is None or self.selected_parameters is None:
             raise ValueError("no pipeline was selected; status is review_required")
-        pipeline = _PIPELINE_FACTORIES[self.selected_pipeline_name](
-            name=self.selected_pipeline_name,
-            overrides=dict(self.selected_parameters),
+        pipeline = _make_pipeline(
+            self.selected_pipeline_name,
+            self.selected_parameters,
+            self.policy,
+            self.cppipe,
         )
         results = {}
         for image_id, channels in images.items():
@@ -1249,6 +1616,74 @@ class AutoSegmentResult:
             results[image_id] = image_pipeline.run(nuclei_image, cell_image)
         return results
 
+    def capability_ladder(  # noqa: PLR0913
+        self,
+        images: Mapping[str, Mapping[str, object]],
+        reference: ReferenceLabels,
+        *,
+        nuclei_size_range_px: tuple[float, float],
+        threshold_overrides: Mapping[str, Parameter],
+        nuclei_exclude_border: bool = True,
+        cells_discard_edge: bool = True,
+        pixel_size_um: float | Mapping[str, float] | None = None,
+    ) -> dict[str, dict[str, float]]:
+        """Measure cumulative changes against labels, without refitting."""
+        if (
+            self.selected_pipeline_name not in _CLASSICAL_NAMES
+            or self.cppipe is not None
+        ):
+            raise ValueError("capability_ladder needs an unseeded classical selection")
+        if not images or self.selected_parameters is None:
+            raise ValueError("capability_ladder needs images and selected settings")
+        sample = {
+            image_id: (
+                channels[self.channels["nuclei"]],
+                channels[self.channels["cells"]],
+            )
+            for image_id, channels in images.items()
+        }
+        _validate_reference(sample, reference)
+        if not set(threshold_overrides) <= {
+            "nuclei_threshold",
+            "nuclei_threshold_correction_factor",
+            "nuclei_threshold_range_min",
+            "cells_log_transform",
+            "cells_threshold_correction_factor",
+        }:
+            raise ValueError("threshold_overrides must contain only threshold settings")
+        border = replace(
+            self.policy,
+            nuclei_exclude_border=nuclei_exclude_border,
+            cells_discard_edge=cells_discard_edge,
+        )
+        size = replace(border, nuclei_size_range_px=nuclei_size_range_px)
+        stages = {
+            "autoseg": self,
+            "border": replace(self, policy=border),
+            "size": replace(self, policy=size),
+            "threshold": replace(
+                self,
+                policy=size,
+                selected_parameters={**self.selected_parameters, **threshold_overrides},
+            ),
+        }
+        return {
+            stage: _reference_scores(
+                result.segment(images, pixel_size_um=pixel_size_um), reference
+            )
+            for stage, result in stages.items()
+        }
+
+    def write_cppipe(self, path: str | Path) -> None:
+        """Write the selected Identify settings into a copy of the seed pipeline."""
+        if self.cppipe is None or self.selected_parameters is None:
+            raise ValueError("write_cppipe requires a selected result from seed_cppipe")
+        pipeline = ClassicalPipeline(
+            overrides=self.selected_parameters, cppipe=self.cppipe
+        )
+        primary, secondary = pipeline.seeded_settings()
+        write_cppipe(path, self.cppipe, primary, secondary)
+
     def save(self, path: str | Path) -> None:
         """``segmentation-config.json``: selected pipeline, settings, provenance."""
         payload = {
@@ -1262,7 +1697,23 @@ class AutoSegmentResult:
             "stage0_rejected": list(self.stage0.rejected),
             "stage0_review": list(self.stage0.review),
             "size": self.size.to_dict(),
+            "reference_scores": self.reference_scores,
+            "object_policy": {
+                "nuclei_exclude_border": self.policy.nuclei_exclude_border,
+                "cells_discard_edge": self.policy.cells_discard_edge,
+                "nuclei_size_range_px": self.policy.nuclei_size_range_px,
+            },
         }
+        if self.cppipe is not None and self.selected_parameters is not None:
+            pipeline = ClassicalPipeline(
+                overrides=self.selected_parameters, cppipe=self.cppipe
+            )
+            primary, secondary = pipeline.seeded_settings()
+            payload["cppipe_settings"] = {
+                "primary": primary,
+                "secondary": secondary,
+                "shrink_primary": self.cppipe.shrink_primary,
+            }
         if self.selected_pipeline_name == "stardist":
             payload["model"] = {
                 "name": _STARDIST_MODEL_NAME,
@@ -1323,6 +1774,20 @@ def _render_report(result: AutoSegmentResult) -> str:
         f"<td>{_escape(json.dumps(trial.parameters))}</td></tr>"
         for name, trial in result.candidates.items()
     )
+    reference_note = ""
+    if result.reference_scores:
+        rows = "".join(
+            f"<tr><td>{label}</td><td>{scores['nuclei_f1']:.4f}</td>"
+            f"<td>{scores['cells_dice']:.4f}</td></tr>"
+            if (scores := result.reference_scores.get(phase)) is not None
+            else f'<tr><td>{label}</td><td colspan="2">Not available</td></tr>'
+            for phase, label in (("tuning", "Tuning"), ("held_out", "Held out"))
+        )
+        reference_note = (
+            "<h2>Reference agreement</h2>"
+            "<table><tr><th>Split</th><th>Nuclei F1 (IoU 0.5)</th>"
+            f"<th>Cells foreground Dice</th></tr>{rows}</table>"
+        )
     model_note = ""
     if "stardist" in result.candidates:
         model_note = (
@@ -1364,6 +1829,7 @@ Typical diameter: {_escape(_size_text(result.size))}.</p>
 
 <h2>Parameter search</h2>
 <table><tr><th>Pipeline</th><th>Score</th><th>Parameters</th></tr>{candidate_rows}</table>
+{reference_note}
 
 <h2>Human review</h2>
 <p>Review mode: {_escape(result.review.review_mode)}.
@@ -1471,6 +1937,11 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     object_size: str = "auto",
     pixel_size_um: float | Mapping[str, float] | None = None,
     typical_diameter_um: float | None = None,
+    nuclei_exclude_border: bool = False,
+    cells_discard_edge: bool = False,
+    nuclei_size_range_px: tuple[float, float] | None = None,
+    reference: ReferenceLabels | None = None,
+    seed_cppipe: str | Path | None = None,
 ) -> AutoSegmentResult:
     """Stage 0 through Stage 2: assess quality, select, and tune a pipeline.
 
@@ -1511,7 +1982,46 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     nothing to estimate (fewer than three objects) ``size.source`` is
     ``"none"`` and the size-less search runs. ``object_size="off"`` always
     runs the size-less search.
+
+    The classical border flags are fixed, not searched. Despite its name,
+    ``nuclei_size_range_px`` takes two multiples of the typical diameter;
+    each field's equivalent pixel bounds are fixed before the search.
     """
+    policy = ObjectPolicy(
+        nuclei_exclude_border, cells_discard_edge, nuclei_size_range_px
+    )
+    if (policy != ObjectPolicy() or reference is not None) and any(
+        name not in _CLASSICAL_NAMES for name in pipelines
+    ):
+        raise ValueError(
+            "reference fitting and fixed border/size policies require "
+            "classical pipelines"
+        )
+    cppipe = None
+    if seed_cppipe is not None:
+        if tuple(pipelines) != ("classical",):
+            raise ValueError("seed_cppipe requires the classical pipeline")
+        if policy != ObjectPolicy() or typical_diameter_um is not None:
+            raise ValueError(
+                "seed_cppipe fixes border and size; do not supply another policy"
+            )
+        cppipe = load_seed(seed_cppipe)
+        if (channels.get("nuclei"), channels.get("cells")) != (
+            cppipe.nuclei_image,
+            cppipe.cells_image,
+        ):
+            raise ValueError("channels must match the seed cppipe Identify input names")
+        policy = ObjectPolicy(
+            nuclei_exclude_border=bool(cppipe.primary.get("exclude_border_objects")),
+            cells_discard_edge=bool(cppipe.secondary.get("discard_edge")),
+        )
+    if object_size == "off" and nuclei_size_range_px is not None:
+        raise ValueError("nuclei_size_range_px needs object_size='auto'")
+    if object_size == "off" and pixel_size_um is not None:
+        warnings.warn(
+            "object_size='off' ignores the known pixel size and can over-split nuclei",
+            stacklevel=2,
+        )
     if object_size not in _OBJECT_SIZE_MODES:
         raise ValueError(f"object_size must be one of {_OBJECT_SIZE_MODES}")
     if typical_diameter_um is not None:
@@ -1562,12 +2072,13 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
         image_id: accepted_sample[image_id] for image_id in validation_ids
     }
     size_evidence = SizeEvidence("off")
+    reference_scores: dict[str, dict[str, float]] = {}
 
     def _result(
         status: str,
         *,
         selected_name: str | None = None,
-        selected_parameters: Mapping[str, float] | None = None,
+        selected_parameters: Mapping[str, Parameter] | None = None,
         candidates: dict[str, _Trial] | None = None,
         evaluations: list[EvaluationRow] | None = None,
     ) -> AutoSegmentResult:
@@ -1584,25 +2095,53 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             validation_ids=tuple(validation_ids),
             evaluations=evaluations or [],
             size=size_evidence,
+            policy=policy,
+            reference_scores=reference_scores,
+            cppipe=cppipe,
         )
 
     if len(stage0.accepted) < minimum_accepted:
         return _result("review_required")
 
-    size_evidence = _resolve_size(
-        mode=object_size,
-        nuclei_images={i: accepted_sample[i][0] for i in accepted_sample},
-        tuning_ids=tuning_ids,
-        accepted_ids=list(stage0.accepted),
-        pixel_sizes=_pixel_sizes(pixel_size_um, list(stage0.accepted)),
-        typical_diameter_um=typical_diameter_um,
+    size_evidence = (
+        SizeEvidence("cppipe")
+        if cppipe is not None
+        else _resolve_size(
+            mode=object_size,
+            nuclei_images={i: accepted_sample[i][0] for i in accepted_sample},
+            tuning_ids=tuning_ids,
+            accepted_ids=list(stage0.accepted),
+            pixel_sizes=_pixel_sizes(pixel_size_um, list(stage0.accepted)),
+            typical_diameter_um=typical_diameter_um,
+        )
     )
     diameters = size_evidence.typical_diameter_px or None
+    if policy.nuclei_size_range_px is not None and not diameters:
+        raise ValueError(
+            "nuclei_size_range_px requires an estimated or supplied typical diameter"
+        )
     evaluations: list[EvaluationRow] = []
     candidates: dict[str, _Trial] = {}
+    if reference is not None:
+        _validate_reference(accepted_sample, reference)
     for name in pipelines:
+        if reference is not None:
+            fit = _ReferenceSearch(
+                name,
+                tuning_sample,
+                reference,
+                evaluations,
+                diameters,
+                policy,
+                max_field_seconds,
+                cppipe,
+            )
+            trial = fit.tune(trials, seed)
+            if trial is not None:
+                candidates[name] = trial
+            continue
         # Stage 1 screens each candidate's published defaults, Stage 2 tunes.
-        screen_pipeline = _PIPELINE_FACTORIES[name](name=name, overrides={})
+        screen_pipeline = _make_pipeline(name, {}, policy, cppipe)
         _run_pipeline_on_sample(
             screen_pipeline,
             tuning_sample,
@@ -1620,6 +2159,8 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             rows=evaluations,
             max_field_seconds=max_field_seconds,
             diameters=diameters,
+            policy=policy,
+            cppipe=cppipe,
         )
         if trial is not None:
             candidates[name] = trial
@@ -1627,8 +2168,17 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     if not candidates:
         return _result("review_required", evaluations=evaluations)
 
-    ranked = sorted(candidates.items(), key=lambda item: item[1].score, reverse=True)
+    ranked = sorted(
+        candidates.items(),
+        key=lambda item: (
+            item[1].reference_scores.get("nuclei_f1", 0.0),
+            item[1].score,
+        ),
+        reverse=True,
+    )
     best_name, best_trial = ranked[: top_k or len(ranked)][0]
+    if reference is not None:
+        reference_scores["tuning"] = best_trial.reference_scores
 
     status = "selected"
     if review_mode == "required":
@@ -1637,8 +2187,8 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     # Stage 2 validation: rerun the tuned configuration on held-out
     # acquisitions so selection confidence rests on unseen evidence.
     if validation_sample:
-        tuned_pipeline = _PIPELINE_FACTORIES[best_name](
-            name=best_name, overrides=dict(best_trial.parameters)
+        tuned_pipeline = _make_pipeline(
+            best_name, best_trial.parameters, policy, cppipe
         )
         held_out, _held_out_failures = _run_pipeline_on_sample(
             tuned_pipeline,
@@ -1647,8 +2197,13 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             rows=evaluations,
             max_field_seconds=max_field_seconds,
             diameters=diameters,
+            fit_reference=reference is not None,
         )
-        if not held_out:
+        if reference is not None and len(held_out) == len(validation_sample):
+            reference_scores["held_out"] = _reference_scores(held_out, reference)
+        if not held_out or (
+            reference is not None and len(held_out) != len(validation_sample)
+        ):
             return _result(
                 "review_required", candidates=candidates, evaluations=evaluations
             )

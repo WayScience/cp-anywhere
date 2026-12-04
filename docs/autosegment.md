@@ -122,6 +122,61 @@ limit" failure and leave the search, which ends the run as
 `.reject(...)`) without altering the original automatic recommendation;
 `result.save_review("review.json")` persists that audit trail.
 
+## Search methods and set object policies
+
+The classical search tries propagation, intensity and gradient watershed,
+and distance-based cell expansion. It also tries cell threshold log
+transforms, Otsu, Robust Background, and Li nuclear thresholds, and
+shape- or intensity-based declumping. A threshold is not used for distance
+expansion. Search is seeded and bounded by `trials`.
+
+Set `nuclei_exclude_border=True` or `cells_discard_edge=True` to discard
+objects touching the image edge. Both default to `False`. The nucleus and
+cell policies are independent: a nucleus can remain after its cell is
+removed. `nuclei_size_range_px=(0.6, 1.5)` keeps nuclei from 0.6 to 1.5
+times the typical nucleus diameter, resolved in pixels for each field.
+These limits stay fixed as the search changes how declumping works. If
+there is no size estimate, supply `typical_diameter_um` and `pixel_size_um`.
+
+## Fit to reference labels
+
+Pass `reference={image_id: {"nuclei": nuclei_labels, "cells": cell_labels}}`
+with entries for every accepted image. Use 2D nonnegative integer label
+arrays on the same grid as the images, with zero for background. This mode
+is for classical candidates. It selects nuclei first by one-to-one object
+F1 at an intersection-over-union of 0.5. It holds those nuclei fixed and
+selects cells by foreground Dice. The first cell trials compare the methods
+at the same configuration before random tuning. Use `acquisition_groups` to
+hold out entire acquisitions. `result.reference_scores` and the HTML report
+show separate tuning and held-out means. A run without held-out fields has no
+held-out score. Agreement with an automated reference is not accuracy
+against hand labels.
+
+You can also call `instance_f1` and `foreground_dice` directly from
+`cp_anywhere.segmentation_metrics`.
+
+For a selected classical configuration, `result.capability_ladder(...)`
+measures agreement on the same images as you add border filters, fixed size
+limits, and then your threshold overrides. It runs those settings without
+refitting. This helps tell which change closed a gap without making that
+change the default for other datasets.
+
+## Seed and export CellProfiler settings
+
+Pass `seed_cppipe="reference.cppipe"` to start from one enabled, linked
+IdentifyPrimaryObjects and IdentifySecondaryObjects pair. Use their input
+image names as the nuclear and cell channels. Supply those images after
+any preprocessing in the pipeline. The first trial uses the saved Identify
+settings; later trials vary searchable settings, not the saved size, border,
+fill-hole, or declumping-scale policies. Supply `reference` in the same
+call to fit against archived labels instead of ranking by plausibility.
+
+Call `result.write_cppipe("tuned.cppipe")` to write the selected settings
+back into a copy of the seed. Other modules stay in place. The JSON that
+`result.save(...)` writes includes the effective Identify configuration.
+This is not a way to export a learned model or to synthesize a pipeline
+from scratch.
+
 ## Uneven nuclear staining
 
 Pass `pipelines=["classical", "classical_staining"]` to compare the two
@@ -150,7 +205,7 @@ median diameter of 1.5 um. The nuclei are about 14 um.
 `auto()` now reads the typical nucleus diameter from the tuning images
 (`object_size="auto"`, the default) and uses it three ways:
 
-- The classical search tunes a scale (0.7 to 1.3) around that size, not
+- The classical search tunes a scale (0.7 to 1.6) around that size, not
   a pixel diameter, so it works at any resolution.
 - The score counts only objects of a plausible size (0.6 to 2 times the
   typical diameter). Fragments and merged blobs lower it.
