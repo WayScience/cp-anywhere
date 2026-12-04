@@ -3160,6 +3160,20 @@ limit” failure and leave the search, which ends the run as
 <code class="docutils literal notranslate"><span class="pre">.reject(...)</span></code>) without altering the original automatic recommendation;
 <code class="docutils literal notranslate"><span class="pre">result.save_review(&quot;review.json&quot;)</span></code> persists that audit trail.</p>
 </section>
+<section id="uneven-nuclear-staining">
+<h2>Uneven nuclear staining<a class="headerlink" href="#uneven-nuclear-staining" title="Link to this heading">#</a></h2>
+<p>Pass <code class="docutils literal notranslate"><span class="pre">pipelines=[&quot;classical&quot;,</span> <span class="pre">&quot;classical_staining&quot;]</span></code> to compare the two
+classical candidates. The default remains <code class="docutils literal notranslate"><span class="pre">&quot;classical&quot;</span></code>.</p>
+<p>The staining-aware candidate uses a log transform to reduce the influence
+of bright nuclei on the global threshold. It smooths the image before
+applying that threshold, so narrow dark bands are less likely to split a
+nucleus. The amount of smoothing follows the nucleus diameter. Shape-based
+watershed still separates touching nuclei.</p>
+<p>This candidate does not correct for uneven background across the field.
+Use the overlays on held-out fields to look for missed dim nuclei and
+neighbors that merged. For consistent smoothing across pyramid levels,
+give <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> and a known <code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> when available.</p>
+</section>
 <section id="id10">
 <h2>Object size<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p>Without a size, the classical search tunes <code class="docutils literal notranslate"><span class="pre">nuclei_min_diameter</span></code> in

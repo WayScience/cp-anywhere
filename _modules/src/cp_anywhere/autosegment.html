@@ -457,6 +457,7 @@
     <span class="s2">&quot;ReviewState&quot;</span><span class="p">,</span>
     <span class="s2">&quot;SegmentationOutcome&quot;</span><span class="p">,</span>
     <span class="s2">&quot;SizeEvidence&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;StainingAwarePipeline&quot;</span><span class="p">,</span>
     <span class="s2">&quot;StarDistPipeline&quot;</span><span class="p">,</span>
     <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
 <span class="p">]</span>
@@ -472,7 +473,14 @@
 <span class="n">_DEFAULT_TRIALS</span> <span class="o">=</span> <span class="mi">16</span>
 <span class="n">_DEFAULT_TOP_K</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="n">_REVIEW_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;optional&quot;</span><span class="p">,</span> <span class="s2">&quot;required&quot;</span><span class="p">,</span> <span class="s2">&quot;disabled&quot;</span><span class="p">)</span>
-<span class="n">_SUPPORTED_PIPELINES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,</span> <span class="s2">&quot;stardist&quot;</span><span class="p">,</span> <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span> <span class="s2">&quot;cellpose&quot;</span><span class="p">,</span> <span class="s2">&quot;splinedist&quot;</span><span class="p">)</span>
+<span class="n">_SUPPORTED_PIPELINES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;classical&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;classical_staining&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;stardist&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;cellpose&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;splinedist&quot;</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="n">_MAX_CELL_COVERAGE</span> <span class="o">=</span> <span class="mf">0.98</span>
 <span class="n">_OBJECT_SIZE_MODES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="s2">&quot;off&quot;</span><span class="p">)</span>
 <span class="c1"># Size-aware checks, as multiples of the estimated typical nucleus diameter.</span>
@@ -665,6 +673,8 @@
 <span class="sd">    declump settings come from it (see :class:`cp_anywhere.SizeConfig`) and</span>
 <span class="sd">    ``nuclei_min_diameter`` is not used.&quot;&quot;&quot;</span>
 
+    <span class="n">_staining_aware</span> <span class="o">=</span> <span class="kc">False</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">defaults</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
         <span class="k">return</span> <span class="p">{</span>
             <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
@@ -686,16 +696,29 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">nuclei_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">SegmentationOutcome</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Run the full Nuclei -&gt; Cells -&gt; Cytoplasm chain on one field.&quot;&quot;&quot;</span>
         <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">parameters</span><span class="p">()</span>
-        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="kc">None</span>
-            <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
-            <span class="k">else</span> <span class="n">SizeConfig</span><span class="p">(</span>
-                <span class="n">typical_diameter_px</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
-                <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">]</span>
-            <span class="p">)</span>
+        <span class="n">diameter_px</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_diameter_scale&quot;</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">typical_diameter_px</span>
+            <span class="k">else</span> <span class="kc">None</span>
         <span class="p">)</span>
+        <span class="n">size</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">SizeConfig</span><span class="p">(</span><span class="n">typical_diameter_px</span><span class="o">=</span><span class="n">diameter_px</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">diameter_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="kc">None</span>
+        <span class="p">)</span>
+        <span class="c1"># Smooth before finding foreground, so dark streaks do not split</span>
+        <span class="c1"># the mask before watershed. The scale follows the image resolution.</span>
+        <span class="n">threshold_smoothing</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_staining_aware</span><span class="p">:</span>
+            <span class="n">threshold_smoothing</span> <span class="o">=</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="p">(</span>
+                <span class="n">diameter_px</span>
+                <span class="k">if</span> <span class="n">diameter_px</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="k">else</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">]</span>
+            <span class="p">)</span>
         <span class="n">primary</span> <span class="o">=</span> <span class="n">identify_primary_objects</span><span class="p">(</span>
             <span class="n">nuclei_image</span><span class="p">,</span>
+            <span class="n">log_transform</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_staining_aware</span><span class="p">,</span>
+            <span class="n">threshold_smoothing_scale</span><span class="o">=</span><span class="n">threshold_smoothing</span><span class="p">,</span>
             <span class="n">threshold_correction_factor</span><span class="o">=</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">],</span>
             <span class="n">threshold_range</span><span class="o">=</span><span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">],</span> <span class="mf">1.0</span><span class="p">),</span>
             <span class="n">min_diameter</span><span class="o">=</span><span class="mf">0.0</span> <span class="k">if</span> <span class="n">size</span> <span class="k">else</span> <span class="n">params</span><span class="p">[</span><span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">],</span>
@@ -736,6 +759,17 @@
             <span class="n">stats</span><span class="o">=</span><span class="n">stats</span><span class="p">,</span>
         <span class="p">)</span></div>
 </div>
+
+
+
+<div class="viewcode-block" id="StainingAwarePipeline">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.StainingAwarePipeline">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">StainingAwarePipeline</span><span class="p">(</span><span class="n">ClassicalPipeline</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Classical segmentation with a log threshold and size-based smoothing.&quot;&quot;&quot;</span>
+
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;classical_staining&quot;</span>
+    <span class="n">_staining_aware</span> <span class="o">=</span> <span class="kc">True</span></div>
 
 
 
@@ -1205,6 +1239,7 @@
 
 <span class="n">_PIPELINE_FACTORIES</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;classical&quot;</span><span class="p">:</span> <span class="n">ClassicalPipeline</span><span class="p">,</span>
+    <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span> <span class="n">StainingAwarePipeline</span><span class="p">,</span>
     <span class="s2">&quot;stardist&quot;</span><span class="p">:</span> <span class="n">StarDistPipeline</span><span class="p">,</span>
     <span class="s2">&quot;instanseg&quot;</span><span class="p">:</span> <span class="n">InstanSegPipeline</span><span class="p">,</span>
     <span class="s2">&quot;cellpose&quot;</span><span class="p">:</span> <span class="n">CellposePipeline</span><span class="p">,</span>
@@ -1212,6 +1247,7 @@
 <span class="p">}</span>
 <span class="n">_PARAMETER_SPACES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;classical&quot;</span><span class="p">:</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">,</span>
+    <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">,</span>
     <span class="c1"># StarDist&#39;s architecture/weights are fixed (pretrained); only its two</span>
     <span class="c1"># decision thresholds are tunable, within a narrow band around the</span>
     <span class="c1"># model&#39;s own calibrated defaults (&quot;sensible,</span>
@@ -1470,16 +1506,19 @@
     <span class="n">best</span><span class="p">:</span> <span class="n">_Trial</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">space</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">CLASSICAL_SIZED_PARAMETER_SPACE</span>
-        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;classical&quot;</span> <span class="ow">and</span> <span class="n">diameters</span>
+        <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">diameters</span>
         <span class="k">else</span> <span class="n">_PARAMETER_SPACES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;classical_staining&quot;</span><span class="p">:</span>
+        <span class="c1"># A fixed floor in camera units can erase dim fields wholesale.</span>
+        <span class="n">space</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">}</span>
     <span class="k">for</span> <span class="n">trial_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">trials</span><span class="p">):</span>
-        <span class="c1"># Evaluate the published StarDist/InstanSeg/SplineDist defaults</span>
-        <span class="c1"># before tuning StarDist&#39;s thresholds; InstanSeg and SplineDist</span>
-        <span class="c1"># have no tunables at all.</span>
+        <span class="c1"># Score the default staining-aware configuration before tuning it,</span>
+        <span class="c1"># as with StarDist. InstanSeg and SplineDist have no tunables.</span>
         <span class="n">overrides</span> <span class="o">=</span> <span class="p">(</span>
             <span class="p">{}</span>
-            <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;stardist&quot;</span><span class="p">,</span> <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span> <span class="s2">&quot;splinedist&quot;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">trial_index</span> <span class="o">==</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="n">trial_index</span> <span class="o">==</span> <span class="mi">0</span>
+            <span class="ow">and</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;classical_staining&quot;</span><span class="p">,</span> <span class="s2">&quot;stardist&quot;</span><span class="p">,</span> <span class="s2">&quot;instanseg&quot;</span><span class="p">,</span> <span class="s2">&quot;splinedist&quot;</span><span class="p">)</span>
             <span class="k">else</span> <span class="n">_sample_parameters</span><span class="p">(</span><span class="n">seed</span> <span class="o">+</span> <span class="n">trial_index</span><span class="p">,</span> <span class="n">space</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_PIPELINE_FACTORIES</span><span class="p">[</span><span class="n">name</span><span class="p">](</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">overrides</span><span class="o">=</span><span class="n">overrides</span><span class="p">)</span>
@@ -1863,10 +1902,11 @@
 
 <span class="sd">    ``channels`` maps the segmentation roles ``&quot;nuclei&quot;`` and ``&quot;cells&quot;``</span>
 <span class="sd">    to channel names present in every image&#39;s own mapping.</span>
-<span class="sd">    ``&quot;classical&quot;``, ``&quot;stardist&quot;``, ``&quot;instanseg&quot;``, and ``&quot;splinedist&quot;``</span>
-<span class="sd">    are implemented</span>
-<span class="sd">    (see the module docstring for the opt-in native-build requirements</span>
-<span class="sd">    of the learned pipelines); any other name in ``pipelines`` raises</span>
+<span class="sd">    ``&quot;classical_staining&quot;`` is an opt-in classical candidate for uneven</span>
+<span class="sd">    nuclear staining. It computes the threshold on a log-transformed image</span>
+<span class="sd">    and smooths the image used to apply that threshold. Smoothing scales</span>
+<span class="sd">    with the nucleus diameter. See the module docstring for the native</span>
+<span class="sd">    build requirements of the learned pipelines. An unknown candidate raises</span>
 <span class="sd">    ``NotImplementedError`` naming the specific gap. ``device`` only</span>
 <span class="sd">    accepts ``&quot;cpu&quot;`` in this release -- every underlying primitive is a</span>
 <span class="sd">    native CPU Rust kernel; no GPU path</span>
