@@ -78,6 +78,7 @@ __all__ = [
     "ReviewState",
     "SegmentationOutcome",
     "SizeEvidence",
+    "StainingAwarePipeline",
     "StarDistPipeline",
     "auto",
 ]
@@ -93,7 +94,14 @@ def _cp_anywhere_version() -> str:
 _DEFAULT_TRIALS = 16
 _DEFAULT_TOP_K = 2
 _REVIEW_MODES = ("optional", "required", "disabled")
-_SUPPORTED_PIPELINES = ("classical", "stardist", "instanseg", "cellpose", "splinedist")
+_SUPPORTED_PIPELINES = (
+    "classical",
+    "classical_staining",
+    "stardist",
+    "instanseg",
+    "cellpose",
+    "splinedist",
+)
 _MAX_CELL_COVERAGE = 0.98
 _OBJECT_SIZE_MODES = ("auto", "off")
 # Size-aware checks, as multiples of the estimated typical nucleus diameter.
@@ -278,6 +286,8 @@ class ClassicalPipeline:
     declump settings come from it (see :class:`cp_anywhere.SizeConfig`) and
     ``nuclei_min_diameter`` is not used."""
 
+    _staining_aware = False
+
     def defaults(self) -> dict[str, float]:
         return {
             "nuclei_threshold_correction_factor": 1.0,
@@ -297,16 +307,29 @@ class ClassicalPipeline:
     def run(self, nuclei_image: object, cell_image: object) -> SegmentationOutcome:
         """Run the full Nuclei -> Cells -> Cytoplasm chain on one field."""
         params = self.parameters()
-        size = (
-            None
-            if not self.typical_diameter_px
-            else SizeConfig(
-                typical_diameter_px=self.typical_diameter_px
-                * params["nuclei_diameter_scale"]
-            )
+        diameter_px = (
+            self.typical_diameter_px * params["nuclei_diameter_scale"]
+            if self.typical_diameter_px
+            else None
         )
+        size = (
+            SizeConfig(typical_diameter_px=diameter_px)
+            if diameter_px is not None
+            else None
+        )
+        # Smooth before finding foreground, so dark streaks do not split
+        # the mask before watershed. The scale follows the image resolution.
+        threshold_smoothing = 0.0
+        if self._staining_aware:
+            threshold_smoothing = 0.1 * (
+                diameter_px
+                if diameter_px is not None
+                else params["nuclei_min_diameter"]
+            )
         primary = identify_primary_objects(
             nuclei_image,
+            log_transform=self._staining_aware,
+            threshold_smoothing_scale=threshold_smoothing,
             threshold_correction_factor=params["nuclei_threshold_correction_factor"],
             threshold_range=(params["nuclei_threshold_range_min"], 1.0),
             min_diameter=0.0 if size else params["nuclei_min_diameter"],
@@ -346,6 +369,14 @@ class ClassicalPipeline:
             parameters=params,
             stats=stats,
         )
+
+
+@dataclass(frozen=True)
+class StainingAwarePipeline(ClassicalPipeline):
+    """Classical segmentation with a log threshold and size-based smoothing."""
+
+    name: str = "classical_staining"
+    _staining_aware = True
 
 
 @cache
@@ -805,6 +836,7 @@ class SplineDistPipeline:
 
 _PIPELINE_FACTORIES = {
     "classical": ClassicalPipeline,
+    "classical_staining": StainingAwarePipeline,
     "stardist": StarDistPipeline,
     "instanseg": InstanSegPipeline,
     "cellpose": CellposePipeline,
@@ -812,6 +844,7 @@ _PIPELINE_FACTORIES = {
 }
 _PARAMETER_SPACES: dict[str, dict[str, tuple[float, float]]] = {
     "classical": CLASSICAL_PARAMETER_SPACE,
+    "classical_staining": CLASSICAL_PARAMETER_SPACE,
     # StarDist's architecture/weights are fixed (pretrained); only its two
     # decision thresholds are tunable, within a narrow band around the
     # model's own calibrated defaults ("sensible,
@@ -1067,16 +1100,19 @@ def _search_pipeline(  # noqa: PLR0913
     best: _Trial | None = None
     space = (
         CLASSICAL_SIZED_PARAMETER_SPACE
-        if name == "classical" and diameters
+        if name in ("classical", "classical_staining") and diameters
         else _PARAMETER_SPACES[name]
     )
+    if name == "classical_staining":
+        # A fixed floor in camera units can erase dim fields wholesale.
+        space = {k: v for k, v in space.items() if k != "nuclei_threshold_range_min"}
     for trial_index in range(trials):
-        # Evaluate the published StarDist/InstanSeg/SplineDist defaults
-        # before tuning StarDist's thresholds; InstanSeg and SplineDist
-        # have no tunables at all.
+        # Score the default staining-aware configuration before tuning it,
+        # as with StarDist. InstanSeg and SplineDist have no tunables.
         overrides = (
             {}
-            if name in ("stardist", "instanseg", "splinedist") and trial_index == 0
+            if trial_index == 0
+            and name in ("classical_staining", "stardist", "instanseg", "splinedist")
             else _sample_parameters(seed + trial_index, space)
         )
         pipeline = _PIPELINE_FACTORIES[name](name=name, overrides=overrides)
@@ -1440,10 +1476,11 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
 
     ``channels`` maps the segmentation roles ``"nuclei"`` and ``"cells"``
     to channel names present in every image's own mapping.
-    ``"classical"``, ``"stardist"``, ``"instanseg"``, and ``"splinedist"``
-    are implemented
-    (see the module docstring for the opt-in native-build requirements
-    of the learned pipelines); any other name in ``pipelines`` raises
+    ``"classical_staining"`` is an opt-in classical candidate for uneven
+    nuclear staining. It computes the threshold on a log-transformed image
+    and smooths the image used to apply that threshold. Smoothing scales
+    with the nucleus diameter. See the module docstring for the native
+    build requirements of the learned pipelines. An unknown candidate raises
     ``NotImplementedError`` naming the specific gap. ``device`` only
     accepts ``"cpu"`` in this release -- every underlying primitive is a
     native CPU Rust kernel; no GPU path

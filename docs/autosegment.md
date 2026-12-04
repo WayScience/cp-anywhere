@@ -122,6 +122,22 @@ limit" failure and leave the search, which ends the run as
 `.reject(...)`) without altering the original automatic recommendation;
 `result.save_review("review.json")` persists that audit trail.
 
+## Uneven nuclear staining
+
+Pass `pipelines=["classical", "classical_staining"]` to compare the two
+classical candidates. The default remains `"classical"`.
+
+The staining-aware candidate uses a log transform to reduce the influence
+of bright nuclei on the global threshold. It smooths the image before
+applying that threshold, so narrow dark bands are less likely to split a
+nucleus. The amount of smoothing follows the nucleus diameter. Shape-based
+watershed still separates touching nuclei.
+
+This candidate does not correct for uneven background across the field.
+Use the overlays on held-out fields to look for missed dim nuclei and
+neighbors that merged. For consistent smoothing across pyramid levels,
+give `pixel_size_um` and a known `typical_diameter_um` when available.
+
 ## Object size
 
 Without a size, the classical search tunes `nuclei_min_diameter` in
