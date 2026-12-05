@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections import deque
-
 import numpy as np
 from numpy.typing import ArrayLike
+
+from . import _native
 
 
 def _label_pair(
@@ -32,12 +32,7 @@ def foreground_dice(predicted: ArrayLike, reference: ArrayLike) -> float:
     the score is 1.0. If only one input has foreground, the score is 0.0.
     """
     pred, ref = _label_pair(predicted, reference)
-    pred_foreground = pred != 0
-    ref_foreground = ref != 0
-    total = np.count_nonzero(pred_foreground) + np.count_nonzero(ref_foreground)
-    if not total:
-        return 1.0
-    return 2 * np.count_nonzero(pred_foreground & ref_foreground) / total
+    return float(_native.foreground_dice(*_flat_u32(pred, ref)))
 
 
 def instance_f1(
@@ -61,57 +56,11 @@ def instance_f1(
     if not 0.0 <= iou_threshold <= 1.0:
         raise ValueError("iou_threshold must be between 0 and 1 inclusive")
     pred, ref = _label_pair(predicted, reference)
-    pred_foreground = pred != 0
-    ref_foreground = ref != 0
-    pred_labels, pred_sizes = np.unique(pred[pred_foreground], return_counts=True)
-    ref_labels, ref_sizes = np.unique(ref[ref_foreground], return_counts=True)
-    total = pred_labels.size + ref_labels.size
-    if not total:
-        return 1.0
-    if iou_threshold == 0.0:
-        return 2 * min(pred_labels.size, ref_labels.size) / total
-
-    overlap = pred_foreground & ref_foreground
-    if not overlap.any():
-        return 0.0
-    # Count only observed foreground pairs, with compact indices for each side.
-    # Keeping the label types separate prevents promotion of mixed integers to float.
-    pred_index = np.searchsorted(pred_labels, pred[overlap])
-    ref_index = np.searchsorted(ref_labels, ref[overlap])
-    pairs, intersections = np.unique(
-        np.column_stack((pred_index, ref_index)), axis=0, return_counts=True
-    )
-    unions = pred_sizes[pairs[:, 0]] + ref_sizes[pairs[:, 1]] - intersections
-    eligible = pairs[intersections / unions >= iou_threshold]
-    neighbors: dict[int, list[int]] = {}
-    for left, right in eligible.tolist():
-        neighbors.setdefault(left, []).append(right)
-
-    matched: dict[int, int] = {}
-    for left in neighbors:
-        _augment(left, neighbors, matched)
-    return 2 * len(matched) / total
+    return float(_native.instance_f1(*_flat_u32(pred, ref), iou_threshold))
 
 
-def _augment(
-    start: int, neighbors: dict[int, list[int]], matched: dict[int, int]
-) -> None:
-    """Find an augmenting path from an unmatched prediction, if one exists."""
-    frontier: deque[tuple[int, int | None]] = deque([(start, None)])
-    predecessor: dict[int, tuple[int, int | None]] = {}
-    while frontier:
-        left, previous = frontier.popleft()
-        for right in neighbors[left]:
-            if right in predecessor:
-                continue
-            predecessor[right] = left, previous
-            if right in matched:
-                frontier.append((matched[right], right))
-                continue
-            # The path ends at a free reference. Flip its matches from end to start.
-            current: int | None = right
-            while current is not None:
-                left, previous = predecessor[current]
-                matched[current] = left
-                current = previous
-            return
+def _flat_u32(pred: np.ndarray, ref: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Validated label arrays flattened row-major as contiguous uint64."""
+    first = np.ascontiguousarray(pred.ravel(), dtype=np.uint64)
+    second = np.ascontiguousarray(ref.ravel(), dtype=np.uint64)
+    return first, second

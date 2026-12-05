@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from cp_anywhere import quality
+from cp_anywhere.segment import identify_primary_objects
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures/cppipe/image_quality"
 
@@ -180,3 +181,31 @@ def test_typical_image_reports_the_threshold_fraction_without_a_degeneracy_fail(
     assert report.status == quality.Status.PASS
     fraction = report.metrics["Threshold_ForegroundFraction_DNA"]
     assert 0.0 < fraction < 1.0
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.uint8, np.uint16])
+def test_shared_quality_preserves_dtype_and_raw_intensity_metrics(dtype: type) -> None:
+    image = np.arange(120, dtype=dtype).reshape(10, 12)
+    profile = quality.QcProfile.from_criteria(
+        name="dtype-check",
+        version="1",
+        criteria=[quality.QcCriterion("DNA", "PercentMaximal", maximum=100.0)],
+    )
+    pixels = image.astype(np.float64)
+    median = float(np.median(pixels))
+    low, high = np.quantile(pixels, (0.01, 0.99))
+    expected = {
+        "Intensity_Median_DNA": median,
+        "Intensity_MAD_DNA": float(np.median(np.abs(pixels - median))),
+        "Intensity_P01_DNA": float(low),
+        "Intensity_P99_DNA": float(high),
+        "Intensity_Background_DNA": float(low),
+        "Intensity_FractionNearZero_DNA": float(
+            np.mean(pixels - low <= 0.01 * (high - low))
+        ),
+        "Threshold_ForegroundFraction_DNA": (
+            identify_primary_objects(image).pre_declump_foreground_fraction
+        ),
+    }
+    measured = quality.assess_image({"DNA": image}, profile).metrics
+    assert {key: measured[key] for key in expected} == pytest.approx(expected)

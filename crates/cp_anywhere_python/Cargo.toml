@@ -16,13 +16,14 @@ crate-type = ["cdylib"]
 
 [dependencies]
 # Python keeps its own pipeline orchestration and uses the shared kernels.
-cp-anywhere = { path = "../cp_anywhere", default-features = false }
+cp-anywhere = { path = "../cp_anywhere", default-features = false, features = ["pipeline"] }
 # `abi3-py311` builds against CPython's stable ABI, so a single wheel per
 # platform works on Python 3.11 and every newer version -- no per-interpreter
 # build matrix, and forward compatibility with Python versions released after
 # this pyo3.
 pyo3 = { workspace = true, features = ["extension-module", "abi3-py311"] }
 numpy = "0.29"
+serde_json = "1"
 
 [features]
 # Off by default: see cp-anywhere's own `stardist-model` feature note
