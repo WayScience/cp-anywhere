@@ -49,12 +49,22 @@ Nuclei, Cells, and Cytoplasm with different flags.
 
 - 3D size/shape measurements are not implemented. A 3D request raises a
   clear error rather than returning 2D substitutes.
-- The public measurement API requires consecutive object IDs starting at
-  1. The real reference produces inconsistently packed columns for sparse
-     labels. The low-level Rust routines preserve that behavior for numerical
-     comparison, but the integrated API rejects it to prevent corrupt row
-     alignment in exports. Other measurement families keep their existing
-     sparse-label support.
+- Object IDs may have gaps. The real reference then packs its columns
+  inconsistently: Zernike columns have a slot for every ID up to the largest,
+  and every other column holds one value per present object. The low-level
+  Rust routines preserve that behavior for numerical comparison. The public
+  measurement API does not: it measures the objects as if they were numbered
+  1 to n in ID order, which changes no per-object value, then writes each
+  value in the row of its own ID. IDs with no pixels are NaN in every column.
+  No row is shifted, and no input object is renumbered in the output. On real
+  BBBC007 cytoplasm objects with gaps, every present object matches the
+  reference (see `docs/cellprofiler-speed.md`).
+- Zernike values depend on the minimum enclosing circle of each object, which
+  uses `arccos`. NumPy on macOS arm64 calls the system math library for it, and
+  that rounds differently from the SLEEF routine cp-anywhere uses on every
+  platform. A rare object (1 of 150 in one of 12 real fields) gets another
+  circle in CellProfiler on that host. cp-anywhere gives the same result in
+  Python, Rust, and the browser.
 - Numerical checks target the pinned reference environment. Advanced
   moment reductions reproduce its NumPy/OpenBLAS ARMv8 order; this is not
   a claim of bitwise agreement with every BLAS implementation.

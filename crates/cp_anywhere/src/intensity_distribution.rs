@@ -265,20 +265,30 @@ pub fn measure_with_precision(
     // buffer (objects never overlap, so this is a plain union of the
     // per-object EDTs -- see the module doc comment for the one documented
     // divergence from real CP's color-grouped version).
+    //
+    // Each object only needs its own bounding box plus one pixel of margin:
+    // the nearest pixel outside an object is never farther than the margin
+    // ring, and a box edge on the image edge matches the full image. This
+    // keeps the work proportional to the object sizes, not to
+    // `objects x image pixels`.
     let mut dist_to_edge_full = vec![0.0_f64; size];
-    let mut object_masks: Vec<Vec<bool>> = vec![Vec::new(); n];
-    for label in 1..=n as u32 {
-        let mask: Vec<bool> = labels.iter().map(|&id| id == label).collect();
-        if !mask.iter().any(|&m| m) {
+    let mut object_crops: Vec<Option<ObjectCrop>> = vec![None; n];
+    for (obj, bounds) in object_bounds(labels, rows, cols, n).into_iter().enumerate() {
+        let Some(crop) = bounds else {
             continue; // a gap id: zero pixels, every column stays at its 0 default
-        }
-        let dist = distance_to_edge(&mask, rows, cols);
-        for idx in 0..size {
-            if mask[idx] {
-                dist_to_edge_full[idx] = dist[idx];
+        };
+        let label = obj as u32 + 1;
+        let mask: Vec<bool> = crop
+            .indices(cols)
+            .map(|(_, idx)| labels[idx] == label)
+            .collect();
+        let dist = distance_to_edge(&mask, crop.height(), crop.width());
+        for ((local, idx), &inside) in crop.indices(cols).zip(&mask) {
+            if inside {
+                dist_to_edge_full[idx] = dist[local];
             }
         }
-        object_masks[label as usize - 1] = mask;
+        object_crops[obj] = Some(ObjectCrop { bounds: crop, mask });
     }
 
     // Pass 2: seed (center) position per object, replicating `scipy.ndimage.
@@ -299,23 +309,27 @@ pub fn measure_with_precision(
     }
 
     // Pass 3: geodesic propagation and binning, per object.
-    for label in 1..=n as u32 {
-        let obj = label as usize - 1;
-        let mask = &object_masks[obj];
-        if mask.is_empty() {
+    for obj in 0..n {
+        let Some(ObjectCrop { bounds, mask }) = &object_crops[obj] else {
             continue; // a gap id: zero pixels
-        }
+        };
         let Some(seed_idx) = seed_of[obj] else {
             continue;
         };
         let (seed_r, seed_c) = (seed_idx / cols, seed_idx % cols);
-        let (geo_dist, reached) = geodesic_distances(mask, rows, cols, seed_r, seed_c);
+        let (geo_dist, reached) = geodesic_distances(
+            mask,
+            bounds.height(),
+            bounds.width(),
+            seed_r - bounds.row_start,
+            seed_c - bounds.col_start,
+        );
 
-        for idx in 0..size {
-            if !reached[idx] {
+        for (local, idx) in bounds.indices(cols) {
+            if !reached[local] {
                 continue;
             }
-            let d_from_center = geo_dist[idx];
+            let d_from_center = geo_dist[local];
             let d_to_edge_px = dist_to_edge_full[idx];
             let normalized = if config.wants_scaled {
                 d_from_center / (d_from_center + d_to_edge_px + 0.001)
@@ -525,6 +539,73 @@ fn zernike_column_names(config: &Config, degree: u32) -> Vec<(String, (u32, u32)
         }
     }
     names
+}
+
+/// An object's pixel box, one pixel larger than its extent on every side that
+/// is not on the image edge. Rows and columns are half-open.
+#[derive(Clone, Copy)]
+struct Bounds {
+    row_start: usize,
+    row_end: usize,
+    col_start: usize,
+    col_end: usize,
+}
+
+impl Bounds {
+    fn height(&self) -> usize {
+        self.row_end - self.row_start
+    }
+
+    fn width(&self) -> usize {
+        self.col_end - self.col_start
+    }
+
+    /// Box pixels in row-major order as `(index in the box, index in the image)`.
+    fn indices(&self, cols: usize) -> impl Iterator<Item = (usize, usize)> + use<'_> {
+        let width = self.width();
+        (self.row_start..self.row_end).flat_map(move |r| {
+            (self.col_start..self.col_end).map(move |c| {
+                (
+                    (r - self.row_start) * width + (c - self.col_start),
+                    r * cols + c,
+                )
+            })
+        })
+    }
+}
+
+#[derive(Clone)]
+struct ObjectCrop {
+    bounds: Bounds,
+    mask: Vec<bool>,
+}
+
+/// The padded box of every label `1..=n`, or `None` for an id with no pixels.
+fn object_bounds(labels: &[u32], rows: usize, cols: usize, n: usize) -> Vec<Option<Bounds>> {
+    let mut extent: Vec<Option<[usize; 4]>> = vec![None; n]; // min/max row, min/max col
+    for r in 0..rows {
+        for c in 0..cols {
+            let id = labels[r * cols + c] as usize;
+            if id == 0 {
+                continue;
+            }
+            let slot = extent[id - 1].get_or_insert([r, r, c, c]);
+            slot[1] = r;
+            slot[2] = slot[2].min(c);
+            slot[3] = slot[3].max(c);
+        }
+    }
+    extent
+        .into_iter()
+        .map(|found| {
+            found.map(|[r0, r1, c0, c1]| Bounds {
+                row_start: r0.saturating_sub(1),
+                row_end: (r1 + 2).min(rows),
+                col_start: c0.saturating_sub(1),
+                col_end: (c1 + 2).min(cols),
+            })
+        })
+        .collect()
 }
 
 // ---------------------------------------------------------------------

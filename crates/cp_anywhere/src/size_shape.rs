@@ -143,23 +143,10 @@ pub fn measure(
         let area = points.len() as f64;
         let cy = sum_y / area;
         let cx = sum_x / area;
-        // Separable central-moment accumulation follows skimage's axis order.
-        let (mut mu20, mut mu02, mut mu11) = (0.0, 0.0, 0.0);
-        for x in 0..width {
-            let (mut count, mut first_y, mut second_y) = (0.0, 0.0, 0.0);
-            for y in 0..height {
-                if mask[y * width + x] {
-                    let dy = y as f64 - cy;
-                    count += 1.0;
-                    first_y += dy;
-                    second_y += dy * dy;
-                }
-            }
-            let dx = x as f64 - cx;
-            mu20 += second_y;
-            mu02 += count * dx * dx;
-            mu11 += first_y * dx;
-        }
+        // The same arithmetic as skimage's moments, including the BLAS
+        // summation order that fixes the sign of a near-zero `mu11`.
+        let (_, central) = crate::size_shape_moments::regionprops_moments_of(&object.pixels);
+        let (mu20, mu02, mu11) = (central[2][0], central[0][2], central[1][1]);
         // Match skimage's sum-then-subtract inertia diagonal, including ties.
         let a = ((mu20 + mu02) - mu20) / area;
         let b = -mu11 / area;

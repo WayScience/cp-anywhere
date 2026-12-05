@@ -2707,6 +2707,7 @@ class Pipeline:
                     do_costes=colocalization_step.do_costes,
                     wants_image_measurements=True,
                     wants_object_measurements=False,
+                    _float32=True,
                 )
                 if measured is None:
                     measured = MeasurementResult(
