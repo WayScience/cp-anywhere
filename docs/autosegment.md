@@ -293,6 +293,13 @@ thresholds. Tests exercise the real model on synthetic fluorescence
 fields. They do not establish accuracy on a new assay. This integration
 supports native CPU builds only; the browser API does not expose StarDist.
 
+StarDist numbers its objects by ranking their scores. Two objects with nearly
+equal scores can swap numbers on a different CPU, because the model's float
+results round differently. The objects keep the same shapes. On an x86 Linux
+runner, two objects of one test image swapped numbers and nothing else
+changed. The frozen test labels were made on Apple silicon: the tests compare
+numbers exactly there, and compare the objects only on other CPUs.
+
 Run the opt-in checks with `uv run --frozen poe test-stardist`.
 
 ## The InstanSeg nuclei candidate

@@ -132,15 +132,43 @@ fn assert_parity(
             .unwrap_or_else(|e| panic!("{name} {case}: {e}"));
         let want = expected(&format!("{fixture}_{case}"), rows, cols);
         let differing = got.iter().zip(&want).filter(|(a, b)| a != b).count();
-        assert_eq!(
-            differing,
-            0,
-            "{name} {case}: {differing} of {} labels differ from Python\n{}",
-            want.len(),
-            object_report(&got, &want)
-        );
+        if EXACT_LABEL_NUMBERS {
+            assert_eq!(
+                differing,
+                0,
+                "{name} {case}: {differing} of {} labels differ from Python\n{}",
+                want.len(),
+                object_report(&got, &want)
+            );
+        } else {
+            // Objects are numbered by ranking their scores, so a rounding
+            // difference on another CPU can swap two nearly equal objects.
+            // The segmentation itself must still be the same.
+            assert!(
+                same_objects(&got, &want),
+                "{name} {case}: the objects differ from Python, not only their numbers\n{}",
+                object_report(&got, &want)
+            );
+        }
         assert!(got.iter().any(|&v| v != 0), "{name} {case}: no objects");
     }
+}
+
+/// The fixtures were made on Apple silicon. Only there are label numbers
+/// compared exactly; see `assert_parity`.
+const EXACT_LABEL_NUMBERS: bool = cfg!(all(target_os = "macos", target_arch = "aarch64"));
+
+/// Whether two label images have the same objects, ignoring which number each
+/// object carries: the background matches, and each label in one maps to
+/// exactly one label in the other.
+fn same_objects(got: &[u32], want: &[u32]) -> bool {
+    let mut forward = BTreeMap::new();
+    let mut backward = BTreeMap::new();
+    got.iter().zip(want).all(|(&g, &w)| {
+        (g == 0) == (w == 0)
+            && (g == 0
+                || (*forward.entry(g).or_insert(w) == w && *backward.entry(w).or_insert(g) == g))
+    })
 }
 
 /// Which objects differ: `label: pixels in Python, pixels here, shared pixels`.
@@ -276,4 +304,12 @@ fn frozen_models_reject_parameters() {
         err.contains("flow_threshold") && err.contains("frozen"),
         "{err}"
     );
+}
+
+#[test]
+fn same_objects_ignores_numbering_but_not_shape() {
+    assert!(same_objects(&[0, 1, 1, 2], &[0, 2, 2, 1]));
+    assert!(!same_objects(&[0, 1, 1, 2], &[0, 2, 1, 1]));
+    assert!(!same_objects(&[0, 1, 1, 2], &[0, 2, 2, 0]));
+    assert!(!same_objects(&[1, 1, 2, 2], &[1, 1, 1, 1]));
 }
