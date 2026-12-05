@@ -54,18 +54,18 @@ Machine: macOS-26.7.3-arm64-arm-64bit, 12 logical CPUs. CellProfiler 4.2.8 (comm
 
 | Pipeline                            | Image size (px)   | Image sets | CellProfiler (s) | cp-anywhere (s) | Speedup (median) | Speedup (range) |
 | ----------------------------------- | ----------------- | ---------: | ---------------: | --------------: | ---------------: | --------------: |
-| Identify objects + object intensity | 400x400 / 450x450 |         10 |            0.193 |           0.050 |             3.9x |    3.7x to 4.2x |
-|                                     | 800x800 / 900x900 |          2 |            0.791 |           0.240 |             3.3x |    3.3x to 3.3x |
-| + size and shape (nuclei, cells)    | 400x400 / 450x450 |         10 |            0.622 |           0.105 |             5.9x |    5.4x to 7.1x |
-|                                     | 800x800 / 900x900 |          2 |            2.469 |           0.496 |             5.0x |    4.9x to 5.0x |
-| + texture                           | 400x400 / 450x450 |         10 |            0.258 |           0.052 |             5.0x |    4.7x to 5.5x |
-|                                     | 800x800 / 900x900 |          2 |            0.956 |           0.249 |             3.8x |    3.8x to 3.9x |
-| + granularity                       | 400x400 / 450x450 |         10 |            0.283 |           0.151 |             1.9x |    1.5x to 2.2x |
-|                                     | 800x800 / 900x900 |          2 |            1.167 |           0.810 |             1.4x |    1.4x to 1.5x |
-| + colocalization                    | 400x400 / 450x450 |         10 |            0.295 |           0.086 |             3.4x |    3.4x to 3.7x |
-|                                     | 800x800 / 900x900 |          2 |            1.282 |           0.415 |             3.1x |    3.1x to 3.1x |
-| + intensity distribution            | 400x400 / 450x450 |         10 |            0.329 |           0.060 |             5.4x |    5.1x to 5.8x |
-|                                     | 800x800 / 900x900 |          2 |            1.396 |           0.287 |             4.9x |    4.8x to 5.0x |
+| Identify objects + object intensity | 400x400 / 450x450 |         10 |            0.181 |           0.047 |             3.7x |    3.6x to 4.1x |
+|                                     | 800x800 / 900x900 |          2 |            0.729 |           0.226 |             3.2x |    3.2x to 3.2x |
+| + size and shape (nuclei, cells)    | 400x400 / 450x450 |         10 |            0.593 |           0.103 |             5.8x |    5.1x to 6.9x |
+|                                     | 800x800 / 900x900 |          2 |            2.393 |           0.482 |             5.0x |    4.9x to 5.1x |
+| + texture                           | 400x400 / 450x450 |         10 |            0.247 |           0.051 |             4.9x |    4.6x to 5.3x |
+|                                     | 800x800 / 900x900 |          2 |            0.904 |           0.246 |             3.7x |    3.6x to 3.7x |
+| + granularity                       | 400x400 / 450x450 |         10 |            0.277 |           0.157 |             1.9x |    1.5x to 2.1x |
+|                                     | 800x800 / 900x900 |          2 |            1.135 |           0.803 |             1.4x |    1.3x to 1.5x |
+| + colocalization                    | 400x400 / 450x450 |         10 |            0.300 |           0.085 |             3.4x |    3.2x to 3.7x |
+|                                     | 800x800 / 900x900 |          2 |            1.202 |           0.408 |             2.9x |    2.9x to 3.0x |
+| + intensity distribution            | 400x400 / 450x450 |         10 |            0.322 |           0.059 |             5.4x |    5.1x to 5.8x |
+|                                     | 800x800 / 900x900 |          2 |            1.354 |           0.283 |             4.8x |    4.7x to 4.8x |
 
 cp-anywhere ran every image set in every pipeline.
 
@@ -105,8 +105,8 @@ One image set through `identify_and_intensity`, in a new process that imports th
 
 | Engine             | Median (s) |         Samples (s) |
 | ------------------ | ---------: | ------------------: |
-| CellProfiler 4.2.8 |      1.938 | 1.938, 1.947, 1.869 |
-| cp-anywhere        |      0.133 | 0.232, 0.133, 0.127 |
+| CellProfiler 4.2.8 |      1.849 | 1.849, 1.799, 1.873 |
+| cp-anywhere        |      0.132 | 0.263, 0.132, 0.130 |
 
 ## Data
 
