@@ -306,6 +306,21 @@ def _shape_cases() -> list[Case]:
     return cases
 
 
+def _gapped_shape_case() -> Case:
+    """IDs 2 and 5 only: each value stays on its own ID's row, the rest are NaN.
+
+    The reference's own size and shape columns do not line up for this input.
+    """
+    gapped = np.zeros((12, 14), dtype=np.uint32)
+    gapped[1:4, 1:5] = 2
+    gapped[7:11, 8:13] = 5
+    return Case(
+        "standalone_size_shape/gapped_ids",
+        _read(ROOT / "fixtures/size_shape/multiple.cppipe"),
+        {"DNA": np.zeros(gapped.shape), "Cells": gapped},
+    )
+
+
 def _standalone_inputs(family: str, fixture: dict) -> dict[str, np.ndarray]:
     if family == "colocalization":
         return {
@@ -780,6 +795,7 @@ def _cases() -> list[Case]:
     if len(cases) != count:
         msg = f"Mapped {len(cases)} .cppipe fixtures, but found {count} under fixtures/"
         raise ValueError(msg)
+    cases.append(_gapped_shape_case())
     lookup = {case.name: case for case in cases}
     cases.extend(_integration_cases(lookup))
     cases.append(

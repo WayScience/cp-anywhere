@@ -35,6 +35,13 @@ relative-images:
 ---
 ```
 
+```{include} ../cellprofiler-speed.md
+---
+relative-docs: docs/src/
+relative-images:
+---
+```
+
 ```{include} ../release.md
 ---
 relative-docs: docs/src/
