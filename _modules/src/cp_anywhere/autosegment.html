@@ -421,7 +421,6 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">html</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
@@ -464,8 +463,121 @@
     <span class="s2">&quot;SizeEvidence&quot;</span><span class="p">,</span>
     <span class="s2">&quot;StainingAwarePipeline&quot;</span><span class="p">,</span>
     <span class="s2">&quot;StarDistPipeline&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;apply_classical&quot;</span><span class="p">,</span>
     <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;auto_classical&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;capability_ladder&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;export_cppipe&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;search_classical&quot;</span><span class="p">,</span>
 <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_model_kwargs</span><span class="p">(</span><span class="n">pipelines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Packaged, checksum-pinned model bytes for the requested pipelines.&quot;&quot;&quot;</span>
+    <span class="n">models</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="s2">&quot;stardist&quot;</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;stardist&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_stardist_model_bytes</span><span class="p">()</span>
+    <span class="k">if</span> <span class="s2">&quot;instanseg&quot;</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;instanseg_fcn&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_instanseg_model_bytes</span><span class="p">(</span>
+            <span class="s2">&quot;instanseg_fcn.onnx&quot;</span><span class="p">,</span> <span class="n">_INSTANSEG_FCN_SHA256</span>
+        <span class="p">)</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;instanseg_classifier&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_instanseg_model_bytes</span><span class="p">(</span>
+            <span class="s2">&quot;instanseg_pixel_classifier.onnx&quot;</span><span class="p">,</span> <span class="n">_INSTANSEG_CLASSIFIER_SHA256</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="s2">&quot;cellpose&quot;</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;cellpose&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_cellpose_model_bytes</span><span class="p">()</span>
+    <span class="k">if</span> <span class="s2">&quot;splinedist&quot;</span> <span class="ow">in</span> <span class="n">pipelines</span><span class="p">:</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;splinedist&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_splinedist_model_bytes</span><span class="p">(</span>
+            <span class="s2">&quot;splinedist.onnx&quot;</span><span class="p">,</span> <span class="n">_SPLINEDIST_MODEL_SHA256</span>
+        <span class="p">)</span>
+        <span class="n">models</span><span class="p">[</span><span class="s2">&quot;splinedist_phi&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">_splinedist_model_bytes</span><span class="p">(</span>
+            <span class="s2">&quot;phi_basis.npy&quot;</span><span class="p">,</span> <span class="n">_SPLINEDIST_PHI_SHA256</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">models</span>
+
+
+<div class="viewcode-block" id="auto_classical">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.auto_classical">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">auto_classical</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Run the portable AutoSegment workflow with a JSON-compatible request.</span>
+
+<span class="sd">    The request supplies flattened image planes and a calibrated quality</span>
+<span class="sd">    profile. The result includes the selected configuration, size evidence,</span>
+<span class="sd">    evaluation records, and masks. This API also runs in Rust and WASM.</span>
+<span class="sd">    Pretrained pipelines use the models packaged with cp-anywhere.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+    <span class="n">seed</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;seed&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+        <span class="n">payload</span><span class="p">[</span><span class="s2">&quot;seed&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;negative&quot;</span><span class="p">:</span> <span class="n">seed</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;words&quot;</span><span class="p">:</span> <span class="n">_seed_words</span><span class="p">(</span><span class="n">seed</span><span class="p">)}</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_native</span><span class="o">.</span><span class="n">auto_classical</span><span class="p">(</span>
+            <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+            <span class="o">**</span><span class="n">_model_kwargs</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pipelines&quot;</span><span class="p">,</span> <span class="p">(</span><span class="s2">&quot;classical&quot;</span><span class="p">,))),</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<div class="viewcode-block" id="apply_classical">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.apply_classical">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_classical</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Apply the saved configuration from :func:`auto_classical` to new fields.&quot;&quot;&quot;</span>
+    <span class="n">pipeline</span> <span class="o">=</span> <span class="n">request</span><span class="p">[</span><span class="s2">&quot;configuration&quot;</span><span class="p">][</span><span class="s2">&quot;pipeline_name&quot;</span><span class="p">]</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_native</span><span class="o">.</span><span class="n">apply_classical</span><span class="p">(</span>
+            <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="p">),</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span> <span class="o">**</span><span class="n">_model_kwargs</span><span class="p">((</span><span class="n">pipeline</span><span class="p">,))</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<div class="viewcode-block" id="export_cppipe">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.export_cppipe">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">export_cppipe</span><span class="p">(</span><span class="n">configuration</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write a seeded selection&#39;s settings into a copy of its `.cppipe` text.</span>
+
+<span class="sd">    ``configuration`` is the ``configuration`` entry of an</span>
+<span class="sd">    :func:`auto_classical` result that was given a ``cppipe`` request.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">_native</span><span class="o">.</span><span class="n">export_cppipe</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">configuration</span><span class="p">),</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">text</span></div>
+
+
+
+<div class="viewcode-block" id="capability_ladder">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.capability_ladder">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">capability_ladder</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Score a saved classical selection after each cumulative policy change.</span>
+
+<span class="sd">    The request has ``fields`` with reference labels, the saved</span>
+<span class="sd">    ``configuration``, ``nuclei_size_range_px``, and ``threshold_overrides``.</span>
+<span class="sd">    The stages are ``autoseg``, ``border``, ``size`` and ``threshold``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_native</span><span class="o">.</span><span class="n">capability_ladder</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="p">),</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">scores</span></div>
+
+
+
+<div class="viewcode-block" id="search_classical">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.search_classical">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">search_classical</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Search explicit classical settings with the shared Rust/WASM engine.</span>
+
+<span class="sd">    Pass fields with flattened row-major images and optional reference labels,</span>
+<span class="sd">    plus ``primary_candidates`` and ``cell_candidates`` lists. Include</span>
+<span class="sd">    ``quality`` to run the image-quality gate before splitting the fields.</span>
+<span class="sd">    Unlike ``auto``, this function does not generate candidate settings.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_native</span><span class="o">.</span><span class="n">search_classical</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">request</span><span class="p">),</span> <span class="n">allow_nan</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_cp_anywhere_version</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1455,15 +1567,19 @@
     <span class="k">return</span> <span class="n">failures</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_seed_words</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return an integer&#39;s magnitude in little-endian 32-bit words.&quot;&quot;&quot;</span>
+    <span class="n">magnitude</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">magnitude</span> <span class="o">&gt;&gt;</span> <span class="n">shift</span><span class="p">)</span> <span class="o">&amp;</span> <span class="mh">0xFFFF_FFFF</span>
+        <span class="k">for</span> <span class="n">shift</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">magnitude</span><span class="o">.</span><span class="n">bit_length</span><span class="p">(),</span> <span class="mi">32</span><span class="p">)</span>
+    <span class="p">]</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_sample_parameters</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">space</span><span class="p">:</span> <span class="n">ParameterSpace</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]:</span>
-    <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-    <span class="n">categorical_rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-    <span class="n">sampled</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">space</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)):</span>
-            <span class="n">sampled</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">categorical_rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="n">sampled</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span>
+    <span class="n">sampled</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span>
+        <span class="n">_native</span><span class="o">.</span><span class="n">sample_parameters</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">space</span><span class="p">)),</span> <span class="n">_seed_words</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">sampled</span>
 
 

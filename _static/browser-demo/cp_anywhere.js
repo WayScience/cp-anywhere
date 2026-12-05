@@ -18,7 +18,7 @@ export class CppipePipeline {
      * @param {string} text
      */
     constructor(text) {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.cppipepipeline_new(ptr0, len0);
         if (ret[2]) {
@@ -41,7 +41,7 @@ export class CppipePipeline {
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
         } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_free_command_export(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -56,13 +56,13 @@ export class CppipePipeline {
         try {
             let ptr0, len0, ptr1, len1;
             try {
-                ptr0 = passStringToWasm0(images_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+                ptr0 = passStringToWasm0(images_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
                 len0 = WASM_VECTOR_LEN;
-                ptr1 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+                ptr1 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
                 len1 = WASM_VECTOR_LEN;
             } catch (e) {
-                if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
-                if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+                if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 8, 8); }
+                if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
                 throw e;
             }
             const ret = wasm.cppipepipeline_run(this.__wbg_ptr, ptr0, len0, ptr1, len1);
@@ -76,7 +76,7 @@ export class CppipePipeline {
             deferred4_1 = len3;
             return getStringFromWasm0(ptr3, len3);
         } finally {
-            wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+            wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
         }
     }
 }
@@ -118,7 +118,7 @@ export class SegmentationResult {
     get labels() {
         const ret = wasm.segmentationresult_labels(this.__wbg_ptr);
         var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
         return v1;
     }
     /**
@@ -157,7 +157,7 @@ export class SegmentationResult {
         let v1;
         if (ret[0] !== 0) {
             v1 = getStringFromWasm0(ret[0], ret[1]);
-            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+            wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
         }
         return v1;
     }
@@ -167,7 +167,7 @@ export class SegmentationResult {
     get smallRemovedLabels() {
         const ret = wasm.segmentationresult_smallRemovedLabels(this.__wbg_ptr);
         var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
         return v1;
     }
     /**
@@ -180,7 +180,7 @@ export class SegmentationResult {
         let v1;
         if (ret[0] !== 0) {
             v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-            wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+            wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
         }
         return v1;
     }
@@ -197,7 +197,7 @@ export class SegmentationResult {
     get uneditedLabels() {
         const ret = wasm.segmentationresult_uneditedLabels(this.__wbg_ptr);
         var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
         return v1;
     }
     /**
@@ -217,11 +217,67 @@ export class SegmentationResult {
             deferred1_1 = ret[1];
             return getStringFromWasm0(ret[0], ret[1]);
         } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+            wasm.__wbindgen_free_command_export(deferred1_0, deferred1_1, 1);
         }
     }
 }
 if (Symbol.dispose) SegmentationResult.prototype[Symbol.dispose] = SegmentationResult.prototype.free;
+
+/**
+ * Apply a saved configuration to new fields without searching.
+ * @param {string} request_json
+ * @param {Uint8Array | number[] | null} [stardist]
+ * @param {Uint8Array | number[] | null} [instanseg_fcn]
+ * @param {Uint8Array | number[] | null} [instanseg_classifier]
+ * @param {Uint8Array | number[] | null} [cellpose]
+ * @param {Uint8Array | number[] | null} [splinedist]
+ * @param {Uint8Array | number[] | null} [splinedist_phi]
+ * @returns {string}
+ */
+export function applyClassical(request_json, stardist, instanseg_fcn, instanseg_classifier, cellpose, splinedist, splinedist_phi) {
+    let deferred9_0;
+    let deferred9_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+        try {
+            ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(stardist) ? 0 : passArray8ToWasm0(stardist, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(instanseg_fcn) ? 0 : passArray8ToWasm0(instanseg_fcn, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = isLikeNone(instanseg_classifier) ? 0 : passArray8ToWasm0(instanseg_classifier, wasm.__wbindgen_malloc_command_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = isLikeNone(cellpose) ? 0 : passArray8ToWasm0(cellpose, wasm.__wbindgen_malloc_command_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = isLikeNone(splinedist) ? 0 : passArray8ToWasm0(splinedist, wasm.__wbindgen_malloc_command_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(splinedist_phi) ? 0 : passArray8ToWasm0(splinedist_phi, wasm.__wbindgen_malloc_command_export);
+            len6 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 1, 1); }
+            if (ptr3) { wasm.__wbindgen_free_command_export(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.applyClassical(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
+        var ptr8 = ret[0];
+        var len8 = ret[1];
+        if (ret[3]) {
+            ptr8 = 0; len8 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred9_0 = ptr8;
+        deferred9_1 = len8;
+        return getStringFromWasm0(ptr8, len8);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred9_0, deferred9_1, 1);
+    }
+}
 
 /**
  * Apply a same-shaped 2D illumination function without epsilon substitution.
@@ -238,16 +294,16 @@ export function applyIllumination(pixels, _function, rows, cols, config_json) {
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = passArrayF64ToWasm0(_function, wasm.__wbindgen_malloc);
+        ptr1 = passArrayF64ToWasm0(_function, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
         throw e;
     }
     const ret = wasm.applyIllumination(ptr0, len0, ptr1, len1, val4, val5, ptr2, len2);
@@ -255,8 +311,65 @@ export function applyIllumination(pixels, _function, rows, cols, config_json) {
         throw takeFromExternrefTable0(ret[2]);
     }
     var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
     return v6;
+}
+
+/**
+ * Automatically screen, tune, and run segmentation pipelines. Pass the
+ * pinned ONNX bytes for any pretrained pipeline in the request.
+ * @param {string} request_json
+ * @param {Uint8Array | number[] | null} [stardist]
+ * @param {Uint8Array | number[] | null} [instanseg_fcn]
+ * @param {Uint8Array | number[] | null} [instanseg_classifier]
+ * @param {Uint8Array | number[] | null} [cellpose]
+ * @param {Uint8Array | number[] | null} [splinedist]
+ * @param {Uint8Array | number[] | null} [splinedist_phi]
+ * @returns {string}
+ */
+export function autoClassical(request_json, stardist, instanseg_fcn, instanseg_classifier, cellpose, splinedist, splinedist_phi) {
+    let deferred9_0;
+    let deferred9_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+        try {
+            ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(stardist) ? 0 : passArray8ToWasm0(stardist, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(instanseg_fcn) ? 0 : passArray8ToWasm0(instanseg_fcn, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = isLikeNone(instanseg_classifier) ? 0 : passArray8ToWasm0(instanseg_classifier, wasm.__wbindgen_malloc_command_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = isLikeNone(cellpose) ? 0 : passArray8ToWasm0(cellpose, wasm.__wbindgen_malloc_command_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = isLikeNone(splinedist) ? 0 : passArray8ToWasm0(splinedist, wasm.__wbindgen_malloc_command_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(splinedist_phi) ? 0 : passArray8ToWasm0(splinedist_phi, wasm.__wbindgen_malloc_command_export);
+            len6 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 1, 1); }
+            if (ptr3) { wasm.__wbindgen_free_command_export(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.autoClassical(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
+        var ptr8 = ret[0];
+        var len8 = ret[1];
+        if (ret[3]) {
+            ptr8 = 0; len8 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred9_0 = ptr8;
+        deferred9_1 = len8;
+        return getStringFromWasm0(ptr8, len8);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred9_0, deferred9_1, 1);
+    }
 }
 
 /**
@@ -274,16 +387,16 @@ export function calculateIllumination(pixels, rows, cols, mask, config_json) {
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
         throw e;
     }
     const ret = wasm.calculateIllumination(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
@@ -291,8 +404,35 @@ export function calculateIllumination(pixels, rows, cols, mask, config_json) {
         throw takeFromExternrefTable0(ret[2]);
     }
     var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
     return v6;
+}
+
+/**
+ * `capabilityLadder(requestJson)`: score a saved classical selection against
+ * reference labels after each cumulative policy change.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function capabilityLadder(request_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.capabilityLadder(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**
@@ -304,7 +444,7 @@ export function compile_cppipe(text) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.compile_cppipe(ptr0, len0);
         var ptr2 = ret[0];
@@ -317,7 +457,7 @@ export function compile_cppipe(text) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -335,13 +475,68 @@ export function compile_cppipe(text) {
 export function estimateObjectDiameter(mask, rows, cols) {
     const val2 = +rows;
     const val3 = +cols;
-    const ptr0 = passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+    const ptr0 = passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.estimateObjectDiameter(ptr0, len0, val2, val3);
     if (ret[3]) {
         throw takeFromExternrefTable0(ret[2]);
     }
     return ret[0] === 0 ? undefined : ret[1];
+}
+
+/**
+ * Segment typed-array pixel input using the real, oracle-verified
+ * CellProfiler-compatible `identify_primary_objects` pipeline -- the
+ * identical Rust core the Python binding (`cp_anywhere_python`) calls,
+ * through the same `build_config`/`ConfigParams` settings surface (see
+ * `cp_anywhere::segmentation::ConfigParams` for the full field list; any
+ * field omitted from `config_json` uses CellProfiler's own equivalent
+ * default, e.g. `threshold_method: "otsu"`). `pixels`/`mask` are plain
+ * typed arrays (the bulk numeric data); `config_json` is a JSON object
+ * carrying the many optional settings, matching `measureJson`'s own
+ * "typed arrays for bulk data, JSON for small/sparse config" split.
+ * `evaluateCandidate(pixels, rows, cols, configJson, typical)`: run the
+ * native primary-object engine on one candidate and return its score,
+ * labels (flat row-major), object count, median diameter in pixels, and
+ * hard-constraint failures as JSON.
+ * @param {Float64Array | number[]} pixels
+ * @param {number} rows
+ * @param {number} cols
+ * @param {string} config_json
+ * @param {number | null} [typical_diameter_px]
+ * @returns {string}
+ */
+export function evaluateCandidate(pixels, rows, cols, config_json, typical_diameter_px) {
+    let deferred7_0;
+    let deferred7_1;
+    try {
+        const val3 = +rows;
+        const val4 = +cols;
+        const val5 = +(isLikeNone(typical_diameter_px) ? 0 : typical_diameter_px);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.evaluateCandidate(ptr0, len0, val3, val4, ptr1, len1, !isLikeNone(typical_diameter_px), val5);
+        var ptr6 = ret[0];
+        var len6 = ret[1];
+        if (ret[3]) {
+            ptr6 = 0; len6 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred7_0 = ptr6;
+        deferred7_1 = len6;
+        return getStringFromWasm0(ptr6, len6);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred7_0, deferred7_1, 1);
+    }
 }
 
 /**
@@ -367,16 +562,16 @@ export function evaluateThresholds(pixels, rows, cols, mask, configs_json) {
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(configs_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(configs_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
         throw e;
     }
     const ret = wasm.evaluateThresholds(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
@@ -387,16 +582,56 @@ export function evaluateThresholds(pixels, rows, cols, mask, configs_json) {
 }
 
 /**
- * Segment typed-array pixel input using the real, oracle-verified
- * CellProfiler-compatible `identify_primary_objects` pipeline -- the
- * identical Rust core the Python binding (`cp_anywhere_python`) calls,
- * through the same `build_config`/`ConfigParams` settings surface (see
- * `cp_anywhere::segmentation::ConfigParams` for the full field list; any
- * field omitted from `config_json` uses CellProfiler's own equivalent
- * default, e.g. `threshold_method: "otsu"`). `pixels`/`mask` are plain
- * typed arrays (the bulk numeric data); `config_json` is a JSON object
- * carrying the many optional settings, matching `measureJson`'s own
- * "typed arrays for bulk data, JSON for small/sparse config" split.
+ * `exportCppipe(configurationJson)`: the seed `.cppipe` text with the
+ * selected settings written in.
+ * @param {string} configuration_json
+ * @returns {string}
+ */
+export function exportCppipe(configuration_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(configuration_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.exportCppipe(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * `foregroundDice(predicted, reference)`: foreground Dice from
+ * `cp_anywhere::metrics`.
+ * @param {BigUint64Array | bigint[]} predicted
+ * @param {BigUint64Array | bigint[]} reference
+ * @returns {number}
+ */
+export function foregroundDice(predicted, reference) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray64ToWasm0(predicted, wasm.__wbindgen_malloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray64ToWasm0(reference, wasm.__wbindgen_malloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.foregroundDice(ptr0, len0, ptr1, len1);
+    return ret;
+}
+
+/**
  * @param {Float64Array | number[]} pixels
  * @param {number} rows
  * @param {number} cols
@@ -409,16 +644,16 @@ export function identifyPrimaryObjects(pixels, rows, cols, mask, config_json) {
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
         throw e;
     }
     const ret = wasm.identifyPrimaryObjects(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
@@ -433,7 +668,7 @@ export function identifyPrimaryObjects(pixels, rows, cols, mask, config_json) {
  * @returns {SegmentationResult}
  */
 export function identifyPrimaryObjectsJson(input) {
-    const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.identifyPrimaryObjectsJson(ptr0, len0);
     if (ret[2]) {
@@ -460,16 +695,16 @@ export function identifyPrimaryObjectsU16(pixels, rows, cols, mask, config_json)
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArray16ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArray16ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 2, 2); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 2, 2); }
         throw e;
     }
     const ret = wasm.identifyPrimaryObjectsU16(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
@@ -494,16 +729,16 @@ export function identifyPrimaryObjectsU8(pixels, rows, cols, mask, config_json) 
     const val5 = +cols;
     let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
-        ptr0 = passArray8ToWasm0(pixels, wasm.__wbindgen_malloc);
+        ptr0 = passArray8ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
         len0 = WASM_VECTOR_LEN;
-        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+        ptr1 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(config_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         len2 = WASM_VECTOR_LEN;
     } catch (e) {
-        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
         throw e;
     }
     const ret = wasm.identifyPrimaryObjectsU8(ptr0, len0, val4, val5, ptr1, len1, ptr2, len2);
@@ -511,6 +746,32 @@ export function identifyPrimaryObjectsU8(pixels, rows, cols, mask, config_json) 
         throw takeFromExternrefTable0(ret[1]);
     }
     return SegmentationResult.__wrap(ret[0]);
+}
+
+/**
+ * `instanceF1(predicted, reference, iouThreshold)`: the one-to-one
+ * instance F1 from `cp_anywhere::metrics`, flattened row-major label
+ * arrays, inclusive IoU threshold. Empty-vs-empty is 1.
+ * @param {BigUint64Array | bigint[]} predicted
+ * @param {BigUint64Array | bigint[]} reference
+ * @param {number} iou_threshold
+ * @returns {number}
+ */
+export function instanceF1(predicted, reference, iou_threshold) {
+    const val3 = +iou_threshold;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray64ToWasm0(predicted, wasm.__wbindgen_malloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray64ToWasm0(reference, wasm.__wbindgen_malloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.instanceF1(ptr0, len0, ptr1, len1, val3);
+    return ret;
 }
 
 /**
@@ -532,31 +793,31 @@ export function measure(shape, image_names, images, object_names, objects, mask,
     try {
         let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7;
         try {
-            ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc);
+            ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc_command_export);
             len0 = WASM_VECTOR_LEN;
-            ptr1 = passArrayJsValueToWasm0(image_names, wasm.__wbindgen_malloc);
+            ptr1 = passArrayJsValueToWasm0(image_names, wasm.__wbindgen_malloc_command_export);
             len1 = WASM_VECTOR_LEN;
-            ptr2 = passArrayF64ToWasm0(images, wasm.__wbindgen_malloc);
+            ptr2 = passArrayF64ToWasm0(images, wasm.__wbindgen_malloc_command_export);
             len2 = WASM_VECTOR_LEN;
-            ptr3 = passArrayJsValueToWasm0(object_names, wasm.__wbindgen_malloc);
+            ptr3 = passArrayJsValueToWasm0(object_names, wasm.__wbindgen_malloc_command_export);
             len3 = WASM_VECTOR_LEN;
-            ptr4 = passArray32ToWasm0(objects, wasm.__wbindgen_malloc);
+            ptr4 = passArray32ToWasm0(objects, wasm.__wbindgen_malloc_command_export);
             len4 = WASM_VECTOR_LEN;
-            ptr5 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+            ptr5 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
             len5 = WASM_VECTOR_LEN;
-            ptr6 = passStringToWasm0(image_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr6 = passStringToWasm0(image_id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             len6 = WASM_VECTOR_LEN;
-            ptr7 = passArrayJsValueToWasm0(families, wasm.__wbindgen_malloc);
+            ptr7 = passArrayJsValueToWasm0(families, wasm.__wbindgen_malloc_command_export);
             len7 = WASM_VECTOR_LEN;
         } catch (e) {
-            if (ptr7) { wasm.__externref_drop_slice(ptr7, len7); wasm.__wbindgen_free(ptr7, len7 * 4, 4); }
-            if (ptr6) { wasm.__wbindgen_free(ptr6, len6 * 1, 1); }
-            if (ptr5) { wasm.__wbindgen_free(ptr5, len5 * 1, 1); }
-            if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 4, 4); }
-            if (ptr3) { wasm.__externref_drop_slice(ptr3, len3); wasm.__wbindgen_free(ptr3, len3 * 4, 4); }
-            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
-            if (ptr1) { wasm.__externref_drop_slice(ptr1, len1); wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+            if (ptr7) { wasm.__externref_drop_slice_command_export(ptr7, len7); wasm.__wbindgen_free_command_export(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__externref_drop_slice_command_export(ptr3, len3); wasm.__wbindgen_free_command_export(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__externref_drop_slice_command_export(ptr1, len1); wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
             throw e;
         }
         const ret = wasm.measure(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7);
@@ -570,7 +831,7 @@ export function measure(shape, image_names, images, object_names, objects, mask,
         deferred10_1 = len9;
         return getStringFromWasm0(ptr9, len9);
     } finally {
-        wasm.__wbindgen_free(deferred10_0, deferred10_1, 1);
+        wasm.__wbindgen_free_command_export(deferred10_0, deferred10_1, 1);
     }
 }
 
@@ -588,7 +849,7 @@ export function measureColocalizationJson(input) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.measureColocalizationJson(ptr0, len0);
         var ptr2 = ret[0];
@@ -601,7 +862,7 @@ export function measureColocalizationJson(input) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -619,7 +880,7 @@ export function measureGranularityJson(input) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.measureGranularityJson(ptr0, len0);
         var ptr2 = ret[0];
@@ -632,7 +893,7 @@ export function measureGranularityJson(input) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -651,7 +912,7 @@ export function measureIntensityDistributionJson(input) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.measureIntensityDistributionJson(ptr0, len0);
         var ptr2 = ret[0];
@@ -664,7 +925,7 @@ export function measureIntensityDistributionJson(input) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -678,7 +939,7 @@ export function measureJson(input) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.measureJson(ptr0, len0);
         var ptr2 = ret[0];
@@ -691,7 +952,7 @@ export function measureJson(input) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -710,7 +971,7 @@ export function measureTextureJson(input) {
     let deferred3_0;
     let deferred3_1;
     try {
-        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(input, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.measureTextureJson(ptr0, len0);
         var ptr2 = ret[0];
@@ -723,7 +984,7 @@ export function measureTextureJson(input) {
         deferred3_1 = len2;
         return getStringFromWasm0(ptr2, len2);
     } finally {
-        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -757,49 +1018,49 @@ export function measureWithOptions(shape, image_names, images, object_names, obj
     try {
         let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, ptr10, len10, ptr11, len11, ptr12, len12, ptr13, len13;
         try {
-            ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc);
+            ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc_command_export);
             len0 = WASM_VECTOR_LEN;
-            ptr1 = passArrayJsValueToWasm0(image_names, wasm.__wbindgen_malloc);
+            ptr1 = passArrayJsValueToWasm0(image_names, wasm.__wbindgen_malloc_command_export);
             len1 = WASM_VECTOR_LEN;
-            ptr2 = passArrayF64ToWasm0(images, wasm.__wbindgen_malloc);
+            ptr2 = passArrayF64ToWasm0(images, wasm.__wbindgen_malloc_command_export);
             len2 = WASM_VECTOR_LEN;
-            ptr3 = passArrayJsValueToWasm0(object_names, wasm.__wbindgen_malloc);
+            ptr3 = passArrayJsValueToWasm0(object_names, wasm.__wbindgen_malloc_command_export);
             len3 = WASM_VECTOR_LEN;
-            ptr4 = passArray32ToWasm0(objects, wasm.__wbindgen_malloc);
+            ptr4 = passArray32ToWasm0(objects, wasm.__wbindgen_malloc_command_export);
             len4 = WASM_VECTOR_LEN;
-            ptr5 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc);
+            ptr5 = isLikeNone(mask) ? 0 : passArray8ToWasm0(mask, wasm.__wbindgen_malloc_command_export);
             len5 = WASM_VECTOR_LEN;
-            ptr6 = passStringToWasm0(image_id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr6 = passStringToWasm0(image_id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             len6 = WASM_VECTOR_LEN;
-            ptr7 = passArrayJsValueToWasm0(families, wasm.__wbindgen_malloc);
+            ptr7 = passArrayJsValueToWasm0(families, wasm.__wbindgen_malloc_command_export);
             len7 = WASM_VECTOR_LEN;
-            ptr8 = passArrayJsValueToWasm0(neighbors_scopes, wasm.__wbindgen_malloc);
+            ptr8 = passArrayJsValueToWasm0(neighbors_scopes, wasm.__wbindgen_malloc_command_export);
             len8 = WASM_VECTOR_LEN;
-            ptr9 = passArrayJsValueToWasm0(neighbors_expand, wasm.__wbindgen_malloc);
+            ptr9 = passArrayJsValueToWasm0(neighbors_expand, wasm.__wbindgen_malloc_command_export);
             len9 = WASM_VECTOR_LEN;
-            ptr10 = passArrayJsValueToWasm0(full_object_names, wasm.__wbindgen_malloc);
+            ptr10 = passArrayJsValueToWasm0(full_object_names, wasm.__wbindgen_malloc_command_export);
             len10 = WASM_VECTOR_LEN;
-            ptr11 = passArray32ToWasm0(full_objects, wasm.__wbindgen_malloc);
+            ptr11 = passArray32ToWasm0(full_objects, wasm.__wbindgen_malloc_command_export);
             len11 = WASM_VECTOR_LEN;
-            ptr12 = isLikeNone(neighbors_distances_json) ? 0 : passStringToWasm0(neighbors_distances_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr12 = isLikeNone(neighbors_distances_json) ? 0 : passStringToWasm0(neighbors_distances_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             len12 = WASM_VECTOR_LEN;
-            ptr13 = isLikeNone(float32_images) ? 0 : passArrayJsValueToWasm0(float32_images, wasm.__wbindgen_malloc);
+            ptr13 = isLikeNone(float32_images) ? 0 : passArrayJsValueToWasm0(float32_images, wasm.__wbindgen_malloc_command_export);
             len13 = WASM_VECTOR_LEN;
         } catch (e) {
-            if (ptr13) { wasm.__externref_drop_slice(ptr13, len13); wasm.__wbindgen_free(ptr13, len13 * 4, 4); }
-            if (ptr12) { wasm.__wbindgen_free(ptr12, len12 * 1, 1); }
-            if (ptr11) { wasm.__wbindgen_free(ptr11, len11 * 4, 4); }
-            if (ptr10) { wasm.__externref_drop_slice(ptr10, len10); wasm.__wbindgen_free(ptr10, len10 * 4, 4); }
-            if (ptr9) { wasm.__externref_drop_slice(ptr9, len9); wasm.__wbindgen_free(ptr9, len9 * 4, 4); }
-            if (ptr8) { wasm.__externref_drop_slice(ptr8, len8); wasm.__wbindgen_free(ptr8, len8 * 4, 4); }
-            if (ptr7) { wasm.__externref_drop_slice(ptr7, len7); wasm.__wbindgen_free(ptr7, len7 * 4, 4); }
-            if (ptr6) { wasm.__wbindgen_free(ptr6, len6 * 1, 1); }
-            if (ptr5) { wasm.__wbindgen_free(ptr5, len5 * 1, 1); }
-            if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 4, 4); }
-            if (ptr3) { wasm.__externref_drop_slice(ptr3, len3); wasm.__wbindgen_free(ptr3, len3 * 4, 4); }
-            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
-            if (ptr1) { wasm.__externref_drop_slice(ptr1, len1); wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+            if (ptr13) { wasm.__externref_drop_slice_command_export(ptr13, len13); wasm.__wbindgen_free_command_export(ptr13, len13 * 4, 4); }
+            if (ptr12) { wasm.__wbindgen_free_command_export(ptr12, len12 * 1, 1); }
+            if (ptr11) { wasm.__wbindgen_free_command_export(ptr11, len11 * 4, 4); }
+            if (ptr10) { wasm.__externref_drop_slice_command_export(ptr10, len10); wasm.__wbindgen_free_command_export(ptr10, len10 * 4, 4); }
+            if (ptr9) { wasm.__externref_drop_slice_command_export(ptr9, len9); wasm.__wbindgen_free_command_export(ptr9, len9 * 4, 4); }
+            if (ptr8) { wasm.__externref_drop_slice_command_export(ptr8, len8); wasm.__wbindgen_free_command_export(ptr8, len8 * 4, 4); }
+            if (ptr7) { wasm.__externref_drop_slice_command_export(ptr7, len7); wasm.__wbindgen_free_command_export(ptr7, len7 * 4, 4); }
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__externref_drop_slice_command_export(ptr3, len3); wasm.__wbindgen_free_command_export(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__externref_drop_slice_command_export(ptr1, len1); wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
             throw e;
         }
         const ret = wasm.measureWithOptions(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7, ptr8, len8, ptr9, len9, ptr10, len10, ptr11, len11, isLikeNone(size_shape_calculate_zernikes) ? 0xFFFFFF : size_shape_calculate_zernikes ? 1 : 0, isLikeNone(size_shape_calculate_advanced) ? 0xFFFFFF : size_shape_calculate_advanced ? 1 : 0, ptr12, len12, ptr13, len13);
@@ -813,7 +1074,173 @@ export function measureWithOptions(shape, image_names, images, object_names, obj
         deferred16_1 = len15;
         return getStringFromWasm0(ptr15, len15);
     } finally {
-        wasm.__wbindgen_free(deferred16_0, deferred16_1, 1);
+        wasm.__wbindgen_free_command_export(deferred16_0, deferred16_1, 1);
+    }
+}
+
+/**
+ * `newReview(mode, status)`: the `review.json` text for a fresh record.
+ * @param {string} mode
+ * @param {string} status
+ * @returns {string}
+ */
+export function newReview(mode, status) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(status, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.newReview(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Map channel roles onto targets, run AutoSegment, and record the plan.
+ * Pass the package version and the UTC record time in the request.
+ * @param {string} request_json
+ * @param {Uint8Array | number[] | null} [stardist]
+ * @param {Uint8Array | number[] | null} [instanseg_fcn]
+ * @param {Uint8Array | number[] | null} [instanseg_classifier]
+ * @param {Uint8Array | number[] | null} [cellpose]
+ * @param {Uint8Array | number[] | null} [splinedist]
+ * @param {Uint8Array | number[] | null} [splinedist_phi]
+ * @returns {string}
+ */
+export function planClassical(request_json, stardist, instanseg_fcn, instanseg_classifier, cellpose, splinedist, splinedist_phi) {
+    let deferred9_0;
+    let deferred9_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+        try {
+            ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(stardist) ? 0 : passArray8ToWasm0(stardist, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(instanseg_fcn) ? 0 : passArray8ToWasm0(instanseg_fcn, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = isLikeNone(instanseg_classifier) ? 0 : passArray8ToWasm0(instanseg_classifier, wasm.__wbindgen_malloc_command_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = isLikeNone(cellpose) ? 0 : passArray8ToWasm0(cellpose, wasm.__wbindgen_malloc_command_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = isLikeNone(splinedist) ? 0 : passArray8ToWasm0(splinedist, wasm.__wbindgen_malloc_command_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(splinedist_phi) ? 0 : passArray8ToWasm0(splinedist_phi, wasm.__wbindgen_malloc_command_export);
+            len6 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 1, 1); }
+            if (ptr3) { wasm.__wbindgen_free_command_export(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.planClassical(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6);
+        var ptr8 = ret[0];
+        var len8 = ret[1];
+        if (ret[3]) {
+            ptr8 = 0; len8 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred9_0 = ptr8;
+        deferred9_1 = len8;
+        return getStringFromWasm0(ptr8, len8);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred9_0, deferred9_1, 1);
+    }
+}
+
+/**
+ * `renderReport(evidenceJson, reviewJson)`: the self-contained HTML report.
+ * @param {string} evidence_json
+ * @param {string} review_json
+ * @returns {string}
+ */
+export function renderReport(evidence_json, review_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(evidence_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(review_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.renderReport(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * `reviewApply(reviewJson, opJson)`: apply one decision, return the new
+ * `review.json` text. The op carries its own `timestamp`.
+ * @param {string} review_json
+ * @param {string} op_json
+ * @returns {string}
+ */
+export function reviewApply(review_json, op_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(review_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(op_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.reviewApply(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -833,16 +1260,16 @@ export function run_cppipe(text, images_json, pixels) {
     try {
         let ptr0, len0, ptr1, len1, ptr2, len2;
         try {
-            ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(images_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr1 = passStringToWasm0(images_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             len1 = WASM_VECTOR_LEN;
-            ptr2 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc);
+            ptr2 = passArrayF64ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
             len2 = WASM_VECTOR_LEN;
         } catch (e) {
-            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
-            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
             throw e;
         }
         const ret = wasm.run_cppipe(ptr0, len0, ptr1, len1, ptr2, len2);
@@ -856,7 +1283,134 @@ export function run_cppipe(text, images_json, pixels) {
         deferred5_1 = len4;
         return getStringFromWasm0(ptr4, len4);
     } finally {
-        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+        wasm.__wbindgen_free_command_export(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Sample named numeric ranges and categorical lists using an integer seed
+ * supplied as its unsigned little-endian 32-bit words.
+ * @param {string} space_json
+ * @param {Uint32Array | number[]} seed_words
+ * @returns {string}
+ */
+export function sampleAutoSegmentParameters(space_json, seed_words) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(space_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(seed_words, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.sampleAutoSegmentParameters(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Select explicit classical nuclei and cell settings from a JSON request.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function searchClassical(request_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.searchClassical(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * `segmentationConfigJson(payloadJson)`: the `segmentation-config.json` text.
+ * @param {string} payload_json
+ * @returns {string}
+ */
+export function segmentationConfigJson(payload_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(payload_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segmentationConfigJson(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * `segmentationConfigJsonFor(payloadJson, configurationJson)`: as
+ * `segmentationConfigJson`, with `cppipe_settings` taken from the saved
+ * configuration (pass `"null"` when nothing was selected).
+ * @param {string} payload_json
+ * @param {string} configuration_json
+ * @returns {string}
+ */
+export function segmentationConfigJsonFor(payload_json, configuration_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(payload_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(configuration_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.segmentationConfigJsonFor(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
     }
 }
 function __wbg_get_imports() {
@@ -865,13 +1419,20 @@ function __wbg_get_imports() {
         __wbg___wbindgen_string_get_7ce8eee7fd327545: function(arg0, arg1) {
             const obj = arg1;
             const ret = typeof(obj) === 'string' ? obj : undefined;
-            var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            var ptr1 = isLikeNone(ret) ? 0 : passStringToWasm0(ret, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
             var len1 = WASM_VECTOR_LEN;
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         },
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
+        },
+        __wbg_getRandomValues_8b6f1f663e6f188d: function() { return handleError(function (arg0, arg1) {
+            globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
+        }, arguments); },
+        __wbg_now_2fdd3ebee1323784: function() {
+            const ret = performance.now();
+            return ret;
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
@@ -901,7 +1462,7 @@ const SegmentationResultFinalization = (typeof FinalizationRegistry === 'undefin
     : new FinalizationRegistry(ptr => wasm.__wbg_segmentationresult_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
-    const idx = wasm.__externref_table_alloc();
+    const idx = wasm.__externref_table_alloc_command_export();
     wasm.__wbindgen_externrefs.set(idx, obj);
     return idx;
 }
@@ -914,6 +1475,19 @@ function getArrayF64FromWasm0(ptr, len) {
 function getArrayU32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
+function getArrayU8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedBigUint64ArrayMemory0 = null;
+function getBigUint64ArrayMemory0() {
+    if (cachedBigUint64ArrayMemory0 === null || cachedBigUint64ArrayMemory0.byteLength === 0) {
+        cachedBigUint64ArrayMemory0 = new BigUint64Array(wasm.memory.buffer);
+    }
+    return cachedBigUint64ArrayMemory0;
 }
 
 let cachedDataViewMemory0 = null;
@@ -961,6 +1535,15 @@ function getUint8ArrayMemory0() {
     return cachedUint8ArrayMemory0;
 }
 
+function handleError(f, args) {
+    try {
+        return f.apply(this, args);
+    } catch (e) {
+        const idx = addToExternrefTable0(e);
+        wasm.__wbindgen_exn_store_command_export(idx);
+    }
+}
+
 function isLikeNone(x) {
     return x === undefined || x === null;
 }
@@ -975,6 +1558,13 @@ function passArray16ToWasm0(arg, malloc) {
 function passArray32ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 4, 4) >>> 0;
     getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArray64ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 8, 8) >>> 0;
+    getBigUint64ArrayMemory0().set(arg, ptr / 8);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -1042,7 +1632,7 @@ function passStringToWasm0(arg, malloc, realloc) {
 
 function takeFromExternrefTable0(idx) {
     const value = wasm.__wbindgen_externrefs.get(idx);
-    wasm.__externref_table_dealloc(idx);
+    wasm.__externref_table_dealloc_command_export(idx);
     return value;
 }
 
@@ -1080,6 +1670,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedBigUint64ArrayMemory0 = null;
     cachedDataViewMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
     cachedUint16ArrayMemory0 = null;
