@@ -24,7 +24,7 @@ mod npy;
 mod pretrained;
 
 use pretrained::{run_nuclei, PretrainedModels, PretrainedName};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 fn repo(path: &str) -> PathBuf {
@@ -135,11 +135,48 @@ fn assert_parity(
         assert_eq!(
             differing,
             0,
-            "{name} {case}: {differing} of {} labels differ from Python",
-            want.len()
+            "{name} {case}: {differing} of {} labels differ from Python\n{}",
+            want.len(),
+            object_report(&got, &want)
         );
         assert!(got.iter().any(|&v| v != 0), "{name} {case}: no objects");
     }
+}
+
+/// Which objects differ: `label: pixels in Python, pixels here, shared pixels`.
+fn object_report(got: &[u32], want: &[u32]) -> String {
+    let mut stats: BTreeMap<u32, [usize; 3]> = BTreeMap::new();
+    for (&g, &w) in got.iter().zip(want) {
+        if w != 0 {
+            stats.entry(w).or_default()[0] += 1;
+        }
+        if g != 0 {
+            stats.entry(g).or_default()[1] += 1;
+        }
+        if g != 0 && g == w {
+            stats.entry(g).or_default()[2] += 1;
+        }
+    }
+    let objects = |labels: &[u32]| {
+        labels
+            .iter()
+            .filter(|&&v| v != 0)
+            .collect::<BTreeSet<_>>()
+            .len()
+    };
+    let mut lines = vec![format!(
+        "objects: {} in Python, {} here",
+        objects(want),
+        objects(got)
+    )];
+    lines.extend(
+        stats
+            .iter()
+            .filter(|(_, [w, g, shared])| w != g || g != shared)
+            .take(12)
+            .map(|(label, [w, g, shared])| format!("  {label}: {w} / {g} / {shared}")),
+    );
+    lines.join("\n")
 }
 
 fn no_params() -> BTreeMap<String, f64> {
