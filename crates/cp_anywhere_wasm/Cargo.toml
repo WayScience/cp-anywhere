@@ -19,3 +19,13 @@ cp-anywhere = { path = "../cp_anywhere" }
 wasm-bindgen = "=0.2.130"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[features]
+# The pretrained AutoSegment pipelines run through tract. The npm build turns
+# `pretrained` on (see scripts/wasm/build_package.py); callers pass the pinned
+# ONNX bytes at run time and the package ships no weights.
+stardist-model = ["cp-anywhere/stardist-model"]
+instanseg-model = ["cp-anywhere/instanseg-model"]
+cellpose-model = ["cp-anywhere/cellpose-model"]
+splinedist-model = ["cp-anywhere/splinedist-model"]
+pretrained = ["stardist-model", "instanseg-model", "cellpose-model", "splinedist-model"]

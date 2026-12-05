@@ -25,9 +25,8 @@ measurements and carry no CellProfiler-parity claim.
 
 The ``Threshold_ForegroundFraction_*`` metric (and the structural
 degeneracy fail it feeds) is likewise new and non-CellProfiler: for each
-channel it re-runs this project's oracle-verified
-``identify_primary_objects`` default path -- global two-class Otsu with
-no hole filling, declumping, watershed, or size filtering -- and keeps
+channel it runs the threshold stage of this project's oracle-verified
+``identify_primary_objects`` default path (global two-class Otsu) and keeps
 only the raw pre-declump thresholded-mask area fraction (see
 :attr:`cp_anywhere.SegmentationResult.pre_declump_foreground_fraction`).
 Exactly ``1.0`` means thresholding left no background at all inside the
@@ -44,14 +43,15 @@ callers can gate softer gradations with their own calibrated bounds.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .cppipe import CppipeError, FlagCriterion, FlagImageStep, ImageFlag, load_pipeline
-from .segment import identify_primary_objects
+from . import _native
+from .cppipe import FlagCriterion, ImageFlag, load_pipeline
+from .segment import _rescale_divisor
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -69,7 +69,6 @@ __all__ = [
 ]
 
 _EXPECTED_NDIM = 2
-_NEAR_ZERO_FRACTION = 0.01  # of the channel's own finite range, not a literature cutoff
 
 
 class Status(IntEnum):
@@ -260,56 +259,6 @@ def _structural_reasons(images: Mapping[str, object]) -> list[Reason]:
     return reasons
 
 
-def _intensity_statistics(name: str, pixels: np.ndarray) -> dict[str, float]:
-    """New, non-CellProfiler robust per-channel intensity statistics."""
-    flat = pixels.ravel().astype(np.float64, copy=False)
-    median = float(np.median(flat))
-    mad = float(np.median(np.abs(flat - median)))
-    low, high = (float(q) for q in np.quantile(flat, (0.01, 0.99)))
-    span = high - low if high > low else 1.0
-    near_zero = float(np.mean(flat - low <= _NEAR_ZERO_FRACTION * span))
-    return {
-        f"Intensity_Median_{name}": median,
-        f"Intensity_MAD_{name}": mad,
-        f"Intensity_P01_{name}": low,
-        f"Intensity_P99_{name}": high,
-        f"Intensity_Background_{name}": low,
-        f"Intensity_FractionNearZero_{name}": near_zero,
-    }
-
-
-def _channel_metrics(name: str, array: np.ndarray, blur_scale: int) -> dict[str, float]:
-    from cp_anywhere import _native
-
-    pixels = np.ascontiguousarray(array, dtype=np.float64)
-    metrics = _native.measure_image_quality(
-        pixels,
-        name,
-        [blur_scale] if blur_scale else [],
-        True,  # saturation
-        False,  # include_scaling: Stage 0 has no acquisition-scale input
-        None,
-        array.dtype == np.float32,
-    )
-    metrics.update(_intensity_statistics(name, pixels))
-    metrics.update(_threshold_statistics(name, array))
-    return metrics
-
-
-def _threshold_statistics(name: str, array: np.ndarray) -> dict[str, float]:
-    """The raw pre-declump thresholded-mask fraction of the channel's own
-    default (global two-class Otsu, nothing else) threshold pass.
-
-    The fraction is objective degeneracy evidence (exactly ``1.0`` = no
-    background at all), not a calibrated quality bound; callers gate
-    gradations themselves with the reported metric.
-    """
-    result = identify_primary_objects(np.asarray(array))
-    return {
-        f"Threshold_ForegroundFraction_{name}": (result.pre_declump_foreground_fraction)
-    }
-
-
 def assess_image(
     images: Mapping[str, object], profile: QcProfile, *, image_id: str = ""
 ) -> ImageQualityReport:
@@ -321,43 +270,28 @@ def assess_image(
     if structural:
         return ImageQualityReport(image_id, Status.FAIL, {}, {}, tuple(structural))
 
-    metrics: dict[str, float] = {}
-    degenerate: list[Reason] = []
+    channels = []
     for name, value in images.items():
         array = np.asarray(value)
-        metrics.update(_channel_metrics(name, array, profile.blur_scale))
-        fraction = metrics[f"Threshold_ForegroundFraction_{name}"]
-        if fraction >= 1.0:
-            degenerate.append(
-                Reason(
-                    "structural",
-                    f"channel {name!r}'s default Otsu threshold classifies every "
-                    "pixel as foreground (Threshold_ForegroundFraction == 1.0), "
-                    "leaving no background for classical segmentation to "
-                    "separate",
-                )
+        channels.append(
+            (
+                name,
+                np.ascontiguousarray(array, dtype=np.float64),
+                array.dtype == np.float32,
+                _rescale_divisor(array.dtype) if array.dtype.kind in "iu" else 1.0,
             )
-
-    try:
-        results, skip = FlagImageStep((profile.flag,)).evaluate(metrics)
-    except CppipeError as error:
-        return ImageQualityReport(
-            image_id, Status.REVIEW, metrics, {}, (Reason("uncalibrated", str(error)),)
         )
-
-    failed = {name: bool(value) for name, value in results.items()}
-    reasons = (
-        *degenerate,
-        *(
-            Reason("calibrated", f"{name} failed its configured bound")
-            for name, value in failed.items()
-            if value
-        ),
+    status, metrics, failed, reasons = _native.assess_quality(
+        channels,
+        json.dumps({"blur_scale": profile.blur_scale, "flag": asdict(profile.flag)}),
     )
-    status = (
-        Status.FAIL if (skip or any(failed.values()) or degenerate) else Status.PASS
+    return ImageQualityReport(
+        image_id,
+        Status[status.upper()],
+        metrics,
+        failed,
+        tuple(Reason(*reason) for reason in reasons),
     )
-    return ImageQualityReport(image_id, status, metrics, failed, reasons)
 
 
 @dataclass(frozen=True)

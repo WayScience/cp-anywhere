@@ -42,7 +42,6 @@ import hashlib
 import html
 import json
 import math
-import random
 import time
 import warnings
 from collections.abc import Mapping
@@ -85,8 +84,106 @@ __all__ = [
     "SizeEvidence",
     "StainingAwarePipeline",
     "StarDistPipeline",
+    "apply_classical",
     "auto",
+    "auto_classical",
+    "capability_ladder",
+    "export_cppipe",
+    "search_classical",
 ]
+
+
+def _model_kwargs(pipelines: Sequence[str]) -> dict[str, bytes]:
+    """Packaged, checksum-pinned model bytes for the requested pipelines."""
+    models: dict[str, bytes] = {}
+    if "stardist" in pipelines:
+        models["stardist"] = _stardist_model_bytes()
+    if "instanseg" in pipelines:
+        models["instanseg_fcn"] = _instanseg_model_bytes(
+            "instanseg_fcn.onnx", _INSTANSEG_FCN_SHA256
+        )
+        models["instanseg_classifier"] = _instanseg_model_bytes(
+            "instanseg_pixel_classifier.onnx", _INSTANSEG_CLASSIFIER_SHA256
+        )
+    if "cellpose" in pipelines:
+        models["cellpose"] = _cellpose_model_bytes()
+    if "splinedist" in pipelines:
+        models["splinedist"] = _splinedist_model_bytes(
+            "splinedist.onnx", _SPLINEDIST_MODEL_SHA256
+        )
+        models["splinedist_phi"] = _splinedist_model_bytes(
+            "phi_basis.npy", _SPLINEDIST_PHI_SHA256
+        )
+    return models
+
+
+def auto_classical(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Run the portable AutoSegment workflow with a JSON-compatible request.
+
+    The request supplies flattened image planes and a calibrated quality
+    profile. The result includes the selected configuration, size evidence,
+    evaluation records, and masks. This API also runs in Rust and WASM.
+    Pretrained pipelines use the models packaged with cp-anywhere.
+    """
+    payload = dict(request)
+    seed = payload.get("seed")
+    if isinstance(seed, int):
+        payload["seed"] = {"negative": seed < 0, "words": _seed_words(seed)}
+    result: dict[str, Any] = json.loads(
+        _native.auto_classical(
+            json.dumps(payload, allow_nan=False),
+            **_model_kwargs(payload.get("pipelines", ("classical",))),
+        )
+    )
+    return result
+
+
+def apply_classical(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Apply the saved configuration from :func:`auto_classical` to new fields."""
+    pipeline = request["configuration"]["pipeline_name"]
+    result: dict[str, Any] = json.loads(
+        _native.apply_classical(
+            json.dumps(dict(request), allow_nan=False), **_model_kwargs((pipeline,))
+        )
+    )
+    return result
+
+
+def export_cppipe(configuration: Mapping[str, Any]) -> str:
+    """Write a seeded selection's settings into a copy of its `.cppipe` text.
+
+    ``configuration`` is the ``configuration`` entry of an
+    :func:`auto_classical` result that was given a ``cppipe`` request.
+    """
+    text: str = _native.export_cppipe(json.dumps(dict(configuration), allow_nan=False))
+    return text
+
+
+def capability_ladder(request: Mapping[str, Any]) -> dict[str, dict[str, float]]:
+    """Score a saved classical selection after each cumulative policy change.
+
+    The request has ``fields`` with reference labels, the saved
+    ``configuration``, ``nuclei_size_range_px``, and ``threshold_overrides``.
+    The stages are ``autoseg``, ``border``, ``size`` and ``threshold``.
+    """
+    scores: dict[str, dict[str, float]] = json.loads(
+        _native.capability_ladder(json.dumps(dict(request), allow_nan=False))
+    )
+    return scores
+
+
+def search_classical(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Search explicit classical settings with the shared Rust/WASM engine.
+
+    Pass fields with flattened row-major images and optional reference labels,
+    plus ``primary_candidates`` and ``cell_candidates`` lists. Include
+    ``quality`` to run the image-quality gate before splitting the fields.
+    Unlike ``auto``, this function does not generate candidate settings.
+    """
+    result: dict[str, Any] = json.loads(
+        _native.search_classical(json.dumps(dict(request), allow_nan=False))
+    )
+    return result
 
 
 def _cp_anywhere_version() -> str:
@@ -1043,15 +1140,19 @@ def _hard_constraint_failures(
     return failures
 
 
+def _seed_words(seed: int) -> list[int]:
+    """Return an integer's magnitude in little-endian 32-bit words."""
+    magnitude = abs(int(seed))
+    return [
+        (magnitude >> shift) & 0xFFFF_FFFF
+        for shift in range(0, magnitude.bit_length(), 32)
+    ]
+
+
 def _sample_parameters(seed: int, space: ParameterSpace) -> dict[str, Parameter]:
-    rng = random.Random(seed)
-    categorical_rng = random.Random(seed)
-    sampled: dict[str, Parameter] = {}
-    for name, values in sorted(space.items()):
-        if isinstance(values[0], (str, bool)):
-            sampled[name] = categorical_rng.choice(values)
-        else:
-            sampled[name] = rng.uniform(float(values[0]), float(values[1]))
+    sampled: dict[str, Parameter] = json.loads(
+        _native.sample_parameters(json.dumps(dict(space)), _seed_words(seed))
+    )
     return sampled
 
 

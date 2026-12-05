@@ -1,70 +1,7 @@
 //! Standalone CellProfiler 4.2.8 IdentifyPrimaryObjects declumping.
 //! No Python, filesystem, or external-crate dependency.
 
-/// Legacy `numpy.random.RandomState` MT19937 generator, matching
-/// `numpy.random.seed(0); numpy.random.uniform(0, 0.001, shape)` bit
-/// for bit. CellProfiler's Shape unclump method reseeds the GLOBAL
-/// legacy numpy RNG with a fixed seed (0) before jittering the
-/// distance transform (`numpy.random.seed(0); ... += numpy.random.uniform(...)`),
-/// so a from-scratch, standalone generator is the only way to
-/// reproduce that jitter exactly (no external crate dependency is
-/// allowed in this crate). Only the plain-integer-seed path is
-/// implemented (`mt19937_seed`'s Knuth scalar seeding) -- the
-/// alternate `init_by_array` seeding path is for array/SeedSequence
-/// seeds, which CellProfiler's own `numpy.random.seed(0)` call never
-/// takes.
-struct Mt19937 {
-    key: [u32; 624],
-    pos: usize,
-}
-impl Mt19937 {
-    fn seed(seed: u32) -> Self {
-        let mut key = [0u32; 624];
-        let mut s = seed;
-        for (pos, slot) in key.iter_mut().enumerate() {
-            *slot = s;
-            s = 1812433253u32
-                .wrapping_mul(s ^ (s >> 30))
-                .wrapping_add(pos as u32 + 1);
-        }
-        Mt19937 { key, pos: 624 }
-    }
-    fn gen(&mut self) {
-        const M: usize = 397;
-        const MATRIX_A: u32 = 0x9908b0df;
-        const UPPER_MASK: u32 = 0x8000_0000;
-        const LOWER_MASK: u32 = 0x7fff_ffff;
-        for i in 0..624 {
-            let y = (self.key[i] & UPPER_MASK) | (self.key[(i + 1) % 624] & LOWER_MASK);
-            let mag = if y & 1 != 0 { MATRIX_A } else { 0 };
-            self.key[i] = self.key[(i + M) % 624] ^ (y >> 1) ^ mag;
-        }
-        self.pos = 0;
-    }
-    fn next_u32(&mut self) -> u32 {
-        if self.pos == 624 {
-            self.gen();
-        }
-        let mut y = self.key[self.pos];
-        self.pos += 1;
-        y ^= y >> 11;
-        y ^= (y << 7) & 0x9d2c5680;
-        y ^= (y << 15) & 0xefc60000;
-        y ^= y >> 18;
-        y
-    }
-    fn next_double(&mut self) -> f64 {
-        let a = (self.next_u32() >> 5) as f64;
-        let b = (self.next_u32() >> 6) as f64;
-        (a * 67108864.0 + b) / 9007199254740992.0
-    }
-    /// `numpy.random.uniform(low, high, n)`.
-    fn uniform(&mut self, low: f64, high: f64, n: usize) -> Vec<f64> {
-        (0..n)
-            .map(|_| low + (high - low) * self.next_double())
-            .collect()
-    }
-}
+use crate::mt19937::Mt19937;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnclumpMethod {
@@ -286,10 +223,12 @@ fn smooth(image: &[f64], mask: &[bool], w: usize, h: usize, size: f64, float32: 
     let sigma = size / 2.35;
     let radius = ((size / 2.0) as usize).max(1);
     let mut weights = Vec::with_capacity(radius + 1);
+    // An ulp in the kernel can change the order of near-equal maxima.
+    // Use the same exponential on native and WASM instead of platform libm.
     for r in 0..=radius {
         weights.push(
             1.0 / (2.0 * std::f64::consts::PI).sqrt() / sigma
-                * (-0.5 * (r as f64).powi(2) / sigma.powi(2)).exp(),
+                * libm::exp(-0.5 * (r as f64).powi(2) / sigma.powi(2)),
         );
     }
     let convolve = |src: &[f64], axis: usize, is_image: bool| {

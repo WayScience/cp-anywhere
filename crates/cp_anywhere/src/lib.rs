@@ -6,13 +6,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_LABEL: u32 = 1_000_000;
 
-#[cfg(not(target_family = "wasm"))]
+pub mod autosegment;
 pub mod batch;
+pub mod clock;
 pub mod colocalization;
 pub mod granularity;
 pub mod illumination;
 pub mod image_quality;
 pub mod intensity_distribution;
+pub mod metrics;
+mod mt19937;
 mod neighbors_distance;
 pub mod outline_overlay;
 #[cfg(feature = "pipeline")]

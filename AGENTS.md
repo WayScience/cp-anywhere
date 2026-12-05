@@ -43,5 +43,14 @@ This repository includes local agent guidance in `.agents/skills/`.
 
 ## Scope expectations
 
+- Cross-compatibility tenet: every segmentation/measurement capability ships to
+  all three surfaces -- Python, Rust core, and npm/WASM -- or is documented as
+  an explicit, named exception next to the API. Prefer implementing in the
+  Rust core and wrapping for all three over adding Python-only paths; browser
+  platform limits (e.g. no direct file writes) are exceptions to call out, not
+  silent gaps. Verify with `cargo check -p cp-anywhere-wasm --target wasm32-unknown-unknown`, `pre-commit run ty`, and the
+  Python/native/Chromium `.cppipe` parity harness.
+
 - These instructions are project-local.
+
 - If team standards evolve, update these files in-place.

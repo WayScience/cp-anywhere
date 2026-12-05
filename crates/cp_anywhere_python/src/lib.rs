@@ -5,6 +5,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
+mod autosegment_docs;
 #[cfg(feature = "cellpose-model")]
 mod cellpose;
 mod image_quality;
@@ -15,6 +16,197 @@ mod outline_overlay;
 mod splinedist;
 #[cfg(feature = "stardist-model")]
 mod stardist;
+
+/// Label metrics, wrapped for NumPy arrays: the arrays are validated in
+/// Python and passed as contiguous `uint32`; see `cp_anywhere.metrics`.
+#[pyfunction]
+#[pyo3(signature = (predicted, reference, iou_threshold=0.5))]
+fn instance_f1<'py>(
+    predicted: PyReadonlyArrayDyn<'py, u64>,
+    reference: PyReadonlyArrayDyn<'py, u64>,
+    iou_threshold: f64,
+) -> PyResult<f64> {
+    let predicted = predicted
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("predicted must be C-contiguous"))?;
+    let reference = reference
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("reference must be C-contiguous"))?;
+    Ok(cp_anywhere::metrics::instance_f1(
+        predicted,
+        reference,
+        iou_threshold,
+    ))
+}
+
+#[pyfunction]
+fn foreground_dice<'py>(
+    predicted: PyReadonlyArrayDyn<'py, u64>,
+    reference: PyReadonlyArrayDyn<'py, u64>,
+) -> PyResult<f64> {
+    let predicted = predicted
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("predicted must be C-contiguous"))?;
+    let reference = reference
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("reference must be C-contiguous"))?;
+    Ok(cp_anywhere::metrics::foreground_dice(predicted, reference))
+}
+
+/// Model bytes for the pretrained AutoSegment pipelines. Python passes the
+/// packaged files; each one is checked against its pin in Rust.
+#[derive(Default)]
+struct ModelBytes {
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+}
+
+impl ModelBytes {
+    fn view(&self) -> cp_anywhere::autosegment::PretrainedModels<'_> {
+        cp_anywhere::autosegment::PretrainedModels {
+            stardist: self.stardist.as_deref(),
+            instanseg_fcn: self.instanseg_fcn.as_deref(),
+            instanseg_classifier: self.instanseg_classifier.as_deref(),
+            cellpose: self.cellpose.as_deref(),
+            splinedist: self.splinedist.as_deref(),
+            splinedist_phi: self.splinedist_phi.as_deref(),
+        }
+    }
+}
+
+#[pyfunction]
+#[pyo3(signature = (request_json, stardist=None, instanseg_fcn=None, instanseg_classifier=None, cellpose=None, splinedist=None, splinedist_phi=None))]
+#[allow(clippy::too_many_arguments)]
+fn apply_classical(
+    py: Python<'_>,
+    request_json: String,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> PyResult<String> {
+    let models = ModelBytes {
+        stardist,
+        instanseg_fcn,
+        instanseg_classifier,
+        cellpose,
+        splinedist,
+        splinedist_phi,
+    };
+    py.detach(move || {
+        cp_anywhere::autosegment::apply_json_with_models(&request_json, &models.view())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (request_json, stardist=None, instanseg_fcn=None, instanseg_classifier=None, cellpose=None, splinedist=None, splinedist_phi=None))]
+#[allow(clippy::too_many_arguments)]
+fn auto_classical(
+    py: Python<'_>,
+    request_json: String,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> PyResult<String> {
+    let models = ModelBytes {
+        stardist,
+        instanseg_fcn,
+        instanseg_classifier,
+        cellpose,
+        splinedist,
+        splinedist_phi,
+    };
+    py.detach(move || {
+        cp_anywhere::autosegment::auto_json_with_models(&request_json, &models.view())
+    })
+    .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (request_json, stardist=None, instanseg_fcn=None, instanseg_classifier=None, cellpose=None, splinedist=None, splinedist_phi=None))]
+#[allow(clippy::too_many_arguments)]
+fn plan_classical(
+    py: Python<'_>,
+    request_json: String,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> PyResult<String> {
+    let models = ModelBytes {
+        stardist,
+        instanseg_fcn,
+        instanseg_classifier,
+        cellpose,
+        splinedist,
+        splinedist_phi,
+    };
+    py.detach(move || cp_anywhere::autosegment::plan::plan_json(&request_json, &models.view()))
+        .map_err(|message| {
+            match message.strip_prefix(cp_anywhere::autosegment::plan::NOT_IMPLEMENTED) {
+                Some(rest) => pyo3::exceptions::PyNotImplementedError::new_err(rest.to_owned()),
+                None => PyValueError::new_err(message),
+            }
+        })
+}
+
+#[pyfunction]
+fn search_classical(py: Python<'_>, request_json: String) -> PyResult<String> {
+    py.detach(move || cp_anywhere::autosegment::search_json(&request_json))
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn sample_parameters(space_json: &str, seed_words: Vec<u32>) -> PyResult<String> {
+    cp_anywhere::autosegment::sample_parameters_json(space_json, &seed_words)
+        .map_err(PyValueError::new_err)
+}
+
+/// Run the native evaluation kernel on one sampled candidate.
+#[pyfunction]
+#[pyo3(signature = (pixels, rows, cols, config_json, typical_diameter_px=None))]
+fn evaluate_candidate<'py>(
+    py: Python<'py>,
+    pixels: PyReadonlyArrayDyn<'py, f64>,
+    rows: usize,
+    cols: usize,
+    config_json: &str,
+    typical_diameter_px: Option<f64>,
+) -> PyResult<Bound<'py, PyDict>> {
+    let pixels = pixels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("pixels must be C-contiguous"))?;
+    let params: cp_anywhere::segmentation::ConfigParams = serde_json::from_str(config_json)
+        .map_err(|error| PyValueError::new_err(format!("invalid config_json: {error}")))?;
+    let outcome = cp_anywhere::autosegment::evaluate_candidate(
+        pixels,
+        rows,
+        cols,
+        &params,
+        typical_diameter_px,
+    )
+    .map_err(PyValueError::new_err)?;
+    let result = PyDict::new(py);
+    result.set_item("score", outcome.score)?;
+    let labels = PyArray1::from_vec(py, outcome.labels);
+    result.set_item("labels", labels)?;
+    result.set_item("object_count", outcome.object_count)?;
+    result.set_item("median_diameter_px", outcome.median_diameter_px)?;
+    result.set_item("failures", outcome.failures)?;
+    Ok(result)
+}
 
 #[allow(clippy::too_many_arguments)]
 #[pyfunction]
@@ -1048,6 +1240,16 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     module.add_function(wrap_pyfunction!(measure, module)?)?;
     module.add_function(wrap_pyfunction!(evaluate_thresholds, module)?)?;
+    module.add_function(wrap_pyfunction!(instance_f1, module)?)?;
+    module.add_function(wrap_pyfunction!(foreground_dice, module)?)?;
+    module.add_function(wrap_pyfunction!(evaluate_candidate, module)?)?;
+    module.add_function(wrap_pyfunction!(search_classical, module)?)?;
+    module.add_function(wrap_pyfunction!(auto_classical, module)?)?;
+    module.add_function(wrap_pyfunction!(plan_classical, module)?)?;
+    module.add_function(wrap_pyfunction!(apply_classical, module)?)?;
+    autosegment_docs::register(module)?;
+    module.add_function(wrap_pyfunction!(sample_parameters, module)?)?;
+    module.add_function(wrap_pyfunction!(image_quality::assess_quality, module)?)?;
     module.add_function(wrap_pyfunction!(identify_primary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(estimate_object_diameter, module)?)?;
     module.add_function(wrap_pyfunction!(identify_secondary_objects, module)?)?;

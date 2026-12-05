@@ -13,6 +13,7 @@
 //! surface via `cp_anywhere::segmentation::build_config` (not a separate,
 //! driftable reimplementation of the threshold/declump string mapping).
 
+mod autosegment_docs;
 mod cppipe;
 mod illumination;
 
@@ -555,6 +556,156 @@ pub fn evaluate_thresholds(
 /// typed arrays (the bulk numeric data); `config_json` is a JSON object
 /// carrying the many optional settings, matching `measureJson`'s own
 /// "typed arrays for bulk data, JSON for small/sparse config" split.
+/// `evaluateCandidate(pixels, rows, cols, configJson, typical)`: run the
+/// native primary-object engine on one candidate and return its score,
+/// labels (flat row-major), object count, median diameter in pixels, and
+/// hard-constraint failures as JSON.
+#[wasm_bindgen(js_name = evaluateCandidate)]
+pub fn evaluate_candidate(
+    pixels: Vec<f64>,
+    rows: usize,
+    cols: usize,
+    config_json: &str,
+    typical_diameter_px: Option<f64>,
+) -> Result<String, JsValue> {
+    let params: cp_anywhere::segmentation::ConfigParams = parse_config(config_json)?;
+    let outcome = cp_anywhere::autosegment::evaluate_candidate(
+        &pixels,
+        rows,
+        cols,
+        &params,
+        typical_diameter_px,
+    )
+    .map_err(|error| JsValue::from_str(&error))?;
+    serde_json::to_string(&serde_json::json!({
+        "score": outcome.score,
+        "labels": outcome.labels,
+        "objectCount": outcome.object_count,
+        "medianDiameterPx": outcome.median_diameter_px,
+        "failures": outcome.failures,
+    }))
+    .map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// Select explicit classical nuclei and cell settings from a JSON request.
+#[wasm_bindgen(js_name = searchClassical)]
+pub fn search_classical(request_json: &str) -> Result<String, JsValue> {
+    cp_anywhere::autosegment::search_json(request_json).map_err(|error| JsValue::from_str(&error))
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = performance, js_name = now)]
+    fn performance_now() -> f64;
+}
+
+/// Give the shared workflow a clock; `std::time::Instant` panics here.
+fn use_browser_clock() {
+    cp_anywhere::clock::set_clock(|| performance_now() / 1000.0);
+}
+
+/// Automatically screen, tune, and run segmentation pipelines. Pass the
+/// pinned ONNX bytes for any pretrained pipeline in the request.
+#[wasm_bindgen(js_name = autoClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn auto_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    use_browser_clock();
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::auto_json_with_models(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Map channel roles onto targets, run AutoSegment, and record the plan.
+/// Pass the package version and the UTC record time in the request.
+#[wasm_bindgen(js_name = planClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn plan_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    use_browser_clock();
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::plan::plan_json(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Apply a saved configuration to new fields without searching.
+#[wasm_bindgen(js_name = applyClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn apply_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::apply_json_with_models(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Sample named numeric ranges and categorical lists using an integer seed
+/// supplied as its unsigned little-endian 32-bit words.
+#[wasm_bindgen(js_name = sampleAutoSegmentParameters)]
+pub fn sample_autosegment_parameters(
+    space_json: &str,
+    seed_words: &[u32],
+) -> Result<String, JsValue> {
+    cp_anywhere::autosegment::sample_parameters_json(space_json, seed_words)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// `instanceF1(predicted, reference, iouThreshold)`: the one-to-one
+/// instance F1 from `cp_anywhere::metrics`, flattened row-major label
+/// arrays, inclusive IoU threshold. Empty-vs-empty is 1.
+#[wasm_bindgen(js_name = instanceF1)]
+pub fn instance_f1(predicted: Vec<u64>, reference: Vec<u64>, iou_threshold: f64) -> f64 {
+    cp_anywhere::metrics::instance_f1(&predicted, &reference, iou_threshold)
+}
+
+/// `foregroundDice(predicted, reference)`: foreground Dice from
+/// `cp_anywhere::metrics`.
+#[wasm_bindgen(js_name = foregroundDice)]
+pub fn foreground_dice(predicted: Vec<u64>, reference: Vec<u64>) -> f64 {
+    cp_anywhere::metrics::foreground_dice(&predicted, &reference)
+}
+
 #[wasm_bindgen(js_name = identifyPrimaryObjects)]
 pub fn identify_primary_objects(
     pixels: Vec<f64>,
