@@ -154,29 +154,7 @@ pub fn measure(
             result.get_mut(&format!("AreaShape_{name}")).unwrap()[label as usize - 1] = value;
         };
         if calculate_advanced {
-            let min_row = pixels.iter().map(|p| p.row).fold(f64::INFINITY, f64::min);
-            let min_col = pixels.iter().map(|p| p.col).fold(f64::INFINITY, f64::min);
-            let raw = moments(
-                pixels,
-                Point {
-                    row: min_row,
-                    col: min_col,
-                },
-            );
-            let center = Point {
-                row: raw[1][0] / raw[0][0],
-                col: raw[0][1] / raw[0][0],
-            };
-            // Subtract the bbox origin before subtracting the local centroid,
-            // just as regionprops does; translating the centroid first loses bits.
-            let local: Vec<Point> = pixels
-                .iter()
-                .map(|p| Point {
-                    row: p.row - min_row,
-                    col: p.col - min_col,
-                })
-                .collect();
-            let central = moments(&local, center);
+            let (raw, central) = regionprops_moments(pixels);
             let mut normalized = [[f64::NAN; 4]; 4];
             for i in 0..4 {
                 for j in 0..4 {
@@ -255,6 +233,51 @@ fn dot_blocks(length: usize) -> impl Iterator<Item = std::ops::Range<usize>> {
         start += width;
         Some(block)
     })
+}
+
+/// Raw and central moments of one object as skimage's `regionprops` computes
+/// them, in the order and rounding of the pinned NumPy: raw moments about the
+/// bounding-box corner, the centroid from those, then moments of the local
+/// pixels about that centroid. `[i][j]` is the row power `i`, column power `j`.
+/// `size_shape` takes its inertia tensor from here, so the near-zero
+/// off-diagonal term, whose sign sets the orientation of symmetric objects,
+/// matches CellProfiler.
+fn regionprops_moments(pixels: &[Point]) -> ([[f64; 4]; 4], [[f64; 4]; 4]) {
+    let min_row = pixels.iter().map(|p| p.row).fold(f64::INFINITY, f64::min);
+    let min_col = pixels.iter().map(|p| p.col).fold(f64::INFINITY, f64::min);
+    let raw = moments(
+        pixels,
+        Point {
+            row: min_row,
+            col: min_col,
+        },
+    );
+    let center = Point {
+        row: raw[1][0] / raw[0][0],
+        col: raw[0][1] / raw[0][0],
+    };
+    // Subtract the bbox origin before subtracting the local centroid, just as
+    // regionprops does; translating the centroid first loses bits.
+    let local: Vec<Point> = pixels
+        .iter()
+        .map(|p| Point {
+            row: p.row - min_row,
+            col: p.col - min_col,
+        })
+        .collect();
+    (raw, moments(&local, center))
+}
+
+/// [`regionprops_moments`] for `(row, column)` pixels in row-major order.
+pub(crate) fn regionprops_moments_of(pixels: &[(usize, usize)]) -> ([[f64; 4]; 4], [[f64; 4]; 4]) {
+    let points: Vec<Point> = pixels
+        .iter()
+        .map(|&(row, col)| Point {
+            row: row as f64,
+            col: col as f64,
+        })
+        .collect();
+    regionprops_moments(&points)
 }
 
 // Sum rows first, then columns, as skimage's two matrix products do. Points

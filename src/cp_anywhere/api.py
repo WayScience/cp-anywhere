@@ -945,8 +945,9 @@ def measure(
     ``size_shape_calculate_zernikes=True`` adds 30 Zernike columns to the
     25 standard columns; ``size_shape_calculate_advanced=True`` adds 53
     moment/inertia columns. Shape measurements ignore the image mask and
-    require consecutive object IDs starting at 1. Sparse shape labels and
-    3D shape requests raise errors, not misaligned or substitute columns.
+    keep every value in the row of its own object ID: IDs with no pixels are
+    NaN, and no row is shifted. 3D shape requests raise errors, not
+    substitute columns.
 
     ``neighbors_scopes`` selects which object set(s) ``MeasureObjectNeighbors``
     runs against itself. Defaults to ``("Cells",)`` when the

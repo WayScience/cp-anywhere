@@ -207,10 +207,11 @@ Rust core, native Python, and WASM. Each imported module's flags apply
 only to its own requested object sets; columns are merged with other
 measurements without sharing flags across compartments.
 
-3D shape measurement is an explicit gap. The integrated API also
-rejects sparse label IDs because the reference packs different shape
-columns inconsistently. It never silently renumbers input objects or
-returns misaligned export rows. See `docs/size-shape.md` for the API,
+3D shape measurement is an explicit gap. For sparse label IDs the
+reference packs different shape columns inconsistently, so the integrated
+API does not copy it: each object's values go in the row of its own ID and
+IDs with no pixels are NaN. It never shifts a row or renumbers the output
+objects. See `docs/size-shape.md` for the API,
 nonfinite-value rules, and native/browser reproduction commands.
 
 ## `MeasureGranularity`: settings mapping and limits
@@ -345,7 +346,13 @@ own real-reference fixtures and its settings translated by
   `get_image_pairs()`. The port shares one `costes_scale_max` across
   every pair in a call (real CP resolves per-pair via `get_scale`);
   pass the largest bit-depth scale when your images differ. 3D is an
-  explicit gap.
+  explicit gap. Float32 images follow NumPy's float32 rules for the
+  whole-image sums, products, comparisons and the Costes line, checked
+  against CellProfiler on real BBBC007 crops
+  (`fixtures/colocalization_float32/`). The one exception is the
+  whole-image `Slope`: CellProfiler solves it with a float32 LAPACK
+  routine (relative error up to about 3e-3 on real fields), while this port
+  returns the exact float64 solution.
 
 One shared behavior all measurement modules depend on: `Pipeline.run()`
 hands every measurement the same pixel data real CellProfiler's

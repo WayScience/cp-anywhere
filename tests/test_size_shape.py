@@ -10,6 +10,8 @@ from cp_anywhere import load_pipeline, measure
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/size_shape"
 CASES = sorted(FIXTURES.glob("*.json"))
+# scikit-image 0.21.0 `orientation * 180 / pi` for the 4x4 object tested below.
+REGIONPROPS_ORIENTATION = -89.99999999999999
 
 
 def _optional(name: str) -> str:
@@ -84,15 +86,65 @@ def test_real_size_shape_pipeline_settings_are_runnable(path: Path) -> None:
         )
 
 
-def test_sparse_shape_labels_raise_instead_of_misaligning_export_rows() -> None:
-    labels = np.zeros((4, 4), dtype=np.uint32)
-    labels[1:3, 1:3] = 2
-    with pytest.raises(ValueError, match="consecutive"):
-        measure(
-            {"DNA": np.zeros(labels.shape)},
-            {"Cells": labels},
-            families=["object_size_shape"],
-        )
+def _shape_columns(labels: np.ndarray) -> dict[str, np.ndarray]:
+    result = measure(
+        {"DNA": np.zeros(labels.shape)},
+        {"Cells": labels},
+        families=["object_size_shape"],
+        size_shape_calculate_advanced=True,
+    )
+    return {name: np.asarray(v) for name, v in result.features["Cells"].items()}
+
+
+def test_sparse_shape_labels_keep_every_value_at_its_own_object_id() -> None:
+    """Gapped IDs measure like the same objects renumbered, placed by ID.
+
+    The reference packs some columns by present object and others by ID, so
+    its columns do not line up when IDs have gaps. Here each object keeps its
+    own row, and IDs with no pixels are NaN.
+    """
+    dense = np.zeros((14, 16), dtype=np.uint32)
+    dense[1:5, 1:6] = 1
+    dense[7:12, 2:5] = 2
+    dense[2:9, 9:15] = 3
+    sparse = dense.copy()
+    for old, new in {1: 2, 2: 5, 3: 6}.items():
+        sparse[dense == old] = new
+    expected = _shape_columns(dense)
+    actual = _shape_columns(sparse)
+    assert actual.keys() == expected.keys()
+    present = [1, 4, 5]  # zero-based positions of IDs 2, 5 and 6
+    gaps = [0, 2, 3]
+    for name, values in actual.items():
+        assert values.shape == (6,), name
+        np.testing.assert_array_equal(values[present], expected[name], err_msg=name)
+        assert np.isnan(values[gaps]).all(), name
+    result = measure(
+        {"DNA": np.zeros(sparse.shape)},
+        {"Cells": sparse},
+        families=["object_size_shape"],
+    )
+    assert result.object_ids["Cells"].tolist() == [1, 2, 3, 4, 5, 6]
+    assert len(result.rows()) > 0
+
+
+def test_orientation_sign_of_a_symmetric_object_matches_regionprops() -> None:
+    """Its off-diagonal inertia term is a rounding residue of about 8e-18.
+
+    The residue is positive, so skimage's `atan2` returns just under -pi/2.
+    A plain sequential sum made it negative and gave +90. The expected value
+    is `regionprops(...).orientation * 180 / pi` from scikit-image 0.21.0
+    (the object in BBBC007 field A9-A9-p9, label 74).
+    """
+    labels = np.zeros((6, 7), dtype=np.uint32)
+    labels[1:5, 1:5] = [[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1], [0, 1, 1, 0]]
+    result = measure(
+        {"DNA": np.zeros(labels.shape)},
+        {"Cells": labels},
+        families=["object_size_shape"],
+    )
+    orientation = np.asarray(result.features["Cells"]["AreaShape_Orientation"])
+    assert orientation[0] == REGIONPROPS_ORIENTATION
 
 
 def test_3d_shape_request_reports_the_explicit_gap() -> None:
