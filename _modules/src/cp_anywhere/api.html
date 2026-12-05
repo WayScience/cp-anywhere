@@ -1365,8 +1365,9 @@
 <span class="sd">    ``size_shape_calculate_zernikes=True`` adds 30 Zernike columns to the</span>
 <span class="sd">    25 standard columns; ``size_shape_calculate_advanced=True`` adds 53</span>
 <span class="sd">    moment/inertia columns. Shape measurements ignore the image mask and</span>
-<span class="sd">    require consecutive object IDs starting at 1. Sparse shape labels and</span>
-<span class="sd">    3D shape requests raise errors, not misaligned or substitute columns.</span>
+<span class="sd">    keep every value in the row of its own object ID: IDs with no pixels are</span>
+<span class="sd">    NaN, and no row is shifted. 3D shape requests raise errors, not</span>
+<span class="sd">    substitute columns.</span>
 
 <span class="sd">    ``neighbors_scopes`` selects which object set(s) ``MeasureObjectNeighbors``</span>
 <span class="sd">    runs against itself. Defaults to ``(&quot;Cells&quot;,)`` when the</span>

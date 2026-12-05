@@ -678,8 +678,9 @@ strided arrays are converted once. Do not mutate inputs during this call.</p>
 <code class="docutils literal notranslate"><span class="pre">size_shape_calculate_zernikes=True</span></code> adds 30 Zernike columns to the
 25 standard columns; <code class="docutils literal notranslate"><span class="pre">size_shape_calculate_advanced=True</span></code> adds 53
 moment/inertia columns. Shape measurements ignore the image mask and
-require consecutive object IDs starting at 1. Sparse shape labels and
-3D shape requests raise errors, not misaligned or substitute columns.</p>
+keep every value in the row of its own object ID: IDs with no pixels are
+NaN, and no row is shifted. 3D shape requests raise errors, not
+substitute columns.</p>
 <p><code class="docutils literal notranslate"><span class="pre">neighbors_scopes</span></code> selects which object set(s) <code class="docutils literal notranslate"><span class="pre">MeasureObjectNeighbors</span></code>
 runs against itself. Defaults to <code class="docutils literal notranslate"><span class="pre">(&quot;Cells&quot;,)</span></code> when the
 <code class="docutils literal notranslate"><span class="pre">&quot;neighbors&quot;</span></code> family is selected and <code class="docutils literal notranslate"><span class="pre">neighbors_scopes</span></code> is omitted,

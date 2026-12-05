@@ -632,6 +632,17 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#id4">Known limitations</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="project-docs.html#speed-compared-with-cellprofiler">Speed compared with CellProfiler</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#what-is-timed">What is timed</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#output-is-checked-first">Output is checked first</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#results">Results</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#output-check">Output check</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#fresh-process">Fresh process</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#data">Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id5">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#limits">Limits</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#release-process">Release process</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#what-publishes-where-and-how">What publishes where, and how</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#one-time-setup-must-be-done-once-outside-this-repo-before-the-first-release">One-time setup (must be done once, outside this repo, before the first release)</a></li>
@@ -644,7 +655,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#declared-feature-inventory">Declared feature inventory</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#cross-target-parity-status">Cross-target parity status</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#m5-task-checklist-against-the-plan">M5 task checklist against the plan</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id5">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id6">Reproduce</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#segmentation-coverage-dashboard">Segmentation coverage dashboard</a><ul>
@@ -652,7 +663,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#cross-target-verification-status">Cross-target verification status</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#threshold-degeneracy-diagnostics">Threshold degeneracy diagnostics</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#chaining-into-measurement">Chaining into measurement</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id6">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id7">Reproduce</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#out-of-range-intensity-warnings">Out-of-range intensity warnings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#object-size-as-an-input">Object size as an input</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="project-docs.html#size-in-micrometers-across-pyramid-levels">Size in micrometers, across pyramid levels</a></li>
@@ -664,14 +675,14 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#size-and-shape-measurements">Size and shape measurements</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#columns-and-settings">Columns and settings</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#limits">Limits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id8">Limits</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#verification">Verification</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#granularity">Granularity</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#algorithm">Algorithm</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id7">Limits</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id8">Verification</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id9">Limits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id10">Verification</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#cellprofiler-pipeline-cppipe-import">CellProfiler pipeline (<code class="docutils literal notranslate"><span class="pre">.cppipe</span></code>) import</a></li>
@@ -681,7 +692,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#nightly-github-workflows-nightly-full-parity-yml">Nightly (<code class="docutils literal notranslate"><span class="pre">.github/workflows/nightly-full-parity.yml</span></code>)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#weekly-github-workflows-benchmark-yml">Weekly (<code class="docutils literal notranslate"><span class="pre">.github/workflows/benchmark.yml</span></code>)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#on-release-github-workflows-publish-yml">On release (<code class="docutils literal notranslate"><span class="pre">.github/workflows/publish-*.yml</span></code>)</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id9">Known gaps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id11">Known gaps</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html#autosegment-image-quality-pipeline-selection-and-reporting">AutoSegment: image quality, pipeline selection, and reporting</a><ul>
@@ -691,7 +702,7 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#fit-to-reference-labels">Fit to reference labels</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#seed-and-export-cellprofiler-settings">Seed and export CellProfiler settings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#uneven-nuclear-staining">Uneven nuclear staining</a></li>
-<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id10">Object size</a></li>
+<li class="toctree-l2"><a class="reference internal" href="project-docs.html#id12">Object size</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-stardist-m2-nuclei-candidate">The StarDist (M2) nuclei candidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-instanseg-nuclei-candidate">The InstanSeg nuclei candidate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="project-docs.html#the-splinedist-nuclei-candidate">The SplineDist nuclei candidate</a></li>

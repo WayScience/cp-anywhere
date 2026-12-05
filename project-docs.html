@@ -2138,6 +2138,331 @@ real scheduled GitHub Actions run.</p></li>
 </ul>
 </section>
 </section>
+<section id="speed-compared-with-cellprofiler">
+<h1>Speed compared with CellProfiler<a class="headerlink" href="#speed-compared-with-cellprofiler" title="Link to this heading">#</a></h1>
+<p>This page compares cp-anywhere with original CellProfiler 4.2.8 on the same
+<code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> files and the same real images. Every number below comes from
+<code class="docutils literal notranslate"><span class="pre">benchmarks/reports/cellprofiler-speed.json</span></code>. A script writes the tables, and a
+test fails if the page and the report disagree.</p>
+<section id="what-is-timed">
+<h2>What is timed<a class="headerlink" href="#what-is-timed" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Work:</strong> one image set, from raw pixels to labels and measurements. It runs
+every module in the pipeline: primary, secondary and tertiary objects, then
+one family of measurements.</p></li>
+<li><p><strong>cp-anywhere side:</strong> <code class="docutils literal notranslate"><span class="pre">cp_anywhere.load_pipeline(...).run(images)</span></code>, the
+Python wheel with the Rust code, built in release mode.</p></li>
+<li><p><strong>CellProfiler side:</strong> CellProfiler’s own loader reads the same <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code>.
+Its modules run in order on the same pixels, in one warm Python process,
+headless, with no Java and no GUI. This is the fair case for CellProfiler.
+A normal run adds start-up and image loading time that is not counted here.</p></li>
+<li><p><strong>Order:</strong> CellProfiler runs first, then cp-anywhere. They never run at the
+same time.</p></li>
+<li><p><strong>Images:</strong> the grayscale DNA and actin fields of
+<a class="reference external" href="https://bbbc.broadinstitute.org/BBBC007">BBBC007</a> (CC0), downloaded once
+and checked against pinned SHA-256 hashes. No image data is stored in Git.</p></li>
+</ul>
+</section>
+<section id="output-is-checked-first">
+<h2>Output is checked first<a class="headerlink" href="#output-is-checked-first" title="Link to this heading">#</a></h2>
+<p>The script refuses to write a report if the object labels from the two engines
+differ for any image set. It also compares every measurement column that
+cp-anywhere writes with the CellProfiler column of the same name. CellProfiler
+writes extra bookkeeping columns (counts, locations, parents) that cp-anywhere
+does not claim. Those are counted in the report but not compared.</p>
+<p>Each column is compared twice. “Equal as written” compares the two columns
+exactly as each engine emits them. That is the strict parity measure. “Equal
+after lining up IDs” first puts both columns in object-ID order.</p>
+<p>The second number is higher because real fields have gaps in their object IDs,
+for example cytoplasm objects that have no pixels left. CellProfiler’s size and
+shape columns then do not line up with each other, and cp-anywhere does not
+copy that layout. Every present object has the same value in both engines, but
+the two column layouts are different. See <code class="docutils literal notranslate"><span class="pre">docs/size-shape.md</span></code>. Where the two
+numbers differ, the engines do not give identical files.</p>
+<p>A column that still differs is only called explained when the script shows why.
+The Zernike columns are explained by rerunning CellProfiler with one change.
+The Slope column is explained by comparing both engines with the exact answer.
+Both checks are in the report.</p>
+<!-- cellprofiler-speed:begin -->
+</section>
+<section id="results">
+<h2>Results<a class="headerlink" href="#results" title="Link to this heading">#</a></h2>
+<p>Machine: macOS-26.7.3-arm64-arm-64bit, 12 logical CPUs. CellProfiler 4.2.8 (commit <code class="docutils literal notranslate"><span class="pre">2df090ff281c</span></code>, Python 3.9.25). cp-anywhere 0.1.0 (Python 3.11.13, release build). Each time is the median of 5 timed runs after 1 warmup run, per image set, then the median over image sets.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Pipeline</p></th>
+<th class="head"><p>Image size (px)</p></th>
+<th class="head text-right"><p>Image sets</p></th>
+<th class="head text-right"><p>CellProfiler (s)</p></th>
+<th class="head text-right"><p>cp-anywhere (s)</p></th>
+<th class="head text-right"><p>Speedup (median)</p></th>
+<th class="head text-right"><p>Speedup (range)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Identify objects + object intensity</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.193</p></td>
+<td class="text-right"><p>0.050</p></td>
+<td class="text-right"><p>3.9x</p></td>
+<td class="text-right"><p>3.7x to 4.2x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>0.791</p></td>
+<td class="text-right"><p>0.240</p></td>
+<td class="text-right"><p>3.3x</p></td>
+<td class="text-right"><p>3.3x to 3.3x</p></td>
+</tr>
+<tr class="row-even"><td><p>+ size and shape (nuclei, cells)</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.622</p></td>
+<td class="text-right"><p>0.105</p></td>
+<td class="text-right"><p>5.9x</p></td>
+<td class="text-right"><p>5.4x to 7.1x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>2.469</p></td>
+<td class="text-right"><p>0.496</p></td>
+<td class="text-right"><p>5.0x</p></td>
+<td class="text-right"><p>4.9x to 5.0x</p></td>
+</tr>
+<tr class="row-even"><td><p>+ texture</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.258</p></td>
+<td class="text-right"><p>0.052</p></td>
+<td class="text-right"><p>5.0x</p></td>
+<td class="text-right"><p>4.7x to 5.5x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>0.956</p></td>
+<td class="text-right"><p>0.249</p></td>
+<td class="text-right"><p>3.8x</p></td>
+<td class="text-right"><p>3.8x to 3.9x</p></td>
+</tr>
+<tr class="row-even"><td><p>+ granularity</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.283</p></td>
+<td class="text-right"><p>0.151</p></td>
+<td class="text-right"><p>1.9x</p></td>
+<td class="text-right"><p>1.5x to 2.2x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>1.167</p></td>
+<td class="text-right"><p>0.810</p></td>
+<td class="text-right"><p>1.4x</p></td>
+<td class="text-right"><p>1.4x to 1.5x</p></td>
+</tr>
+<tr class="row-even"><td><p>+ colocalization</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.295</p></td>
+<td class="text-right"><p>0.086</p></td>
+<td class="text-right"><p>3.4x</p></td>
+<td class="text-right"><p>3.4x to 3.7x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>1.282</p></td>
+<td class="text-right"><p>0.415</p></td>
+<td class="text-right"><p>3.1x</p></td>
+<td class="text-right"><p>3.1x to 3.1x</p></td>
+</tr>
+<tr class="row-even"><td><p>+ intensity distribution</p></td>
+<td><p>400x400 / 450x450</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>0.329</p></td>
+<td class="text-right"><p>0.060</p></td>
+<td class="text-right"><p>5.4x</p></td>
+<td class="text-right"><p>5.1x to 5.8x</p></td>
+</tr>
+<tr class="row-odd"><td><p></p></td>
+<td><p>800x800 / 900x900</p></td>
+<td class="text-right"><p>2</p></td>
+<td class="text-right"><p>1.396</p></td>
+<td class="text-right"><p>0.287</p></td>
+<td class="text-right"><p>4.9x</p></td>
+<td class="text-right"><p>4.8x to 5.0x</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>cp-anywhere ran every image set in every pipeline.</p>
+<p>cp-anywhere was faster in every row.</p>
+<p>A mosaic joins four different fields from the same cohort into one larger image. It tests larger images with real texture. It is not a new microscope field.</p>
+</section>
+<section id="output-check">
+<h2>Output check<a class="headerlink" href="#output-check" title="Link to this heading">#</a></h2>
+<p>Before any time was kept, the object labels of every run were compared. 72 of 72 image sets gave identical labels for every object set from both engines.</p>
+<p>Every measurement column that cp-anywhere writes was also compared with the CellProfiler column of the same name, with the project tolerance (<code class="docutils literal notranslate"><span class="pre">rtol</span></code> 1e-09, <code class="docutils literal notranslate"><span class="pre">atol</span></code> 1e-10). A column counts as equal only if every object in every image set is within it:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Pipeline</p></th>
+<th class="head text-right"><p>Columns compared</p></th>
+<th class="head text-right"><p>Equal as written</p></th>
+<th class="head text-right"><p>Equal after lining up IDs</p></th>
+<th class="head text-right"><p>Extra columns in cp-anywhere</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Identify objects + object intensity</p></td>
+<td class="text-right"><p>252</p></td>
+<td class="text-right"><p>252</p></td>
+<td class="text-right"><p>252</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>+ size and shape (nuclei, cells)</p></td>
+<td class="text-right"><p>2508</p></td>
+<td class="text-right"><p>1698</p></td>
+<td class="text-right"><p>2478</p></td>
+<td class="text-right"><p>42</p></td>
+</tr>
+<tr class="row-even"><td><p>+ texture</p></td>
+<td class="text-right"><p>1500</p></td>
+<td class="text-right"><p>1500</p></td>
+<td class="text-right"><p>1500</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>+ granularity</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p>+ colocalization</p></td>
+<td class="text-right"><p>504</p></td>
+<td class="text-right"><p>492</p></td>
+<td class="text-right"><p>492</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>+ intensity distribution</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>468</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Columns that were not equal on these real fields:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Pipeline</p></th>
+<th class="head"><p>Column (object.feature)</p></th>
+<th class="head text-right"><p>Columns</p></th>
+<th class="head text-right"><p>Most image sets</p></th>
+<th class="head text-right"><p>Largest absolute difference</p></th>
+<th class="head"><p>Cause</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>+ size and shape (nuclei, cells)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Nuclei.AreaShape_Zernike_*</span></code></p></td>
+<td class="text-right"><p>30</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>0.00538</p></td>
+<td><p>CellProfiler’s host <code class="docutils literal notranslate"><span class="pre">arccos</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>+ colocalization</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Image.Correlation_Slope_DNA_Stain</span></code></p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>12</p></td>
+<td class="text-right"><p>0.000944</p></td>
+<td><p>CellProfiler’s float32 solve</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Slope.</strong> CellProfiler solves the whole-image slope with a float32 least-squares routine. Against the exact float64 solution of the same pixels, CellProfiler is off by 2.2e-05 to 2.9e-03 (relative), and cp-anywhere is equal to it (largest relative gap 4.4e-12). That error comes from single-precision arithmetic, and cp-anywhere does not copy it.</p>
+<p><strong>Zernike.</strong> The circle around each object comes from <code class="docutils literal notranslate"><span class="pre">numpy.arccos</span></code>. On this machine NumPy uses the system math library, which differs from SLEEF’s <code class="docutils literal notranslate"><span class="pre">arccos</span></code> for 16% of random inputs; cp-anywhere uses the SLEEF routine on every platform so Python, Rust and the browser agree. The image sets that differ (<code class="docutils literal notranslate"><span class="pre">A9-A9-p9</span></code>) were run through CellProfiler again with only <code class="docutils literal notranslate"><span class="pre">arccos</span></code> swapped for the SLEEF routine. Every Zernike column then equals cp-anywhere.</p>
+</section>
+<section id="fresh-process">
+<h2>Fresh process<a class="headerlink" href="#fresh-process" title="Link to this heading">#</a></h2>
+<p>One image set through <code class="docutils literal notranslate"><span class="pre">identify_and_intensity</span></code>, in a new process that imports the package, loads the <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code>, and runs it once:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Engine</p></th>
+<th class="head text-right"><p>Median (s)</p></th>
+<th class="head text-right"><p>Samples (s)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CellProfiler 4.2.8</p></td>
+<td class="text-right"><p>1.938</p></td>
+<td class="text-right"><p>1.938, 1.947, 1.869</p></td>
+</tr>
+<tr class="row-odd"><td><p>cp-anywhere</p></td>
+<td class="text-right"><p>0.133</p></td>
+<td class="text-right"><p>0.232, 0.133, 0.127</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="data">
+<h2>Data<a class="headerlink" href="#data" title="Link to this heading">#</a></h2>
+<p>BBBC007 v1 (CC0), archives checked by SHA-256: <code class="docutils literal notranslate"><span class="pre">images</span></code> <code class="docutils literal notranslate"><span class="pre">b7009e2fce0a</span></code>, <code class="docutils literal notranslate"><span class="pre">outlines</span></code> <code class="docutils literal notranslate"><span class="pre">6a5246f9a9d7</span></code>. Six non-grayscale fields are left out, as in the batch benchmark.</p>
+<!-- cellprofiler-speed:end -->
+</section>
+<section id="id5">
+<h2>Reproduce<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>bash<span class="w"> </span>reference/install.sh<span class="w">                          </span><span class="c1"># pinned CellProfiler 4.2.8</span>
+env<span class="w"> </span>-u<span class="w"> </span>CONDA_PREFIX<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </span>maturin<span class="w"> </span>develop<span class="w"> </span>--release<span class="w"> </span>--uv
+uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>benchmarks.compare_cellprofiler_speed<span class="w"> </span>--require-clean
+uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/benchmarks/render_cellprofiler_speed.py
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--require-clean</span></code> refuses to run when tracked files differ from the commit, so
+the commit recorded in the report is the code that was timed. The report also
+records the CPU, the library versions, and the SHA-256 of every <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> and
+data archive. Two runs on one machine give the same report apart from the
+timing numbers; that is checked by comparing everything else.</p>
+<p><code class="docutils literal notranslate"><span class="pre">reference/install.sh</span></code> builds a separate Python 3.9 environment under
+<code class="docutils literal notranslate"><span class="pre">~/.cache/cp-anywhere/reference</span></code>. The first command downloads BBBC007 to
+<code class="docutils literal notranslate"><span class="pre">~/.cache/cp-anywhere/bbbc007</span></code>. Use <code class="docutils literal notranslate"><span class="pre">--quick</span></code> for a short smoke run, and
+<code class="docutils literal notranslate"><span class="pre">--pipelines</span></code> to pick pipelines. The raw samples, machine, versions, archive
+hashes, and per-field results are in the JSON report.</p>
+</section>
+<section id="limits">
+<h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>One machine and one run of the whole script. Read small gaps with care. The
+raw samples are in the report so you can see the spread.</p></li>
+<li><p>The comparison is per image set on one process. It does not measure a plate
+run with many CellProfiler workers. See <code class="docutils literal notranslate"><span class="pre">docs/batch.md</span></code> for cp-anywhere
+worker scaling.</p></li>
+<li><p>Images are 400 to 900 pixels on a side. Larger images, other modules, and
+other CPUs can give different ratios.</p></li>
+<li><p>The Python wheel is timed, not the browser build. The native Rust and WASM
+builds give the same results as the wheel, but their speeds are not in this
+table.</p></li>
+<li><p>The comparison covers the columns cp-anywhere writes. It does not cover
+CellProfiler’s other columns, and it does not cover other pipelines or other
+data.</p></li>
+<li><p>Columns listed as not equal come from CellProfiler’s own numerical
+behavior on this machine, and the cause is shown in the report. They are not
+bugs in either engine, but they mean the two engines do not give identical
+numbers there.</p></li>
+<li><p>Timing does not show that two engines agree beyond the check above. See
+<code class="docutils literal notranslate"><span class="pre">docs/parity.md</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/cppipe-coverage.md</span></code> for
+the parity claims.</p></li>
+<li><p>The earlier segmentation timing in <code class="docutils literal notranslate"><span class="pre">docs/segmentation-performance.md</span></code> covers one
+module on two small crops.</p></li>
+</ul>
+</section>
+</section>
 <section id="release-process">
 <h1>Release process<a class="headerlink" href="#release-process" title="Link to this heading">#</a></h1>
 <section id="what-publishes-where-and-how">
@@ -2401,8 +2726,8 @@ was verified, not assumed.</p></li>
 build status), and this dashboard (cross-target status) are all current.</p></li>
 </ul>
 </section>
-<section id="id5">
-<h2>Reproduce<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<h2>Reproduce<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cargo<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--manifest-path<span class="w"> </span>crates/cp_anywhere/Cargo.toml
 env<span class="w"> </span>-u<span class="w"> </span>CONDA_PREFIX<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>maturin<span class="w"> </span>develop<span class="w"> </span>--release<span class="w"> </span>--uv
 uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </span>python<span class="w"> </span>scripts/parity/compare_native.py
@@ -2550,8 +2875,8 @@ candidate’s threshold settings would report, verified per-fixture in
 </pre></div>
 </div>
 </section>
-<section id="id6">
-<h2>Reproduce<a class="headerlink" href="#id6" title="Link to this heading">#</a></h2>
+<section id="id7">
+<h2>Reproduce<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>env<span class="w"> </span>-u<span class="w"> </span>CONDA_PREFIX<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>maturin<span class="w"> </span>develop<span class="w"> </span>--release<span class="w"> </span>--uv
 <span class="nv">CP_ANYWHERE_REFERENCE_PYTHON</span><span class="o">=</span>/path/to/reference/venv/bin/python<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span><span class="nv">PYTHONPATH</span><span class="o">=</span>/path/to/pinned/CellProfiler<span class="w"> </span><span class="se">\</span>
@@ -2751,20 +3076,27 @@ object list, Zernike flag, and advanced flag. Each imported module keeps
 its own settings and object selection, even when a pipeline measures
 Nuclei, Cells, and Cytoplasm with different flags.</p>
 </section>
-<section id="limits">
-<h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
+<section id="id8">
+<h2>Limits<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>3D size/shape measurements are not implemented. A 3D request raises a
 clear error rather than returning 2D substitutes.</p></li>
-<li><p>The public measurement API requires consecutive object IDs starting at</p>
-<ol class="arabic simple">
-<li><p>The real reference produces inconsistently packed columns for sparse
-labels. The low-level Rust routines preserve that behavior for numerical
-comparison, but the integrated API rejects it to prevent corrupt row
-alignment in exports. Other measurement families keep their existing
-sparse-label support.</p></li>
-</ol>
-</li>
+<li><p>Object IDs may have gaps. The real reference then packs its columns
+inconsistently: Zernike columns have a slot for every ID up to the largest,
+and every other column holds one value per present object. The low-level
+Rust routines preserve that behavior for numerical comparison. The public
+measurement API does not: it measures the objects as if they were numbered
+1 to n in ID order, which changes no per-object value, then writes each
+value in the row of its own ID. IDs with no pixels are NaN in every column.
+No row is shifted, and no input object is renumbered in the output. On real
+BBBC007 cytoplasm objects with gaps, every present object matches the
+reference (see <code class="docutils literal notranslate"><span class="pre">docs/cellprofiler-speed.md</span></code>).</p></li>
+<li><p>Zernike values depend on the minimum enclosing circle of each object, which
+uses <code class="docutils literal notranslate"><span class="pre">arccos</span></code>. NumPy on macOS arm64 calls the system math library for it, and
+that rounds differently from the SLEEF routine cp-anywhere uses on every
+platform. A rare object (1 of 150 in one of 12 real fields) gets another
+circle in CellProfiler on that host. cp-anywhere gives the same result in
+Python, Rust, and the browser.</p></li>
 <li><p>Numerical checks target the pinned reference environment. Advanced
 moment reductions reproduce its NumPy/OpenBLAS ARMv8 order; this is not
 a claim of bitwise agreement with every BLAS implementation.</p></li>
@@ -2837,8 +3169,8 @@ full resolution – not the (possibly subsampled) working image directly.</p>
 matching real CellProfiler: its own baseline mean is already <code class="docutils literal notranslate"><span class="pre">NaN</span></code>,
 and <code class="docutils literal notranslate"><span class="pre">NaN</span></code> never recovers through the per-scale subtraction.</p>
 </section>
-<section id="id7">
-<h2>Limits<a class="headerlink" href="#id7" title="Link to this heading">#</a></h2>
+<section id="id9">
+<h2>Limits<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>2D only. Real CellProfiler’s own module divides by
 <code class="docutils literal notranslate"><span class="pre">orig_shape[dimension]</span> <span class="pre">-</span> <span class="pre">1</span></code> while rescaling its working image back to
@@ -2864,8 +3196,8 @@ merged into the same <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">Granularity_&lt;scale&gt;_&lt;image</span> <span class="pre">name&gt;</span></code> feature-naming convention.</p></li>
 </ul>
 </section>
-<section id="id8">
-<h2>Verification<a class="headerlink" href="#id8" title="Link to this heading">#</a></h2>
+<section id="id10">
+<h2>Verification<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
 <p>Real reference fixtures cover CellProfiler’s own defaults, full
 resolution (no subsampling), uneven subsample/background factors,
 partial and fully-empty masks, zero/constant/negative images, and
@@ -3028,8 +3360,8 @@ noise).</p>
 <p>See <code class="docutils literal notranslate"><span class="pre">docs/release.md</span></code> for the full publish pipeline (PyPI, crates.io,
 npm, GitHub Release assets).</p>
 </section>
-<section id="id9">
-<h2>Known gaps<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id11">
+<h2>Known gaps<a class="headerlink" href="#id11" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Property-based tests for invariants such as label permutation and
 object ordering (plan section 8) are not implemented. The current test
@@ -3225,8 +3557,8 @@ Use the overlays on held-out fields to look for missed dim nuclei and
 neighbors that merged. For consistent smoothing across pyramid levels,
 give <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> and a known <code class="docutils literal notranslate"><span class="pre">typical_diameter_um</span></code> when available.</p>
 </section>
-<section id="id10">
-<h2>Object size<a class="headerlink" href="#id10" title="Link to this heading">#</a></h2>
+<section id="id12">
+<h2>Object size<a class="headerlink" href="#id12" title="Link to this heading">#</a></h2>
 <p>Without a size, the classical search tunes <code class="docutils literal notranslate"><span class="pre">nuclei_min_diameter</span></code> in
 pixels (4 to 16) and prefers whichever candidate finds more objects.
 On a high-resolution image that cuts each nucleus into many tiny pieces,
