@@ -1,4 +1,9 @@
 rules:
+  # dependabot.yml sets semver-patch-days to 3 on purpose. zizmor 1.33 started
+  # checking the semver-* values and expects 7 by default, so match our policy.
+  dependabot-cooldown:
+    config:
+      days: 3
   unpinned-uses:
     config:
       policies:

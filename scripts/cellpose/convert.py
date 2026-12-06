@@ -1,4 +1,4 @@
-# ty: ignore[import-not-found]
+# ty: ignore[import-not-found, missing-module-member]
 """Export Cellpose's classical CPnet `nuclei` model to ONNX, and record the
 real-CellPerformance oracle fixtures the native port must reproduce.
 
