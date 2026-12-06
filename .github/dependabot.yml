@@ -22,6 +22,12 @@ updates:
       github-actions:
         patterns:
           - "*"
+      # Security updates are grouped separately. Without applies-to, a group
+      # only covers version updates, and each alert gets its own PR.
+      github-actions-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # Perform checks and updates for python uv environment.
   # This depends on changes to dependabot via:
@@ -40,6 +46,12 @@ updates:
       semver-patch-days: 3
     groups:
       python-packages:
+        patterns:
+          - "*"
+      # Security updates are grouped separately. Without applies-to, a group
+      # only covers version updates, and each alert gets its own PR.
+      python-security:
+        applies-to: security-updates
         patterns:
           - "*"
 
@@ -72,6 +84,12 @@ updates:
       rust-crates:
         patterns:
           - "*"
+      # Security updates are grouped separately. Without applies-to, a group
+      # only covers version updates, and each alert gets its own PR.
+      rust-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
 
   # Perform checks and updates for the npm example projects.
   # Uses the same graduated cooldown as the uv environment above.
@@ -89,5 +107,11 @@ updates:
       semver-patch-days: 3
     groups:
       npm-packages:
+        patterns:
+          - "*"
+      # Security updates are grouped separately. Without applies-to, a group
+      # only covers version updates, and each alert gets its own PR.
+      npm-security:
+        applies-to: security-updates
         patterns:
           - "*"
