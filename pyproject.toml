@@ -103,6 +103,40 @@ lint.select = [
 ]
 # Ignore `F401` (unused imports) for `__init__.py` file
 lint.per-file-ignores."__init__.py" = [ "F401" ]
+# The Rust oracle generators run the Python implementation once to record the
+# expected outputs the Rust tests read. They are not part of the package and
+# patch the clock or classes on purpose, so they skip the signature, length,
+# and complexity rules.
+lint.per-file-ignores."crates/**/tests/**/*.py" = [
+  "ANN001",
+  "ANN401",
+  "C901",
+  "E501",
+  "E741",
+  "PLC0415",
+  "PLR0915",
+  "PLW2901",
+  "RUF012",
+]
+# Ignore the same loose-signature set as the InstanSeg conversion script
+# above (`ANN001`/`ANN201`/`ANN202`/`E501`/`F841`/`PLC0415`), plus `ANN204`
+# for the traced wrapper module's `__init__` and `PLR2004` for the
+# tolerance literals in the parity checks, and `I001` so `import torch`
+# stays ahead of `cellpose` as the script's comment requires, for the
+# Cellpose model conversion script. It is a finished one-off, not part of
+# the package; `torch` and `cellpose` are imported lazily because they are
+# not project dependencies.
+lint.per-file-ignores."scripts/cellpose/convert.py" = [
+  "ANN001",
+  "ANN201",
+  "ANN202",
+  "ANN204",
+  "E501",
+  "F841",
+  "I001",
+  "PLC0415",
+  "PLR2004",
+]
 # Ignore `PLR0913`: build_pipeline's keyword-only options
 # (measure/wants_excluded/distance_method/test_image) each gate a
 # distinct, independently-added MeasureObjectNeighbors fixture
@@ -254,6 +288,10 @@ lint.per-file-ignores."src/cp_anywhere/texture.py" = [ "PLC0415", "PLR0913" ]
 [tool.vulture]
 paths = [ "src/cp_anywhere", "tests" ]
 min_confidence = 90
+
+[tool.ty]
+# The oracle generators above replace the clock and classes on purpose.
+src.exclude = [ "crates/**/tests/**" ]
 
 [tool.pytest]
 ini_options.pythonpath = [ "." ]

@@ -1,0 +1,6 @@
+{
+  "plate.01.ome.tif": "plate.01.ome_corrected.tiff",
+  "field_without_extension": "field_without_extension_corrected.tiff",
+  ".hidden": ".hidden_corrected.tiff",
+  "μm.tif": "μm_corrected.tiff"
+}

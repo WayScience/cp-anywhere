@@ -104,22 +104,62 @@ pub(super) fn illumination_apply(raw: &RawModule<'_>) -> Result<Value, String> {
 }
 
 pub(super) fn save_images(raw: &RawModule<'_>) -> Result<Value, String> {
-    let [save_mode, image_name, file_name_method, _file_image_name, file_name, _number_of_digits, _wants_suffix, _suffix, file_format, _pathname, bit_depth, overwrite, ..] =
+    let [save_mode, image_name, file_name_method, file_image_name, file_name, _number_of_digits, wants_suffix, suffix, file_format, pathname, bit_depth, overwrite, when_to_save, update_file_names, create_subdirectories, _root_dir, _stack_axis, tiff_compress] =
         raw.exact::<18>()?;
     if save_mode != "Image" {
         return Err(raw.error(format_args!(
             "save_image_or_figure={save_mode:?} is out-of-scope (only 'Image' is supported)"
         )));
     }
-    if file_name_method != "Single name" {
-        return Err(raw.error(format_args!("file_name_method={file_name_method:?} is out-of-scope (only 'Single name' is supported)")));
+    if !matches!(file_name_method, "Single name" | "From image filename") {
+        return Err(raw.error(format_args!("file_name_method={file_name_method:?} is out-of-scope (only Single name and From image filename are supported)")));
     }
     if !matches!(file_format, "tiff" | "png" | "jpeg" | "npy") {
         return Err(raw.error(format_args!("file_format={file_format:?} is out-of-scope (only tiff, png, jpeg, and npy are supported)")));
     }
+    let overwrite = raw.yes_no("Overwrite", overwrite)?;
+    for (field, actual, expected) in [
+        ("When to save", when_to_save, "Every cycle"),
+        ("Record the file and path", update_file_names, "No"),
+        ("Create subfolders", create_subdirectories, "No"),
+    ] {
+        if actual != expected {
+            return Err(raw.error(format_args!("{field} must be {expected}")));
+        }
+    }
+    if matches!(image_name.trim(), "" | "None") {
+        return Err(raw.error("requires a named image_name"));
+    }
+    let (source, suffix, naming_text) = if file_name_method == "From image filename" {
+        if matches!(file_image_name.trim(), "" | "None") {
+            return Err(raw.error("From image filename requires a named file_image_name"));
+        }
+        let suffix = raw
+            .yes_no("Append a suffix", wants_suffix)?
+            .then_some(suffix);
+        (Some(file_image_name), suffix, suffix.unwrap_or_default())
+    } else {
+        (None, None, file_name)
+    };
+    if naming_text.contains(r"\g<") || naming_text.contains("(?<") {
+        return Err(raw.error("filename metadata substitution is not supported"));
+    }
+    let compress = if file_format == "tiff" {
+        if !matches!(
+            bit_depth,
+            "8-bit integer" | "16-bit integer" | "32-bit floating point" | "No conversion"
+        ) {
+            return Err(raw.error(format_args!("unsupported TIFF bit_depth={bit_depth:?}")));
+        }
+        raw.yes_no("Save with lossless compression", tiff_compress)?
+    } else {
+        false
+    };
     Ok(json!({
         "image_name": image_name, "file_name": file_name, "file_format": file_format,
-        "bit_depth": bit_depth, "overwrite": raw.yes_no("Overwrite", overwrite)?,
+        "bit_depth": bit_depth, "overwrite": overwrite, "file_name_method": file_name_method,
+        "file_image_name": source, "file_name_suffix": suffix, "tiff_compress": compress,
+        "pathname": pathname,
     }))
 }
 

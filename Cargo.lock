@@ -205,6 +205,8 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "getrandom",
+ "libm",
+ "num-bigint",
  "serde",
  "serde_json",
  "tract-onnx",
@@ -227,6 +229,7 @@ dependencies = [
  "cp-anywhere",
  "numpy",
  "pyo3",
+ "serde_json",
 ]
 
 [[package]]

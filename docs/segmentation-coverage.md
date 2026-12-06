@@ -27,7 +27,7 @@ one documented tolerance exception, identical to the one below).
 | Watershed separation (`watershed_method`: None/Intensity/Shape/Propagate)                       | Covered                        |
 | Manual smoothing-filter-size / maxima-suppression-size overrides                                | Covered                        |
 | `unclump_method = "Laplacian of Gaussian"`                                                      | Not implemented (explicit gap) |
-| `low_res_maxima` downsampled maxima detection                                                   | Not implemented (explicit gap) |
+| `low_res_maxima` downsampled maxima detection                                                   | Covered                        |
 | `threshold.global_operation = "Measurement"`                                                    | Not implemented (explicit gap) |
 | 3D/volumetric segmentation, `IdentifySecondaryObjects`/`IdentifyTertiaryObjects`                | Out of scope for this release  |
 
@@ -113,3 +113,127 @@ CP_ANYWHERE_REFERENCE_PYTHON=/path/to/reference/venv/bin/python \
   PYTHONPATH=/path/to/pinned/CellProfiler \
   /path/to/reference/venv/bin/python scripts/segmentation/generate_reference.py
 ```
+
+## Out-of-range intensity warnings
+
+CellProfiler expects pixels in `[0, 1]`. Its image loader divides
+integer images by the dtype maximum. If raw counts reach the core
+without that step, the default `threshold_range` of `(0, 1)` clamps the
+threshold to 1 and every pixel becomes foreground.
+
+`SegmentationResult.warnings` (`warningsJson` in WASM) now says so. Each
+entry has a `code`, a plain-language `message`, and a `value`:
+
+- `pixels_outside_threshold_range`: some pixels are outside the range.
+  `value` is the fraction.
+- `threshold_clamped_to_range`: the range changed the threshold. `value`
+  is the threshold the image asked for.
+- `no_background_left`: every pixel was foreground before declumping.
+- `declump_without_size`: declumping ran with `min_diameter` of 0, so it
+  split at every local peak.
+
+Warnings never change labels. They are off the CellProfiler parity path.
+
+To fix the input, use `intensity_scale`: `"none"` (default, CellProfiler
+behavior), `"dtype_max"`, or `"percentile"`. The WASM functions
+`identifyPrimaryObjectsU16` and `identifyPrimaryObjectsU8` divide by the
+dtype maximum themselves. Tests: `tests/segmentation/test_intensity_scale.py`
+and `crates/cp_anywhere/tests/intensity_diagnostics.rs`.
+
+## Object size as an input
+
+CellProfiler gets object size only from `min_diameter`. With the default
+of 0, declumping smooths by 0 px and splits at every local intensity
+peak. A textured nucleus then turns into many tiny objects. In
+`tests/segmentation/test_object_size.py`, four textured 16 px nuclei
+become 36 objects with no size and 4 objects with `auto` size.
+
+Pass a `SizeConfig` (`size=` in Python, `size_auto`,
+`typical_diameter_px` and `pixel_size_um` in the WASM and Rust config):
+
+- `typical_diameter_px`: the diameter in pixels. This always wins.
+- `auto=True`: estimate the diameter. cp-anywhere runs your threshold
+  with no declumping, labels the mask, and takes the median equivalent
+  diameter of the real objects. Tiny specks are ignored. With fewer than
+  three usable objects there is nothing to estimate.
+- `pixel_size_um`: keeps an estimate inside `nucleus_range_um` (default
+  6 to 30 um). With no estimate it uses `typical_nucleus_um` (default 12)
+  divided by the pixel size.
+
+From the typical diameter `d`, with `s = 0.7 * d` (the smallest normal
+object), cp-anywhere sets smoothing to `2.35 * s / 3.5`, maxima
+suppression to `s / 1.5`, and the speck filter to `0.3 * d`. These are
+CellProfiler's own formulas. An explicit `min_diameter` is never
+overridden.
+
+`SegmentationResult.size` (`sizeJson` in WASM) reports the evidence:
+`source` (`explicit`, `estimated`, `estimated_clamped`, `pixel_size` or
+`none`), the typical and estimated diameters, and the settings used.
+
+`estimate_object_diameter(mask)` in Python, `estimateObjectDiameter` in
+WASM, and `segmentation::estimate_object_diameter` in Rust share one
+implementation.
+
+One limit comes from CellProfiler's formulas, not from this code. A
+nucleus under about 12 px across is narrower than its own derived
+suppression window can protect, so two maxima can survive in one object.
+Tests for this feature use nuclei of 16 px and more.
+
+Checked behavior (`tests/segmentation/test_size_regressions.py`): the
+same synthetic field read at 1x, 2x and 4x gives estimated sizes within
+5% of each other in micrometers. A single-nucleus crop reports
+`source="none"` and a `declump_without_size` warning. Touching nuclei
+still split. These are synthetic fields.
+
+### Size in micrometers, across pyramid levels
+
+A size in micrometers is the same at every pyramid level. Pass
+`SizeConfig(typical_diameter_um=..., pixel_size_um=...)` and cp-anywhere
+converts it to pixels. Giving both `typical_diameter_um` and
+`typical_diameter_px` is an error.
+
+`estimate_object_size_um(image, pixel_size_um)` thresholds an image and
+returns the typical diameter in micrometers. Run it once on the cheapest
+level and use the answer on every level. On the S-BIAD1323 field below,
+the 256 x 256 level gives 14.6 um, and using it on the full 2048 x 2048
+level gives a count within 2% of estimating there.
+
+### Pixel size from OME metadata
+
+`cp_anywhere.ome` reads the pixel size and channel labels from OME-Zarr
+(v0.4 and v0.5, including the Bio-Formats `bioformats2raw` layout) and
+from OME-XML, from a path or a URL. It reads metadata only.
+
+```python
+from cp_anywhere import ome
+
+meta = ome.read_ome_zarr_metadata(url_or_path)
+meta.pixel_size_um(level)  # micrometers per pixel at that pyramid level
+meta.nuclei_channel()  # "DAPI", or None if not exactly one stain matches
+```
+
+It raises `ValueError` instead of guessing when a unit is missing or
+unknown, or when pixels are not square. The file gives the pixel size. It
+does not give the nucleus size; that still comes from the image.
+
+### Real-data check: S-BIAD1323
+
+The tests use a 384 x 384 crop of a real DAPI field (CC BY 4.0, see
+`reference/vendor/s_biad1323/README.md`). On the crop, StarDist finds 138
+nuclei. cp-anywhere with a size finds 151. Without a size it finds 2,855.
+Across the whole field (2048 x 2048, 0.344 um per pixel), with size:
+
+| Pyramid level | Pixel size | StarDist | cp-anywhere with size | cp-anywhere, no size |
+| ------------- | ---------- | -------- | --------------------- | -------------------- |
+| 0             | 0.344 um   | 1,055    | 982                   | 73,403               |
+| 1             | 0.688 um   | 994      | 1,006                 | 20,760               |
+| 2             | 1.376 um   | 980      | 995                   | 7,710                |
+| 3             | 2.752 um   | 15       | 1,021                 | 2,534                |
+
+StarDist fails at level 3 because nuclei are about 5 pixels wide there,
+too small for the model. At levels 0 to 2 the F1 score against StarDist
+is 0.80 to 0.83, counting an object as matched at an overlap (IoU) of
+0.5. StarDist is an independent method, not ground
+truth. Nobody counted these nuclei by hand, so these numbers show
+agreement, not accuracy. StarDist draws nuclei about 10% larger
+(median 15.0 um against 13.4 um at level 1).

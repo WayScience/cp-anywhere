@@ -122,6 +122,145 @@ limit" failure and leave the search, which ends the run as
 `.reject(...)`) without altering the original automatic recommendation;
 `result.save_review("review.json")` persists that audit trail.
 
+## Search methods and set object policies
+
+The classical search tries propagation, intensity and gradient watershed,
+and distance-based cell expansion. It also tries cell threshold log
+transforms, Otsu, Robust Background, and Li nuclear thresholds, and
+shape- or intensity-based declumping. A threshold is not used for distance
+expansion. Search is seeded and bounded by `trials`.
+
+Set `nuclei_exclude_border=True` or `cells_discard_edge=True` to discard
+objects touching the image edge. Both default to `False`. The nucleus and
+cell policies are independent: a nucleus can remain after its cell is
+removed. `nuclei_size_range_px=(0.6, 1.5)` keeps nuclei from 0.6 to 1.5
+times the typical nucleus diameter, resolved in pixels for each field.
+These limits stay fixed as the search changes how declumping works. If
+there is no size estimate, supply `typical_diameter_um` and `pixel_size_um`.
+
+## Fit to reference labels
+
+Pass `reference={image_id: {"nuclei": nuclei_labels, "cells": cell_labels}}`
+with entries for every accepted image. Use 2D nonnegative integer label
+arrays on the same grid as the images, with zero for background. This mode
+is for classical candidates. It selects nuclei first by one-to-one object
+F1 at an intersection-over-union of 0.5. It holds those nuclei fixed and
+selects cells by foreground Dice. The first cell trials compare the methods
+at the same configuration before random tuning. Use `acquisition_groups` to
+hold out entire acquisitions. `result.reference_scores` and the HTML report
+show separate tuning and held-out means. A run without held-out fields has no
+held-out score. Agreement with an automated reference is not accuracy
+against hand labels.
+
+You can also call `instance_f1` and `foreground_dice` directly from
+`cp_anywhere.segmentation_metrics`.
+
+For a selected classical configuration, `result.capability_ladder(...)`
+measures agreement on the same images as you add border filters, fixed size
+limits, and then your threshold overrides. It runs those settings without
+refitting. This helps tell which change closed a gap without making that
+change the default for other datasets.
+
+## Seed and export CellProfiler settings
+
+Pass `seed_cppipe="reference.cppipe"` to start from one enabled, linked
+IdentifyPrimaryObjects and IdentifySecondaryObjects pair. Use their input
+image names as the nuclear and cell channels. Supply those images after
+any preprocessing in the pipeline. The first trial uses the saved Identify
+settings; later trials vary searchable settings, not the saved size, border,
+fill-hole, or declumping-scale policies. Supply `reference` in the same
+call to fit against archived labels instead of ranking by plausibility.
+
+Call `result.write_cppipe("tuned.cppipe")` to write the selected settings
+back into a copy of the seed. Other modules stay in place. The JSON that
+`result.save(...)` writes includes the effective Identify configuration.
+This is not a way to export a learned model or to synthesize a pipeline
+from scratch.
+
+## Channel roles and targets
+
+For a QuPath-style workflow, `cp_anywhere.auto_segment` in
+`segmentation_plan.py` lets you declare what each input is instead of
+naming AutoSegment's slots. Pass channel roles (`nuclear`, `membrane`,
+`cytoplasmic`, `organelle`, `tissue_stain`, `unknown`) with the image key
+for each, and the compartments you want (`nuclei`, `cells`, `cytoplasm`).
+The layer maps those declarations onto the unchanged AutoSegment call,
+records the plan it chose (selected method, parameters, reasons,
+provenance, warnings), and computes nucleus-to-cell relationships.
+
+Call `plan.segment(images, pixel_size_um=...)` to apply the same plan to
+new images, and `plan.save("plan.json")` to record the plan, provenance,
+measurements, and relationship table. The algorithms, defaults, and every
+AutoSegment option are untouched; puncta and tissue-region targets,
+brightfield/H&E stains, and fully parameterized plans raise
+`NotImplementedError` naming the gap instead of guessing.
+
+## Uneven nuclear staining
+
+Pass `pipelines=["classical", "classical_staining"]` to compare the two
+classical candidates. The default remains `"classical"`.
+
+The staining-aware candidate uses a log transform to reduce the influence
+of bright nuclei on the global threshold. It smooths the image before
+applying that threshold, so narrow dark bands are less likely to split a
+nucleus. The amount of smoothing follows the nucleus diameter. Shape-based
+watershed still separates touching nuclei.
+
+This candidate does not correct for uneven background across the field.
+Use the overlays on held-out fields to look for missed dim nuclei and
+neighbors that merged. For consistent smoothing across pyramid levels,
+give `pixel_size_um` and a known `typical_diameter_um` when available.
+
+## Object size
+
+Without a size, the classical search tunes `nuclei_min_diameter` in
+pixels (4 to 16) and prefers whichever candidate finds more objects.
+On a high-resolution image that cuts each nucleus into many tiny pieces,
+and the run still ends as `selected`. On a real 2048 x 2048 DAPI field
+(S-BIAD1323, 0.344 um per pixel) it found about 5,400 objects with a
+median diameter of 1.5 um. The nuclei are about 14 um.
+
+`auto()` now reads the typical nucleus diameter from the tuning images
+(`object_size="auto"`, the default) and uses it three ways:
+
+- The classical search tunes a scale (0.7 to 1.6) around that size, not
+  a pixel diameter, so it works at any resolution.
+- The score counts only objects of a plausible size (0.6 to 2 times the
+  typical diameter). Fragments and merged blobs lower it.
+- A candidate whose median object is under half the typical size
+  (fragments) or over twice it (merged) fails a hard constraint.
+
+On that field the new search finds about 1,065 nuclei with a median of
+14.7 um.
+
+```python
+result = autosegment.auto(
+    images,
+    channels={"nuclei": "DAPI", "cells": "DAPI"},
+    quality_profile=profile,
+    pixel_size_um=0.344,  # one number, or a mapping by image ID
+)
+result.size.typical_diameter_um  # the evidence: 14.5
+masks = result.segment(new_images, pixel_size_um=0.688)
+```
+
+- `pixel_size_um` makes the size a length. Then `segment()` works on new
+  images at a different resolution if you pass their pixel size. Without
+  `pixel_size_um`, all images are assumed to share one scale. Read it
+  from the file with `cp_anywhere.ome`.
+- `typical_diameter_um` states the size instead of estimating it. It needs
+  `pixel_size_um`.
+- The estimate uses only the tuning images, so the held-out images stay
+  unseen. It needs at least three objects. If it finds none,
+  `result.size.source` is `"none"` and the old size-less search runs.
+  `object_size="off"` always runs the old search.
+- `result.size` is saved in `segmentation-config.json` and shown in the
+  report.
+
+The size check only helps when nuclei are the main objects in the image.
+It assumes one typical size, so a field with two very different nucleus
+sizes can fail the constraint for the smaller kind.
+
 ## The StarDist (M2) nuclei candidate
 
 StarDist uses the pretrained `2D_versatile_fluo` model on one 2D
@@ -153,6 +292,13 @@ It can differ from upstream StarDist at boundaries or near suppression
 thresholds. Tests exercise the real model on synthetic fluorescence
 fields. They do not establish accuracy on a new assay. This integration
 supports native CPU builds only; the browser API does not expose StarDist.
+
+StarDist numbers its objects by ranking their scores. Two objects with nearly
+equal scores can swap numbers on a different CPU, because the model's float
+results round differently. The objects keep the same shapes. On an x86 Linux
+runner, two objects of one test image swapped numbers and nothing else
+changed. The frozen test labels were made on Apple silicon: the tests compare
+numbers exactly there, and compare the objects only on other CPUs.
 
 Run the opt-in checks with `uv run --frozen poe test-stardist`.
 
@@ -290,6 +436,155 @@ variants and the SAM-family models are not implemented. Cellpose here
 always produces nuclei only.
 
 Run the opt-in checks with `uv run --frozen poe test-cellpose`.
+
+## Search explicit classical candidates in Python, Rust, or WASM
+
+Use `cp_anywhere.autosegment.search_classical` in Python, `autosegment::search`
+in Rust, or `searchClassical` in the npm package. These entry points use the
+same search. They take settings you supply rather than generating candidates.
+
+For example, compare two ways to grow cells from one nucleus mask:
+
+```python
+from cp_anywhere.autosegment import search_classical
+
+side = 20
+nuclei = [
+    0.9 if (r - 10) ** 2 + (c - 10) ** 2 <= 9 else 0.05
+    for r in range(side)
+    for c in range(side)
+]
+cells = [
+    0.9 if (r - 10) ** 2 + (c - 10) ** 2 <= 36 else 0.05
+    for r in range(side)
+    for c in range(side)
+]
+threshold = {"threshold_method": "manual", "threshold_value": 0.5}
+request = {
+    "fields": [
+        {"id": "field-1", "rows": side, "cols": side, "nuclei": nuclei, "cells": cells}
+    ],
+    "primary_candidates": [threshold],
+    "cell_candidates": [
+        {"method": "distance_n", "distance_to_dilate": 1.0},
+        {"method": "propagation", "threshold": threshold},
+    ],
+}
+result = search_classical(request)
+```
+
+The WASM function takes the same request as a JSON string and returns a JSON
+string. Images and labels are flat arrays in row order. `selected` gives the
+zero-based candidate indices; if no pair passes, `selected` is `null` and
+`evaluations` reports why. `outcomes` contains the selected nucleus, cell, and
+cytoplasm labels and thresholds for each field.
+
+Set `group` on fields from the same acquisition group to keep them together.
+The search tunes on alternating groups in sorted order and runs the chosen
+settings on the rest. Add `reference: {nuclei, cells}` label arrays to every
+field to fit against annotations. It then chooses nuclei by one-to-one F1 at
+IoU 0.5 and cells by foreground Dice, with separate tuning and held-out scores.
+Use safe integer label IDs when creating the JSON from JavaScript numbers.
+
+To run Stage 0 before splitting the fields, supply
+`quality: {profile, minimum_accepted}`. The profile has `blur_scale` (0 disables
+blur measurements) and `flag`: a `name`, an `all` switch, a `skip` switch, and
+`criteria` listing full measurement names and their `minimum` or `maximum`
+bounds. Use `nuclei` and `cells` as the channel names, for example
+`ImageQuality_PercentMaximal_nuclei`. The result's `stage0` contains each field's
+decision, metrics, and reasons. Only passing fields enter the split; if too
+few pass, the result is `review_required` and no candidates run.
+
+Each plane uses `f64` by default. Set `nuclei_encoding` or `cells_encoding`
+to `f32`, `u8`, `u16`, or `u32` to declare its original pixel format. Pass
+unsigned pixels as raw counts, not scaled values. Stage 0 measures the raw
+counts, while segmentation divides them by the largest value of that format.
+
+Rust `autosegment::sample_parameters` and WASM `sampleAutoSegmentParameters`
+draw settings from caller-supplied ranges and choices. They use the same
+integer seed sequence as Python's `auto()`. For WASM, pass an object of named
+ranges or choices as JSON and the absolute seed as a `Uint32Array` with the
+least significant word first. For example, use `new Uint32Array([42])`
+for seed 42. The sampler returns chosen settings, not a segmentation.
+
+`search_classical` does not generate candidates. For that, use the full
+workflow in the next section.
+
+## Run AutoSegment in Python, Rust, or npm
+
+Use Python's `auto_classical`, Rust's `autosegment::auto_with_models`, or npm's
+`autoClassical` to run Stage 0 through Stage 2 from one Rust implementation.
+Supply `fields` and `quality` as above, without the explicit candidate lists.
+The workflow estimates nucleus size from the tuning fields, or you can supply
+`typical_diameter_um` with `pixel_size_um`, or turn sizing off with
+`object_size: "off"`. The result includes the quality decisions, tuning and
+held-out field IDs, selected parameters, masks, and per-compartment summaries.
+It gives the same labels and evidence as `cp_anywhere.autosegment.auto` for
+the same input. The tests compare the two on synthetic and real data, and a
+real Chromium run compares npm with Python.
+
+What it covers:
+
+- **Pipelines.** `classical`, the opt-in `classical_staining`, and the
+  pretrained `stardist`, `instanseg`, `cellpose` and `splinedist` nuclei
+  models. A pretrained pipeline needs a package built with its model feature.
+  Python passes its packaged files. In npm and Rust, pass the model bytes as
+  extra arguments after the request: `stardist`, `instanseg_fcn`,
+  `instanseg_classifier`, `cellpose`, `splinedist`, `splinedist_phi`. Each file
+  is checked against its SHA-256 pin before it runs. The npm package ships no
+  weights.
+- **Reference labels.** `reference` on each field fits against annotations, as
+  above. It works with the classical pipelines only.
+- **Raw pixels.** Set `nuclei_encoding` or `cells_encoding` as described above.
+- **Seed `.cppipe`.** Pass the pipeline text as `cppipe`. It fixes the border
+  and size policy and needs `pipelines: ["classical"]`. Pass `channels: {nuclei, cells}` to check the Identify input image names, and to name the
+  channels in quality criteria.
+- **Review state.** `review_mode: "required"` returns `awaiting_approval`.
+
+The default seed is `42`. Python accepts any integer. In npm, pass an exact
+JavaScript integer or an object with `negative` and `words`. The `words` array
+holds the absolute value in 32-bit words, least significant first.
+
+Save the result's `configuration` to apply the same parameters to new fields.
+Pass it with `fields` to `apply_classical` in Python or Rust, or
+`applyClassical` in npm. For a new field with a physical diameter, supply its
+`pixel_size_um`. Replay does not run the quality gate or tune parameters. A
+seeded configuration carries its `.cppipe` text. Both npm entry points take and
+return JSON strings.
+
+Then:
+
+- `export_cppipe(configuration)` in Python, or `exportCppipe` in npm, writes
+  the selected settings into a copy of the seed `.cppipe` text.
+- `capability_ladder(request)` or `capabilityLadder` scores a saved classical
+  selection against reference labels after each cumulative change: the saved
+  settings, border handling, a size filter, and threshold changes.
+- `renderReport`, `reviewApply`, `newReview`, `segmentationConfigJson` and
+  `segmentationConfigJsonFor` (also in `_native`) write `report.html`,
+  `review.json` and `segmentation-config.json`. The caller supplies each
+  timestamp. The text matches `AutoSegmentResult.report`, `save_review` and
+  `save` byte for byte. In npm, pass JSON text rather than objects when a number
+  such as `1.0` must stay a float, because `JSON.stringify` writes it as `1`.
+
+`max_field_seconds` limits the time one field may take for one candidate. It
+works in all three, and the failure text has the same form. The measured
+times depend on the machine, so two runs can differ. The browser build reads
+`performance.now()`. The `device` option of `auto()` accepts only `"cpu"`, so
+the shared form has no such option.
+
+To plan from channel roles and target compartments, as `segmentation_plan.auto_segment`
+does, use `plan_classical` in Python (from `cp_anywhere.segmentation_plan`) or
+`planClassical` in npm. Each image lists its channels in order, with `name`,
+`pixels` and an optional `encoding`. Channels that are not mapped to a target
+still go through the quality gate. The result is the plan document: plan,
+provenance, selection, warnings, parent-child links, measurements and
+diagnostics, plus the label planes under `objects`. Pass
+`cp_anywhere_version` and `recorded` in npm, because a browser build has
+neither. A seed outside the 64-bit range comes back as `negative` and 32-bit
+`words`.
+
+The npm package is about seven times larger with the pretrained pipelines
+(about 4.5 MB packed, 15 MB unpacked) because it includes the ONNX runtime.
 
 ## What this module intentionally does not do yet
 

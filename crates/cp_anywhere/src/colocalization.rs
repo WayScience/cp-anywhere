@@ -284,13 +284,101 @@ fn dense_rank(values: &[f64]) -> Vec<u32> {
         .collect()
 }
 
+/// Which dtype CellProfiler's arrays carry: pixels read from a float32 image
+/// keep that dtype through the module's NumPy calls, so sums, variances and
+/// threshold comparisons round at float32. Pixels always arrive as `f64`
+/// here, so [`Precision::Single`] re-rounds exactly where NumPy would.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Precision {
+    Double,
+    Single,
+}
+
+impl Precision {
+    fn of(float32: bool) -> Self {
+        if float32 {
+            Self::Single
+        } else {
+            Self::Double
+        }
+    }
+
+    /// A Python float or `float64` scalar compared with a float32 array is
+    /// first cast to float32 (checked against NumPy 1.23.5).
+    fn threshold(self, value: f64) -> f64 {
+        match self {
+            Self::Double => value,
+            Self::Single => f64::from(value as f32),
+        }
+    }
+}
+
+/// `a // b` for floats, as in Python and NumPy (`npy_divmod`).
+fn floor_divide(a: f64, b: f64) -> f64 {
+    let modulus = a % b;
+    let mut div = (a - modulus) / b;
+    if modulus != 0.0 && (b < 0.0) != (modulus < 0.0) {
+        div -= 1.0;
+    }
+    if div == 0.0 {
+        return 0.0_f64.copysign(a / b);
+    }
+    let mut floored = div.floor();
+    if div - floored > 0.5 {
+        floored += 1.0;
+    }
+    floored
+}
+
+fn sum32(xs: &[f32]) -> f32 {
+    crate::numpy_sum_f32(xs)
+}
+
+/// `numpy.mean` of a float32 vector.
+fn mean32(xs: &[f32]) -> f32 {
+    (f64::from(sum32(xs)) / xs.len() as f64) as f32
+}
+
+/// `numpy.var(x, ddof=1)` of a float32 vector: float32 mean, deviations
+/// and squared sum, then a float64 division rounded back to float32.
+fn sample_variance32(xs: &[f32]) -> f32 {
+    let mean = sum32(xs) / xs.len() as f32;
+    let squares: Vec<f32> = xs
+        .iter()
+        .map(|&v| {
+            let d = v - mean;
+            d * d
+        })
+        .collect();
+    (f64::from(sum32(&squares)) / xs.len().saturating_sub(1) as f64) as f32
+}
+
 /// Shared orthogonal-regression setup for both Costes searches: the
 /// total-least-squares line `si = a*fi + b` fit through the nonzero
 /// pixels of either channel.
-fn costes_regression_line(fi: &[f64], si: &[f64]) -> (f64, f64) {
+fn costes_regression_line(fi: &[f64], si: &[f64], precision: Precision) -> (f64, f64) {
     let nz: Vec<usize> = (0..fi.len())
         .filter(|&i| fi[i] > 0.0 || si[i] > 0.0)
         .collect();
+    if precision == Precision::Single {
+        // NumPy keeps `var`/`mean` of float32 data in float32. Python floats
+        // then promote the scalar arithmetic to float64 at `0.5 * ...`.
+        let fi_nz: Vec<f32> = nz.iter().map(|&i| fi[i] as f32).collect();
+        let si_nz: Vec<f32> = nz.iter().map(|&i| si[i] as f32).collect();
+        let xvar = sample_variance32(&fi_nz);
+        let yvar = sample_variance32(&si_nz);
+        let xmean = mean32(&fi_nz);
+        let ymean = mean32(&si_nz);
+        let z: Vec<f32> = fi_nz.iter().zip(&si_nz).map(|(&x, &y)| x + y).collect();
+        let zvar = sample_variance32(&z);
+        let covar = 0.5 * f64::from(zvar - (xvar + yvar));
+        let denom = 2.0 * covar;
+        let gap = yvar - xvar;
+        let num = f64::from(gap) + (f64::from(gap * gap) + 4.0 * (covar * covar)).sqrt();
+        let a = num / denom;
+        let b = f64::from(ymean) - a * f64::from(xmean);
+        return (a, b);
+    }
     let fi_nz: Vec<f64> = nz.iter().map(|&i| fi[i]).collect();
     let si_nz: Vec<f64> = nz.iter().map(|&i| si[i]).collect();
     let xvar = sample_variance(&fi_nz);
@@ -317,11 +405,11 @@ const COSTES_ITERATION_CAP: u32 = 100_000;
 /// with a defensive iteration cap this port adds (real CellProfiler has
 /// none; every oracle fixture here converges in well under 100
 /// iterations).
-fn bisection_costes(fi: &[f64], si: &[f64], scale_max: f64) -> (f64, f64) {
-    let (a, b) = costes_regression_line(fi, si);
+fn bisection_costes(fi: &[f64], si: &[f64], scale_max: f64, precision: Precision) -> (f64, f64) {
+    let (a, b) = costes_regression_line(fi, si, precision);
     let mut left = 1.0_f64;
     let mut right = scale_max;
-    let mut mid = ((right - left) / (6.0 / 5.0)).floor() + left;
+    let mut mid = floor_divide(right - left, 6.0 / 5.0) + left;
     let mut lastmid = 0.0_f64;
     let mut valid = 1.0_f64;
     let mut iterations = 0;
@@ -329,8 +417,9 @@ fn bisection_costes(fi: &[f64], si: &[f64], scale_max: f64) -> (f64, f64) {
         iterations += 1;
         let thr_fi_c = mid / scale_max;
         let thr_si_c = a * thr_fi_c + b;
+        let (cut_fi, cut_si) = (precision.threshold(thr_fi_c), precision.threshold(thr_si_c));
         let combt: Vec<usize> = (0..fi.len())
-            .filter(|&i| fi[i] < thr_fi_c || si[i] < thr_si_c)
+            .filter(|&i| fi[i] < cut_fi || si[i] < cut_si)
             .collect();
         if combt.len() <= 2 {
             left = mid - 1.0;
@@ -349,9 +438,9 @@ fn bisection_costes(fi: &[f64], si: &[f64], scale_max: f64) -> (f64, f64) {
         }
         lastmid = mid;
         mid = if right - left > 6.0 {
-            ((right - left) / (6.0 / 5.0)).floor() + left
+            floor_divide(right - left, 6.0 / 5.0) + left
         } else {
-            ((right - left) / 2.0).floor() + left
+            floor_divide(right - left, 2.0) + left
         };
     }
     let thr_fi_c = (valid - 1.0) / scale_max;
@@ -367,13 +456,19 @@ fn bisection_costes(fi: &[f64], si: &[f64], scale_max: f64) -> (f64, f64) {
 /// `self.fast_costes == M_ACCURATE` check is this function's
 /// `is_accurate` parameter; both `Fast` and `Accurate` share this one
 /// routine in real CellProfiler.
-fn linear_costes(fi: &[f64], si: &[f64], scale_max: f64, is_accurate: bool) -> (f64, f64) {
-    let (a, b) = costes_regression_line(fi, si);
+fn linear_costes(
+    fi: &[f64],
+    si: &[f64],
+    scale_max: f64,
+    is_accurate: bool,
+    precision: Precision,
+) -> (f64, f64) {
+    let (a, b) = costes_regression_line(fi, si, precision);
     let i_step = 1.0 / scale_max;
     let fi_max = fi.iter().cloned().fold(f64::MIN, f64::max);
     let si_max = si.iter().cloned().fold(f64::MIN, f64::max);
     let img_max = fi_max.max(si_max);
-    let mut i = i_step * ((img_max / i_step).floor() + 1.0);
+    let mut i = i_step * (floor_divide(img_max, i_step) + 1.0);
 
     let mut iterations = 0;
     while i > fi_max && (a * i) + b > si_max && iterations < COSTES_ITERATION_CAP {
@@ -390,8 +485,9 @@ fn linear_costes(fi: &[f64], si: &[f64], scale_max: f64, is_accurate: bool) -> (
         iterations += 1;
         thr_fi_c = i;
         thr_si_c = a * i + b;
+        let (cut_fi, cut_si) = (precision.threshold(thr_fi_c), precision.threshold(thr_si_c));
         let combt: Vec<usize> = (0..fi.len())
-            .filter(|&idx| fi[idx] < thr_fi_c || si[idx] < thr_si_c)
+            .filter(|&idx| fi[idx] < cut_fi || si[idx] < cut_si)
             .collect();
         let positives = combt.len();
         if Some(positives) != num_true {
@@ -424,11 +520,11 @@ fn linear_costes(fi: &[f64], si: &[f64], scale_max: f64, is_accurate: bool) -> (
     (thr_fi_c, thr_si_c)
 }
 
-fn costes_threshold(fi: &[f64], si: &[f64], config: &Config) -> (f64, f64) {
+fn costes_threshold(fi: &[f64], si: &[f64], config: &Config, precision: Precision) -> (f64, f64) {
     match config.fast_costes {
-        FastCostesMode::Faster => bisection_costes(fi, si, config.costes_scale_max),
-        FastCostesMode::Fast => linear_costes(fi, si, config.costes_scale_max, false),
-        FastCostesMode::Accurate => linear_costes(fi, si, config.costes_scale_max, true),
+        FastCostesMode::Faster => bisection_costes(fi, si, config.costes_scale_max, precision),
+        FastCostesMode::Fast => linear_costes(fi, si, config.costes_scale_max, false, precision),
+        FastCostesMode::Accurate => linear_costes(fi, si, config.costes_scale_max, true, precision),
     }
 }
 
@@ -456,6 +552,7 @@ fn whole_image_pair(
     mask_a: &[bool],
     mask_b: &[bool],
     config: &Config,
+    precision: Precision,
 ) -> WholeImagePair {
     let mask: Vec<bool> = (0..a.len())
         .map(|i| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan())
@@ -477,6 +574,9 @@ fn whole_image_pair(
     }
     let fi: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| a[i]).collect();
     let si: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| b[i]).collect();
+    if precision == Precision::Single {
+        return whole_image_pair_single(&fi, &si, config);
+    }
 
     let mut out = WholeImagePair {
         correlation: f64::NAN,
@@ -572,7 +672,7 @@ fn whole_image_pair(
     }
 
     if config.do_costes {
-        let (thr_fi_c, thr_si_c) = costes_threshold(&fi, &si, config);
+        let (thr_fi_c, thr_si_c) = costes_threshold(&fi, &si, config, Precision::Double);
         let mut fi_thresh_c = Vec::new();
         let mut si_thresh_c = Vec::new();
         let mut tot_fi_thr_c = 0.0;
@@ -591,6 +691,129 @@ fn whole_image_pair(
         }
         out.costes1 = fi_thresh_c.iter().sum::<f64>() / tot_fi_thr_c;
         out.costes2 = si_thresh_c.iter().sum::<f64>() / tot_si_thr_c;
+    }
+
+    out
+}
+
+/// The whole-image measurements for float32 pixels, following the real
+/// module's NumPy dtypes: float32 sums (pairwise, as NumPy 1.23 does),
+/// float32 products and quotients, float32 comparisons, and float64 only
+/// where Python floats or `float64` arrays enter (the RWC weights and the
+/// Costes line).
+///
+/// `Slope` is the one column this does not reproduce. The real module
+/// solves a float32 least-squares problem with LAPACK `sgelsd`, whose
+/// single-precision rounding error (up to about 3e-3 relative on real
+/// fields) cannot be matched without that routine's own arithmetic. This
+/// port solves it in float64.
+fn whole_image_pair_single(fi: &[f64], si: &[f64], config: &Config) -> WholeImagePair {
+    let precision = Precision::Single;
+    let mut out = WholeImagePair {
+        correlation: f64::NAN,
+        slope: f64::NAN,
+        overlap: f64::NAN,
+        k1: f64::NAN,
+        k2: f64::NAN,
+        manders1: f64::NAN,
+        manders2: f64::NAN,
+        rwc1: f64::NAN,
+        rwc2: f64::NAN,
+        costes1: f64::NAN,
+        costes2: f64::NAN,
+    };
+    let fi32: Vec<f32> = fi.iter().map(|&v| v as f32).collect();
+    let si32: Vec<f32> = si.iter().map(|&v| v as f32).collect();
+    // Sums over the pixels selected by `keep`, in float32, as
+    // `array[keep].sum()` does.
+    let selected_sum = |values: &[f32], keep: &dyn Fn(usize) -> bool| -> f32 {
+        let chosen: Vec<f32> = (0..values.len())
+            .filter(|&i| keep(i))
+            .map(|i| values[i])
+            .collect();
+        sum32(&chosen)
+    };
+
+    if config.do_corr_and_slope {
+        out.correlation = pearson_corrcoef(fi, si);
+        out.slope = ols_slope(fi, si);
+    }
+
+    let need_thresh = config.do_manders || config.do_rwc || config.do_overlap;
+    let mut combined_thresh = Vec::new();
+    let mut tot_fi_thr = 0.0_f32;
+    let mut tot_si_thr = 0.0_f32;
+    if need_thresh {
+        let fi_max = fi32.iter().copied().fold(f32::MIN, f32::max);
+        let si_max = si32.iter().copied().fold(f32::MIN, f32::max);
+        // `int * float32 scalar / 100` is a float64 scalar.
+        let thr_fi = precision.threshold(config.threshold_percent * f64::from(fi_max) / 100.0);
+        let thr_si = precision.threshold(config.threshold_percent * f64::from(si_max) / 100.0);
+        combined_thresh = fi
+            .iter()
+            .zip(si)
+            .map(|(&f, &s)| f > thr_fi && s > thr_si)
+            .collect::<Vec<bool>>();
+        tot_fi_thr = selected_sum(&fi32, &|i| fi[i] > thr_fi);
+        tot_si_thr = selected_sum(&si32, &|i| si[i] > thr_si);
+    }
+    let kept = |values: &[f32]| -> Vec<f32> {
+        values
+            .iter()
+            .zip(&combined_thresh)
+            .filter(|&(_, &keep)| keep)
+            .map(|(&v, _)| v)
+            .collect()
+    };
+
+    if config.do_manders {
+        out.manders1 = f64::from(sum32(&kept(&fi32)) / tot_fi_thr);
+        out.manders2 = f64::from(sum32(&kept(&si32)) / tot_si_thr);
+    }
+
+    if config.do_rwc {
+        let rank1 = dense_rank(fi);
+        let rank2 = dense_rank(si);
+        let r = rank1
+            .iter()
+            .max()
+            .copied()
+            .unwrap_or(0)
+            .max(rank2.iter().max().copied().unwrap_or(0)) as f64
+            + 1.0;
+        // `fi_thresh * weight_thresh` is float32 times float64: float64.
+        let (mut rwc1, mut rwc2) = (0.0_f64, 0.0_f64);
+        for (i, &keep) in combined_thresh.iter().enumerate() {
+            if keep {
+                let di = (f64::from(rank1[i]) - f64::from(rank2[i])).abs();
+                let weight = (r - di) / r;
+                rwc1 += fi[i] * weight;
+                rwc2 += si[i] * weight;
+            }
+        }
+        out.rwc1 = rwc1 / f64::from(tot_fi_thr);
+        out.rwc2 = rwc2 / f64::from(tot_si_thr);
+    }
+
+    if config.do_overlap {
+        let (fi_kept, si_kept) = (kept(&fi32), kept(&si32));
+        let products =
+            |x: &[f32], y: &[f32]| -> Vec<f32> { x.iter().zip(y).map(|(&p, &q)| p * q).collect() };
+        let prod = sum32(&products(&fi_kept, &si_kept));
+        let fpsq = sum32(&products(&fi_kept, &fi_kept));
+        let spsq = sum32(&products(&si_kept, &si_kept));
+        out.overlap = f64::from(prod / (fpsq * spsq).sqrt());
+        out.k1 = f64::from(prod / fpsq);
+        out.k2 = f64::from(prod / spsq);
+    }
+
+    if config.do_costes {
+        let (thr_fi_c, thr_si_c) = costes_threshold(fi, si, config, precision);
+        let (cut_fi, cut_si) = (precision.threshold(thr_fi_c), precision.threshold(thr_si_c));
+        let both = |i: usize| fi[i] > cut_fi && si[i] > cut_si;
+        let numerator = |values: &[f32]| selected_sum(values, &both);
+        out.costes1 = f64::from(numerator(&fi32) / selected_sum(&fi32, &|i| fi[i] > cut_fi));
+        out.costes2 = f64::from(numerator(&si32) / selected_sum(&si32, &|i| si[i] > cut_si));
     }
 
     out
@@ -936,7 +1159,10 @@ fn object_pair(
     }
 
     if config.do_costes {
-        let (thr_fi_c, thr_si_c) = costes_threshold(&fi_whole, &si_whole, config);
+        let precision = Precision::of(prepared_float32);
+        let (thr_fi_c, thr_si_c) = costes_threshold(&fi_whole, &si_whole, config, precision);
+        // The pixels are float32 arrays, so NumPy rounds the threshold to float32.
+        let (thr_fi_c, thr_si_c) = (precision.threshold(thr_fi_c), precision.threshold(thr_si_c));
         let fi_above: Vec<bool> = first_pixels.iter().map(|&f| f > thr_fi_c).collect();
         let si_above: Vec<bool> = second_pixels.iter().map(|&s| s > thr_si_c).collect();
         let combined_thresh_c: Vec<bool> = fi_above
@@ -1070,9 +1296,13 @@ pub fn measure(
 /// Pipeline entry point for images stored as float32 in CellProfiler, with
 /// each pixel widened to f64 for transport. Does not normalize or rescale pixels.
 ///
-/// Preserves float32 intermediates for the per-object percentage threshold
-/// and Overlap/K pixel products. Whole-image and Costes math are unchanged
-/// from [`measure`]; this is not a general float32 execution mode.
+/// Follows NumPy's float32 rules where the real module's arrays are float32:
+/// the per-object percentage threshold and Overlap/K pixel products, and the
+/// whole-image sums, products, quotients and comparisons, plus the Costes
+/// regression line and its threshold comparisons. The one value that stays
+/// float64 is the whole-image `Slope`: the reference solves it with a float32
+/// LAPACK routine, whose single-precision rounding error (up to about 3e-3
+/// relative on real fields) this port does not copy.
 pub fn measure_prepared_float32(
     images: &[(&str, &[f64])],
     rows: usize,
@@ -1149,7 +1379,14 @@ fn measure_impl(
             let mask_b = resolve_mask(name_b, masks, size, &all_true)?;
 
             if config.wants_image_measurements {
-                let pair = whole_image_pair(a, b, mask_a, mask_b, config);
+                let pair = whole_image_pair(
+                    a,
+                    b,
+                    mask_a,
+                    mask_b,
+                    config,
+                    Precision::of(prepared_float32),
+                );
                 if config.do_corr_and_slope {
                     result.image.insert(
                         format!("Correlation_Correlation_{name_a}_{name_b}"),

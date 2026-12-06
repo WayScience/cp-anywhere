@@ -207,10 +207,11 @@ Rust core, native Python, and WASM. Each imported module's flags apply
 only to its own requested object sets; columns are merged with other
 measurements without sharing flags across compartments.
 
-3D shape measurement is an explicit gap. The integrated API also
-rejects sparse label IDs because the reference packs different shape
-columns inconsistently. It never silently renumbers input objects or
-returns misaligned export rows. See `docs/size-shape.md` for the API,
+3D shape measurement is an explicit gap. For sparse label IDs the
+reference packs different shape columns inconsistently, so the integrated
+API does not copy it: each object's values go in the row of its own ID and
+IDs with no pixels are NaN. It never shifts a row or renumbers the output
+objects. See `docs/size-shape.md` for the API,
 nonfinite-value rules, and native/browser reproduction commands.
 
 ## `MeasureGranularity`: settings mapping and limits
@@ -345,7 +346,13 @@ own real-reference fixtures and its settings translated by
   `get_image_pairs()`. The port shares one `costes_scale_max` across
   every pair in a call (real CP resolves per-pair via `get_scale`);
   pass the largest bit-depth scale when your images differ. 3D is an
-  explicit gap.
+  explicit gap. Float32 images follow NumPy's float32 rules for the
+  whole-image sums, products, comparisons and the Costes line, checked
+  against CellProfiler on real BBBC007 crops
+  (`fixtures/colocalization_float32/`). The one exception is the
+  whole-image `Slope`: CellProfiler solves it with a float32 LAPACK
+  routine (relative error up to about 3e-3 on real fields), while this port
+  returns the exact float64 solution.
 
 One shared behavior all measurement modules depend on: `Pipeline.run()`
 hands every measurement the same pixel data real CellProfiler's
@@ -438,22 +445,26 @@ on the tested cases. Existing cross-runtime tolerances are unchanged.
 ## `SaveImages`: explicit writes, not automatic pipeline output
 
 Revision 16 has 18 positional fields and maps to `SaveImagesStep`.
-The importer accepts `Image`, `Single name`, and TIFF/PNG/JPEG/NPY output.
+The importer accepts `Image`, `Single name` or `From image filename`, and TIFF/PNG/JPEG/NPY output.
 It rejects mask/cropping output, movie stacks, HDF5, and other naming methods.
+
+The plan records `image_name` (the array to save) and `file_image_name` (the original image that supplies the name).
+For a step that names `DNA` as its source, `step.resolve_filename({"DNA": "field.ome.tif"})` uses the value of CellProfiler's `FileName_DNA` measurement.
+It removes only the last extension, adds the configured literal suffix if enabled, and appends the output extension.
+It rejects missing source names and paths supplied instead of basenames.
+`step.write_to_directory(image, directory, source_filenames={"DNA": "field.ome.tif"})` applies those settings and returns the written path.
 
 `step.write(image, path)` writes a caller-supplied array to an explicit destination.
 Its overwrite check respects the imported `overwrite` flag.
 `effective_bit_depth` honors the imported depth for TIFF and forces 8-bit
 conversion for PNG/JPEG.
-NPY bypasses conversion.
+TIFF honors lossless compression. NPY bypasses conversion.
 The direct `save_array` API instead uses the caller's explicit bit depth.
 
-`Pipeline.run()` does not execute save steps or expose corrected arrays for them.
-Callers use the standalone correction API for explicit image output.
-Directory resolution, metadata substitution, cycle timing, filename measurements,
-subfolders, and TIFF compression configuration are not implemented.
-The importer currently consumes some unsupported configuration without rejecting it.
-These are compatibility gaps, not guarantees from a successful import.
+`Pipeline.run_detailed()` exposes corrected arrays but does not execute save steps.
+Rust and WASM expose the plan and leave file writes to the host.
+The plan keeps `pathname` for inspection; the caller supplies the destination directory.
+The importer rejects metadata substitution in names, first- or last-cycle output, filename measurements, and source subfolder creation.
 `spec/illumination.md` records the full current scope and reproduction commands.
 
 ## A combined-measurement superset, not a subset

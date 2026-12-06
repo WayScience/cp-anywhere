@@ -18,7 +18,7 @@ or `SaveImages` compatibility.
 | Save an array                          | `save_array`                    | NPY, TIFF, and Pillow-supported PNG/JPEG/BMP/GIF combinations     |
 | Import calculation configuration       | `IlluminationCalculateStep`     | Revision 2, `Each` mode only                                      |
 | Import application configuration       | `IlluminationApplyStep`         | Revision 5, repeated image groups                                 |
-| Import save configuration              | `SaveImagesStep`                | Revision 16, `Image`, `Single name`, TIFF/PNG/JPEG/NPY            |
+| Import save configuration              | `SaveImagesStep`                | Revision 16, `Image`, TIFF/PNG/JPEG/NPY                           |
 
 Calculation uses the shared Rust core through the native Python binding.
 Application uses NumPy.
@@ -128,25 +128,23 @@ They do not append a second `.npy` suffix.
 ## Imported save configuration
 
 `load_pipeline(path).save_images_steps` contains the imported save modules.
-Each step exposes `image_name`, `file_name`, `file_format`, `bit_depth`, and `overwrite`.
+Each step exposes the array name, the naming settings, and the write settings.
+`step.write_to_directory(image, directory, source_filenames={"DNA": "field.tif"})` applies the configured naming method.
+For `From image filename`, use the original basename for the step's `file_image_name`, not the name of its output array.
 `step.write(image, destination)` writes a caller-supplied array to an explicit destination.
 It refuses an existing destination when `overwrite` is false.
 
-`step.effective_bit_depth` honors the imported depth for TIFF.
-It forces 8-bit conversion for PNG/JPEG, matching the reference's `get_bit_depth()`.
+TIFF honors the imported bit depth and compression settings.
+The writer forces 8-bit conversion for PNG/JPEG, matching CellProfiler's `get_bit_depth()`.
 NPY still bypasses conversion.
 
 `Pipeline.run()` does not write files automatically.
-It returns segmentation and measurement results, not corrected image arrays.
-The standalone calculation/application API exposes arrays for explicit saving.
-An imported `SaveImages` module alone is not an end-to-end pipeline save action.
+Use `Pipeline.run_detailed()` or the standalone correction API to get arrays for explicit saving.
 
-The importer rejects `Mask`, `Cropping`, `Movie/Stack`, HDF5, and naming methods other than `Single name`.
-Directory resolution, metadata substitution, source-file naming, sequence numbering, and subfolder creation are not implemented.
-Cycle timing, filename measurements, and TIFF compression configuration are not implemented either.
-Some inactive or unsupported configuration fields are currently consumed without validation or execution.
+The importer rejects `Mask`, `Cropping`, `Movie/Stack`, HDF5, and sequential names.
+It also rejects metadata substitutions in names, first- or last-cycle output, filename measurements, and source subfolder creation.
+The plan records the `pathname` setting but does not resolve it. The caller chooses the destination directory.
 Retained averaged/dilated images from calculation modules are also unavailable.
-These limits remain follow-up work, not completed compatibility.
 
 ## Evidence and reproduction
 

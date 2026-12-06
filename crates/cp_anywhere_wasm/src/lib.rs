@@ -13,6 +13,7 @@
 //! surface via `cp_anywhere::segmentation::build_config` (not a separate,
 //! driftable reimplementation of the threshold/declump string mapping).
 
+mod autosegment_docs;
 mod cppipe;
 mod illumination;
 
@@ -340,6 +341,46 @@ pub struct SegmentationResult {
     threshold_map: Option<Vec<f64>>,
     guide_threshold: Option<f64>,
     pre_declump_foreground_fraction: f64,
+    warnings_json: String,
+    size_json: Option<String>,
+}
+
+impl SegmentationResult {
+    fn from_core(result: cp_anywhere::segmentation::SegmentationResult) -> Self {
+        let warnings: Vec<serde_json::Value> = result
+            .warnings
+            .iter()
+            .map(|warning| {
+                serde_json::json!({
+                    "code": warning.code,
+                    "message": warning.message,
+                    "value": warning.value,
+                })
+            })
+            .collect();
+        Self {
+            labels: result.labels,
+            small_removed_labels: result.small_removed_labels,
+            unedited_labels: result.unedited_labels,
+            object_count: result.object_count,
+            threshold: result.threshold,
+            threshold_map: result.threshold_map,
+            guide_threshold: result.guide_threshold,
+            pre_declump_foreground_fraction: result.pre_declump_foreground_fraction,
+            warnings_json: serde_json::Value::Array(warnings).to_string(),
+            size_json: result.size.as_ref().map(|size| {
+                serde_json::json!({
+                    "source": size.source.as_str(),
+                    "typicalDiameterPx": size.typical_diameter_px,
+                    "estimatedDiameterPx": size.estimated_diameter_px,
+                    "smoothingFilterSize": size.smoothing_filter_size,
+                    "maximaSuppressionSize": size.maxima_suppression_size,
+                    "minDiameter": size.min_diameter,
+                })
+                .to_string()
+            }),
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -393,6 +434,53 @@ impl SegmentationResult {
     pub fn pre_declump_foreground_fraction(&self) -> f64 {
         self.pre_declump_foreground_fraction
     }
+
+    /// JSON array of `{code, message, value}` observations about the
+    /// input or result (out-of-range pixels, a clamped threshold, no
+    /// background left, declumping with no size). `"[]"` when nothing
+    /// looks wrong. Diagnostic only; matches the Python binding's
+    /// `SegmentationResult.warnings`.
+    #[wasm_bindgen(getter, js_name = warningsJson)]
+    pub fn warnings_json(&self) -> String {
+        self.warnings_json.clone()
+    }
+
+    /// JSON object describing the object size that was used --
+    /// `{source, typicalDiameterPx, estimatedDiameterPx,
+    /// smoothingFilterSize, maximaSuppressionSize, minDiameter}` -- or
+    /// `null` when no size was configured. Set it with the `size_auto`,
+    /// `typical_diameter_px` and `pixel_size_um` fields of `config_json`.
+    /// Matches the Python binding's `SegmentationResult.size`.
+    #[wasm_bindgen(getter, js_name = sizeJson)]
+    pub fn size_json(&self) -> Option<String> {
+        self.size_json.clone()
+    }
+}
+
+/// Typical object diameter in pixels of a foreground mask (non-zero
+/// bytes are foreground): the median equivalent diameter of its
+/// 8-connected components, ignoring specks. `undefined` with fewer than
+/// three usable components. The same implementation the Python binding's
+/// `estimate_object_diameter` and the `size_auto` option use.
+#[wasm_bindgen(js_name = estimateObjectDiameter)]
+pub fn estimate_object_diameter(
+    mask: Vec<u8>,
+    rows: usize,
+    cols: usize,
+) -> Result<Option<f64>, JsValue> {
+    estimate_diameter(&mask, rows, cols).map_err(|error| JsValue::from_str(&error))
+}
+
+fn estimate_diameter(mask: &[u8], rows: usize, cols: usize) -> Result<Option<f64>, String> {
+    if mask.len() != rows * cols {
+        return Err("mask length does not match rows * cols".to_string());
+    }
+    let foreground: Vec<bool> = mask.iter().map(|&byte| byte != 0).collect();
+    Ok(cp_anywhere::segmentation::estimate_object_diameter(
+        &foreground,
+        rows,
+        cols,
+    ))
 }
 
 /// Evaluate several threshold candidates in one call without any
@@ -468,6 +556,156 @@ pub fn evaluate_thresholds(
 /// typed arrays (the bulk numeric data); `config_json` is a JSON object
 /// carrying the many optional settings, matching `measureJson`'s own
 /// "typed arrays for bulk data, JSON for small/sparse config" split.
+/// `evaluateCandidate(pixels, rows, cols, configJson, typical)`: run the
+/// native primary-object engine on one candidate and return its score,
+/// labels (flat row-major), object count, median diameter in pixels, and
+/// hard-constraint failures as JSON.
+#[wasm_bindgen(js_name = evaluateCandidate)]
+pub fn evaluate_candidate(
+    pixels: Vec<f64>,
+    rows: usize,
+    cols: usize,
+    config_json: &str,
+    typical_diameter_px: Option<f64>,
+) -> Result<String, JsValue> {
+    let params: cp_anywhere::segmentation::ConfigParams = parse_config(config_json)?;
+    let outcome = cp_anywhere::autosegment::evaluate_candidate(
+        &pixels,
+        rows,
+        cols,
+        &params,
+        typical_diameter_px,
+    )
+    .map_err(|error| JsValue::from_str(&error))?;
+    serde_json::to_string(&serde_json::json!({
+        "score": outcome.score,
+        "labels": outcome.labels,
+        "objectCount": outcome.object_count,
+        "medianDiameterPx": outcome.median_diameter_px,
+        "failures": outcome.failures,
+    }))
+    .map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
+/// Select explicit classical nuclei and cell settings from a JSON request.
+#[wasm_bindgen(js_name = searchClassical)]
+pub fn search_classical(request_json: &str) -> Result<String, JsValue> {
+    cp_anywhere::autosegment::search_json(request_json).map_err(|error| JsValue::from_str(&error))
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = performance, js_name = now)]
+    fn performance_now() -> f64;
+}
+
+/// Give the shared workflow a clock; `std::time::Instant` panics here.
+fn use_browser_clock() {
+    cp_anywhere::clock::set_clock(|| performance_now() / 1000.0);
+}
+
+/// Automatically screen, tune, and run segmentation pipelines. Pass the
+/// pinned ONNX bytes for any pretrained pipeline in the request.
+#[wasm_bindgen(js_name = autoClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn auto_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    use_browser_clock();
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::auto_json_with_models(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Map channel roles onto targets, run AutoSegment, and record the plan.
+/// Pass the package version and the UTC record time in the request.
+#[wasm_bindgen(js_name = planClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn plan_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    use_browser_clock();
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::plan::plan_json(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Apply a saved configuration to new fields without searching.
+#[wasm_bindgen(js_name = applyClassical)]
+#[allow(clippy::too_many_arguments)]
+pub fn apply_classical(
+    request_json: &str,
+    stardist: Option<Vec<u8>>,
+    instanseg_fcn: Option<Vec<u8>>,
+    instanseg_classifier: Option<Vec<u8>>,
+    cellpose: Option<Vec<u8>>,
+    splinedist: Option<Vec<u8>>,
+    splinedist_phi: Option<Vec<u8>>,
+) -> Result<String, JsValue> {
+    let models = cp_anywhere::autosegment::PretrainedModels {
+        stardist: stardist.as_deref(),
+        instanseg_fcn: instanseg_fcn.as_deref(),
+        instanseg_classifier: instanseg_classifier.as_deref(),
+        cellpose: cellpose.as_deref(),
+        splinedist: splinedist.as_deref(),
+        splinedist_phi: splinedist_phi.as_deref(),
+    };
+    cp_anywhere::autosegment::apply_json_with_models(request_json, &models)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// Sample named numeric ranges and categorical lists using an integer seed
+/// supplied as its unsigned little-endian 32-bit words.
+#[wasm_bindgen(js_name = sampleAutoSegmentParameters)]
+pub fn sample_autosegment_parameters(
+    space_json: &str,
+    seed_words: &[u32],
+) -> Result<String, JsValue> {
+    cp_anywhere::autosegment::sample_parameters_json(space_json, seed_words)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// `instanceF1(predicted, reference, iouThreshold)`: the one-to-one
+/// instance F1 from `cp_anywhere::metrics`, flattened row-major label
+/// arrays, inclusive IoU threshold. Empty-vs-empty is 1.
+#[wasm_bindgen(js_name = instanceF1)]
+pub fn instance_f1(predicted: Vec<u64>, reference: Vec<u64>, iou_threshold: f64) -> f64 {
+    cp_anywhere::metrics::instance_f1(&predicted, &reference, iou_threshold)
+}
+
+/// `foregroundDice(predicted, reference)`: foreground Dice from
+/// `cp_anywhere::metrics`.
+#[wasm_bindgen(js_name = foregroundDice)]
+pub fn foreground_dice(predicted: Vec<u64>, reference: Vec<u64>) -> f64 {
+    cp_anywhere::metrics::foreground_dice(&predicted, &reference)
+}
+
 #[wasm_bindgen(js_name = identifyPrimaryObjects)]
 pub fn identify_primary_objects(
     pixels: Vec<f64>,
@@ -476,31 +714,106 @@ pub fn identify_primary_objects(
     mask: Option<Vec<u8>>,
     config_json: &str,
 ) -> Result<SegmentationResult, JsValue> {
-    if pixels.len() != rows * cols {
-        return Err(JsValue::from_str(
-            "pixels length does not match rows * cols",
-        ));
+    segment_pixels(&pixels, rows, cols, mask.as_deref(), config_json)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+/// `identifyPrimaryObjects` for 16-bit pixels. Divides every pixel by
+/// 65535 first -- exactly what CellProfiler's image loader does for
+/// `uint16` images -- so raw camera counts land in the `[0, 1]` range the
+/// default `threshold_range` assumes. Rejects `intensity_scale` in the
+/// config (it would rescale a second time).
+#[wasm_bindgen(js_name = identifyPrimaryObjectsU16)]
+pub fn identify_primary_objects_u16(
+    pixels: Vec<u16>,
+    rows: usize,
+    cols: usize,
+    mask: Option<Vec<u8>>,
+    config_json: &str,
+) -> Result<SegmentationResult, JsValue> {
+    segment_integer_pixels(
+        &pixels,
+        f64::from(u16::MAX),
+        rows,
+        cols,
+        mask.as_deref(),
+        config_json,
+    )
+    .map_err(|error| JsValue::from_str(&error))
+}
+
+/// `identifyPrimaryObjects` for 8-bit pixels; divides by 255 like
+/// CellProfiler's image loader. See `identifyPrimaryObjectsU16`.
+#[wasm_bindgen(js_name = identifyPrimaryObjectsU8)]
+pub fn identify_primary_objects_u8(
+    pixels: Vec<u8>,
+    rows: usize,
+    cols: usize,
+    mask: Option<Vec<u8>>,
+    config_json: &str,
+) -> Result<SegmentationResult, JsValue> {
+    segment_integer_pixels(
+        &pixels,
+        f64::from(u8::MAX),
+        rows,
+        cols,
+        mask.as_deref(),
+        config_json,
+    )
+    .map_err(|error| JsValue::from_str(&error))
+}
+
+fn segment_integer_pixels<T: Copy + Into<f64>>(
+    pixels: &[T],
+    divisor: f64,
+    rows: usize,
+    cols: usize,
+    mask: Option<&[u8]>,
+    config_json: &str,
+) -> Result<SegmentationResult, String> {
+    let params = parse_config(config_json)?;
+    if !matches!(params.intensity_scale.as_deref(), None | Some("none")) {
+        return Err(
+            "intensity_scale cannot be combined with the typed-integer entry points: they \
+             already divide by the dtype maximum"
+                .to_string(),
+        );
     }
-    let params: ConfigParams = if config_json.trim().is_empty() {
-        ConfigParams::default()
-    } else {
-        serde_json::from_str(config_json)
-            .map_err(|e| JsValue::from_str(&format!("invalid config_json: {e}")))?
-    };
-    let config = build_config(&params).map_err(|e| JsValue::from_str(&e))?;
+    let unit: Vec<f64> = pixels.iter().map(|&value| value.into() / divisor).collect();
+    segment_with(&unit, rows, cols, mask, &params)
+}
+
+fn parse_config(config_json: &str) -> Result<ConfigParams, String> {
+    if config_json.trim().is_empty() {
+        return Ok(ConfigParams::default());
+    }
+    serde_json::from_str(config_json).map_err(|e| format!("invalid config_json: {e}"))
+}
+
+fn segment_pixels(
+    pixels: &[f64],
+    rows: usize,
+    cols: usize,
+    mask: Option<&[u8]>,
+    config_json: &str,
+) -> Result<SegmentationResult, String> {
+    segment_with(pixels, rows, cols, mask, &parse_config(config_json)?)
+}
+
+fn segment_with(
+    pixels: &[f64],
+    rows: usize,
+    cols: usize,
+    mask: Option<&[u8]>,
+    params: &ConfigParams,
+) -> Result<SegmentationResult, String> {
+    if pixels.len() != rows * cols {
+        return Err("pixels length does not match rows * cols".to_string());
+    }
+    let config = build_config(params)?;
     let mask_bools: Option<Vec<bool>> = mask.map(|bytes| bytes.iter().map(|&b| b != 0).collect());
-    let result = core_segment(&pixels, None, mask_bools.as_deref(), rows, cols, &config)
-        .map_err(|e| JsValue::from_str(&e))?;
-    Ok(SegmentationResult {
-        labels: result.labels,
-        small_removed_labels: result.small_removed_labels,
-        unedited_labels: result.unedited_labels,
-        object_count: result.object_count,
-        threshold: result.threshold,
-        threshold_map: result.threshold_map,
-        guide_threshold: result.guide_threshold,
-        pre_declump_foreground_fraction: result.pre_declump_foreground_fraction,
-    })
+    core_segment(pixels, None, mask_bools.as_deref(), rows, cols, &config)
+        .map(SegmentationResult::from_core)
 }
 
 /// JSON-string overload for `identifyPrimaryObjects`, kept for parity
@@ -524,31 +837,17 @@ struct WasmSegmentationInput {
 pub fn identify_primary_objects_json(input: &str) -> Result<SegmentationResult, JsValue> {
     let parsed: WasmSegmentationInput =
         serde_json::from_str(input).map_err(|e| JsValue::from_str(&e.to_string()))?;
-    if parsed.pixels.len() != parsed.rows * parsed.cols {
-        return Err(JsValue::from_str(
-            "pixels length does not match rows * cols",
-        ));
-    }
-    let config = build_config(&parsed.config).map_err(|e| JsValue::from_str(&e))?;
-    let result = core_segment(
+    let mask: Option<Vec<u8>> = parsed
+        .mask
+        .map(|bools| bools.into_iter().map(u8::from).collect());
+    segment_with(
         &parsed.pixels,
-        None,
-        parsed.mask.as_deref(),
         parsed.rows,
         parsed.cols,
-        &config,
+        mask.as_deref(),
+        &parsed.config,
     )
-    .map_err(|e| JsValue::from_str(&e))?;
-    Ok(SegmentationResult {
-        labels: result.labels,
-        small_removed_labels: result.small_removed_labels,
-        unedited_labels: result.unedited_labels,
-        object_count: result.object_count,
-        threshold: result.threshold,
-        threshold_map: result.threshold_map,
-        guide_threshold: result.guide_threshold,
-        pre_declump_foreground_fraction: result.pre_declump_foreground_fraction,
-    })
+    .map_err(|error| JsValue::from_str(&error))
 }
 
 /// Input for `measureGranularityJson`: `pixels`/`mask` are plain arrays
@@ -1029,4 +1328,148 @@ pub fn measure_colocalization_json(input: &str) -> Result<String, JsValue> {
     root.insert("image".to_string(), Value::Object(image_map));
     root.insert("objects".to_string(), Value::Object(objects_map));
     Ok(Value::Object(root).to_string())
+}
+
+#[cfg(test)]
+mod segmentation_scaling_tests {
+    use super::*;
+
+    const SIDE: usize = 64;
+
+    fn raw_counts() -> Vec<u16> {
+        let mut pixels = vec![100_u16; SIDE * SIDE];
+        for (top, left) in [(8, 8), (8, 44), (44, 8), (44, 44)] {
+            for row in top..top + 10 {
+                for col in left..left + 10 {
+                    pixels[row * SIDE + col] = 4000;
+                }
+            }
+        }
+        pixels
+    }
+
+    fn codes(result: &SegmentationResult) -> Vec<String> {
+        let parsed: Vec<serde_json::Value> = serde_json::from_str(&result.warnings_json).unwrap();
+        parsed
+            .iter()
+            .map(|w| w["code"].as_str().unwrap().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn u16_entry_point_divides_by_dtype_max_and_finds_the_objects() {
+        let result =
+            segment_integer_pixels(&raw_counts(), f64::from(u16::MAX), SIDE, SIDE, None, "")
+                .unwrap();
+        assert_eq!(result.object_count, 4);
+        assert!(codes(&result).is_empty());
+    }
+
+    #[test]
+    fn f64_entry_point_with_raw_counts_warns_instead_of_failing_silently() {
+        let raw: Vec<f64> = raw_counts().iter().map(|&v| f64::from(v)).collect();
+        let result = segment_pixels(&raw, SIDE, SIDE, None, "").unwrap();
+        assert_eq!(result.object_count, 1);
+        assert!(codes(&result).contains(&"pixels_outside_threshold_range".to_string()));
+    }
+
+    #[test]
+    fn typed_entry_points_reject_a_second_scaling() {
+        let error = segment_integer_pixels(
+            &raw_counts(),
+            f64::from(u16::MAX),
+            SIDE,
+            SIDE,
+            None,
+            r#"{"intensity_scale": "percentile"}"#,
+        )
+        .err()
+        .unwrap();
+        assert!(error.contains("already divide"), "{error}");
+    }
+
+    fn textured_nuclei() -> Vec<f64> {
+        let mut field = vec![0.05; 96 * 96];
+        for (top, left) in [(10, 10), (10, 60), (60, 10), (60, 60)] {
+            for row in top..top + 16 {
+                for col in left..left + 16 {
+                    field[row * 96 + col] =
+                        0.8 + ((row * 31 + col * 17 + row * col) % 7) as f64 * 0.02;
+                }
+            }
+        }
+        field
+    }
+
+    #[test]
+    fn size_auto_in_config_json_recovers_nuclei_and_reports_the_evidence() {
+        let config = r#"{"unclump_method": "intensity", "watershed_method": "intensity",
+                         "size_auto": true}"#;
+        let result = segment_pixels(&textured_nuclei(), 96, 96, None, config).unwrap();
+        assert_eq!(result.object_count, 4);
+        let size: serde_json::Value =
+            serde_json::from_str(result.size_json.as_deref().unwrap()).unwrap();
+        assert_eq!(size["source"], "estimated");
+        let expected = 2.0 * (256.0_f64 / std::f64::consts::PI).sqrt();
+        assert!((size["typicalDiameterPx"].as_f64().unwrap() - expected).abs() < 1e-12);
+
+        let sizeless = segment_pixels(
+            &textured_nuclei(),
+            96,
+            96,
+            None,
+            r#"{"unclump_method": "intensity", "watershed_method": "intensity"}"#,
+        )
+        .unwrap();
+        assert!(sizeless.size_json.is_none());
+        assert!(sizeless.object_count > 16);
+    }
+
+    #[test]
+    fn size_in_um_in_config_json_is_converted_with_the_pixel_size() {
+        let config = r#"{"unclump_method": "intensity", "watershed_method": "intensity",
+                         "typical_diameter_um": 8.0, "pixel_size_um": 0.5}"#;
+        let result = segment_pixels(&textured_nuclei(), 96, 96, None, config).unwrap();
+        let size: serde_json::Value =
+            serde_json::from_str(result.size_json.as_deref().unwrap()).unwrap();
+        assert_eq!(size["source"], "explicit_um");
+        assert_eq!(size["typicalDiameterPx"].as_f64().unwrap(), 16.0);
+
+        let missing = segment_pixels(
+            &textured_nuclei(),
+            96,
+            96,
+            None,
+            r#"{"typical_diameter_um": 8.0}"#,
+        )
+        .err()
+        .unwrap();
+        assert!(missing.contains("needs pixel_size_um"), "{missing}");
+    }
+
+    #[test]
+    fn estimate_diameter_matches_the_square_and_checks_the_length() {
+        let mask: Vec<u8> = textured_nuclei()
+            .iter()
+            .map(|&v| u8::from(v > 0.4))
+            .collect();
+        let diameter = estimate_diameter(&mask, 96, 96).unwrap().unwrap();
+        assert!((diameter - 2.0 * (256.0_f64 / std::f64::consts::PI).sqrt()).abs() < 1e-12);
+        assert!(estimate_diameter(&mask, 10, 10).is_err());
+        assert_eq!(estimate_diameter(&vec![0; 96 * 96], 96, 96).unwrap(), None);
+    }
+
+    #[test]
+    fn config_json_can_still_opt_into_percentile_scaling() {
+        let raw: Vec<f64> = raw_counts().iter().map(|&v| f64::from(v)).collect();
+        let result = segment_pixels(
+            &raw,
+            SIDE,
+            SIDE,
+            None,
+            r#"{"intensity_scale": "percentile"}"#,
+        )
+        .unwrap();
+        assert_eq!(result.object_count, 4);
+    }
 }

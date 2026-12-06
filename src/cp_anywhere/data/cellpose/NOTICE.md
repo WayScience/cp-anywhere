@@ -37,7 +37,7 @@ quirks, both recorded in `tests/cellpose_fixtures/details.json`:
    ~2.9e-5 on random probes). The decode's label parity against the
    real pinned Cellpose oracle is the gate that matters, not head
    bit-parity.
-2. The legacy `torch.onnx.export` flips every module back to training
+1. The legacy `torch.onnx.export` flips every module back to training
    mode (all BatchNorm flags `True`); the converter exports with
    `TrainingMode.EVAL` and restores eval mode immediately.
 
@@ -47,10 +47,10 @@ default); Cellpose inference uses the model-level `diam_mean = 17.0`
 cp-anywhere pins. The bundled graph keeps dynamic spatial axes: the real
 pipeline always feeds the network `min(224, padded_size)` tiles.
 
-| Artifact                                   | SHA-256                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------ |
-| `nucleitorch_0` (upstream torch zip)       | `89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303` |
-| `nucleitorch_0.onnx` (bundled)             | see `tests/cellpose_fixtures/details.json` (`onnx_sha256`)         |
+| Artifact                             | SHA-256                                                            |
+| ------------------------------------ | ------------------------------------------------------------------ |
+| `nucleitorch_0` (upstream torch zip) | `89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303` |
+| `nucleitorch_0.onnx` (bundled)       | see `tests/cellpose_fixtures/details.json` (`onnx_sha256`)         |
 
 ## Verification
 
@@ -68,7 +68,7 @@ documented like the repo's single adaptive-threshold fixture exception:
    implementation-dispatched, so the native bilinear differs by
    ~3e-5 per flow value; one borderline dynamics pixel may flip
    (bounded at 8 pixels).
-2. The tract-vs-torch head difference (~1e-4 per flow value) is
+1. The tract-vs-torch head difference (~1e-4 per flow value) is
    amplified by the 200-400 Euler dynamics iterations, which can flip a
    mask whose oracle flow error sits near the 0.4 `flow_threshold`
    (the tiled probe's oracle label 4 sits at 0.3744). For probes whose

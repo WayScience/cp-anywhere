@@ -127,7 +127,7 @@ def test_classical_pipeline_defaults_to_and_searches_a_threshold_floor() -> None
     sampled = autosegment._sample_parameters(
         42, autosegment._PARAMETER_SPACES["classical"]
     )
-    assert 0.0 <= sampled["nuclei_threshold_range_min"] <= _FLOOR_SEARCH_UPPER
+    assert 0.0 <= float(sampled["nuclei_threshold_range_min"]) <= _FLOOR_SEARCH_UPPER
 
 
 def test_classical_pipeline_applies_the_threshold_floor_when_it_binds() -> None:

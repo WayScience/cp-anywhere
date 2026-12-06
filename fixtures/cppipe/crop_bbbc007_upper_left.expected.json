@@ -1,0 +1,12 @@
+{
+  "ipo_kwargs": {
+    "threshold_method": "otsu",
+    "min_diameter": 16.0,
+    "unclump_method": "intensity",
+    "watershed_method": "intensity",
+    "low_resolution_maxima": true
+  },
+  "has_measure": true,
+  "object_count": 2,
+  "threshold": 0.13037684559822083
+}

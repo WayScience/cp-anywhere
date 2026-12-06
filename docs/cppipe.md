@@ -58,6 +58,8 @@ The image descriptors also accept optional `scaling` metadata. Parse the returne
 
 The single-field executor takes decoded arrays. It does not read image files, match metadata, group fields, or execute arbitrary modules. It preserves file order within the image preparation stage, followed by segmentation and measurement. It skips disabled and unsupported modules, but a field that passes QC cannot proceed to segmentation or measurement if a required object set is missing. Shared illumination maps can be prepared separately and supplied by name. `SaveImages` and `ExportToDatabase` translate to settings, but `run` does not write files.
 
+For `SaveImages` with **From image filename**, pass the original basename for `step.file_image_name` to `step.write_to_directory`. For example, use `source_filenames={"DNA": "field.ome.tif"}` when `DNA` supplies the name. The array to save is `step.image_name`, which need not be `DNA`. The caller chooses the output directory.
+
 ## Verify parity
 
 Build the WASM package and install Playwright Chromium as described in [the browser build instructions](wasm.md). Run from the repository root:
@@ -67,3 +69,15 @@ uv run --frozen poe cppipe-parity
 ```
 
 This compares translated settings and execution against Python using the original pipeline text. It exercises the actual compiled WASM in Chromium. It checks agreement among cp-anywhere runtimes, not new independent CellProfiler agreement. The original CellProfiler oracle checks remain separate.
+
+### Archived CellProfiler replay crops
+
+The three `fixtures/cppipe/crop_*` cases use smaller regions of the existing CC0 images described in [the reference guide](reference.md). Each archive includes the input pixels, the pipeline, and labels from the pinned CellProfiler 4.2.8 oracle. The test requires instance F1 of at least 0.95 with IoU greater than 0.5. This measures agreement with CellProfiler, not accuracy against human labels.
+
+| Fixture                    | Rows, columns in bundled image | CellProfiler objects | Replay F1 |
+| -------------------------- | ------------------------------ | -------------------: | --------: |
+| `crop_bbbc007_upper_left`  | `8:72`, `8:88`                 |                    2 |      1.00 |
+| `crop_bbbc007_lower_right` | `56:120`, `40:120`             |                    5 |      1.00 |
+| `crop_cell_cc0_center`     | `16:80`, `16:80`               |                   10 |      1.00 |
+
+`scripts/cppipe/generate_fixtures.py` regenerates the crops with the pinned reference environment.

@@ -814,6 +814,8 @@ mod tests {
                 threshold_map: None,
                 guide_threshold: None,
                 pre_declump_foreground_fraction: 0.0,
+                warnings: Vec::new(),
+                size: None,
             },
         );
         state.primary_shapes.insert("Input".into(), vec![4, 16]);

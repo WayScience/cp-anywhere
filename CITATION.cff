@@ -174,3 +174,100 @@ references:
         family-names: Boulegroun
     repository-code: "https://github.com/AminBlg/SimpleEnglish"
     license: MIT
+  - type: article
+    title: "QuPath: Open source software for digital pathology image analysis"
+    authors:
+      - given-names: Peter
+        family-names: Bankhead
+      - given-names: Maurice B.
+        family-names: Loughrey
+      - given-names: José A.
+        family-names: Fernández
+      - given-names: Yvonne
+        family-names: Dombrowski
+      - given-names: Darragh G.
+        family-names: McArt
+      - given-names: Philip D.
+        family-names: Dunne
+      - given-names: Stephen
+        family-names: McQuaid
+      - given-names: Ronan T.
+        family-names: Gray
+      - given-names: Liam J.
+        family-names: Murray
+      - given-names: Helen G.
+        family-names: Coleman
+      - given-names: Jacqueline A.
+        family-names: James
+      - given-names: Manuel
+        family-names: Salto-Tellez
+      - given-names: Peter W.
+        family-names: Hamilton
+    journal: Scientific Reports
+    year: 2017
+    volume: 7
+    start: 16878
+    doi: 10.1038/s41598-017-17204-5
+    identifiers:
+      - type: url
+        value: "https://qupath.github.io"
+    scope: Describes QuPath; its channel-role, measurement-calibration and spatial-relationship capabilities inform the segmentation-plan layer (docs/provenance only, no code dependency).
+  - type: conference-paper
+    title: Cell Detection with Star-Convex Polygons
+    authors:
+      - given-names: Uwe
+        family-names: Schmidt
+      - given-names: Martin
+        family-names: Weigert
+      - given-names: Coleman
+        family-names: Broaddus
+      - given-names: Gene
+        family-names: Myers
+    collection-title: Medical Image Computing and Computer Assisted Intervention – MICCAI 2018
+    year: 2018
+    volume: 11071
+    start: 265
+    end: 273
+    doi: 10.1007/978-3-030-00934-2_30
+    scope: Describes the StarDist algorithm; scholarly reference for the shipped 2D_versatile_fluo model.
+  - type: article
+    title: "Cellpose: a generalist algorithm for cellular segmentation"
+    authors:
+      - given-names: Carsen
+        family-names: Stringer
+      - given-names: Tim
+        family-names: Wang
+      - given-names: Michalis
+        family-names: Michaelos
+      - given-names: Marius
+        family-names: Pachitariu
+    journal: Nature Methods
+    year: 2021
+    volume: 18
+    issue: 1
+    start: 100
+    end: 106
+    doi: 10.1038/s41592-020-01018-x
+    scope: Describes the Cellpose CPnet architecture and classical weights; scholarly reference for the shipped nucleitorch_0 nuclei model.
+  - type: article
+    title: A novel channel invariant architecture for the segmentation of cells and nuclei in multiplexed images using InstanSeg
+    authors:
+      - given-names: Thibaut
+        family-names: Goldsborough
+      - given-names: Alan
+        family-names: O’Callaghan
+      - given-names: Fiona
+        family-names: Inglis
+      - given-names: Léo
+        family-names: Leplat
+      - given-names: Andrew
+        family-names: Filby
+      - given-names: Hakan
+        family-names: Bilen
+      - given-names: Peter
+        family-names: Bankhead
+    journal: bioRxiv
+    year: 2024
+    status: preprint
+    doi: 10.1101/2024.09.04.611150
+    scope: Describes the InstanSeg pipeline for fluorescence images; scholarly reference for the shipped single_channel_nuclei model.

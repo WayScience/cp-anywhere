@@ -145,6 +145,10 @@ pub fn identify_secondary_objects(
                     suppression: MaximaSuppression::Automatic,
                     low_resolution_maxima: false,
                 },
+                // Secondary objects keep CellProfiler's own convention:
+                // the caller supplies [0, 1] pixels.
+                intensity_scale: super::IntensityScale::None,
+                size: None,
             };
             let thresholded = identify_primary_objects(
                 image,

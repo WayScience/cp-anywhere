@@ -282,6 +282,34 @@ CASES = {
         "smoothing_filter_size": 3.0,
         "maxima_suppression_size": 4.0,
     },
+    "declump_low_resolution_intensity": {
+        "threshold_method": "manual",
+        "threshold_value": 0.25,
+        "min_diameter": 16.0,
+        "unclump_method": "intensity",
+        "watershed_method": "intensity",
+        "low_resolution_maxima": True,
+        "smoothing_filter_size": 0.0,
+        "maxima_suppression_size": 4.0,
+    },
+    "declump_low_resolution_shape": {
+        "threshold_method": "manual",
+        "threshold_value": 0.25,
+        "min_diameter": 13.0,
+        "unclump_method": "shape",
+        "watershed_method": "shape",
+        "low_resolution_maxima": True,
+    },
+    "declump_low_resolution_plateau": {
+        "threshold_method": "manual",
+        "threshold_value": 0.4,
+        "min_diameter": 13.0,
+        "unclump_method": "intensity",
+        "watershed_method": "intensity",
+        "low_resolution_maxima": True,
+        "smoothing_filter_size": 0.0,
+        "maxima_suppression_size": 4.0,
+    },
     "fill_holes_border_limit": {
         "threshold_method": "otsu",
         "fill_holes": "after_thresholding_and_declump",
@@ -324,11 +352,40 @@ _NEIGHBORS_EXPAND_CASE = (
 )
 
 
+# Half-open row and column coordinates in the existing redistributable images.
+CROPS = {
+    "crop_bbbc007_upper_left": ("real_bbbc007", (8, 72), (8, 88)),
+    "crop_bbbc007_lower_right": ("real_bbbc007", (56, 120), (40, 120)),
+    "crop_cell_cc0_center": ("real_cell_cc0", (16, 80), (16, 80)),
+}
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     np.save(OUT_DIR / "test_image.npy", TEST_IMAGE)
+    case_images = {
+        "declump_low_resolution_plateau": np.full((18, 23), 0.85, dtype=np.float32),
+    }
     for name, kwargs in CASES.items():
-        build_pipeline(name, kwargs, measure=name != "segmentation_only_no_measure")
+        build_pipeline(
+            name,
+            kwargs,
+            measure=name != "segmentation_only_no_measure",
+            test_image=case_images.get(name),
+        )
+    for name, (source, rows, cols) in CROPS.items():
+        pixels = np.load(ROOT / "fixtures/real" / source / "DNA.npy")
+        build_pipeline(
+            name,
+            {
+                "threshold_method": "otsu",
+                "min_diameter": 16.0,
+                "unclump_method": "intensity",
+                "watershed_method": "intensity",
+                "low_resolution_maxima": True,
+            },
+            test_image=pixels[slice(*rows), slice(*cols)],
+        )
     name, kwargs = _NEIGHBORS_EXCLUDED_CASE
     build_pipeline(
         name,
@@ -345,7 +402,7 @@ def main() -> None:
         distance_method="Expand until adjacent",
         test_image=_NEIGHBORS_EXCLUDED_IMAGE,
     )
-    print(json.dumps({"written": len(CASES) + 2, "out_dir": str(OUT_DIR)}))
+    print(json.dumps({"written": len(CASES) + len(CROPS) + 2, "out_dir": str(OUT_DIR)}))
 
 
 if __name__ == "__main__":

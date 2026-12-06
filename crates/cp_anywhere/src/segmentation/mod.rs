@@ -256,6 +256,17 @@ pub struct IdentifyPrimaryObjectsConfig {
     /// so leaving this at its default preserves every prior fixture's
     /// behavior unchanged.
     pub declump: DeclumpSettings,
+    /// Opt-in pixel rescaling applied before any thresholding or
+    /// declumping (see [`IntensityScale`]). Defaults to
+    /// [`IntensityScale::None`], CellProfiler's own behavior, where the
+    /// caller is responsible for supplying `[0, 1]` pixels.
+    pub intensity_scale: IntensityScale,
+    /// Opt-in object size (see [`SizeConfig`]). When set, the declump
+    /// smoothing, maxima suppression and speck filter are derived from the
+    /// typical object diameter with CellProfiler's own formulas, and the
+    /// evidence is reported in `SegmentationResult::size`. `None` keeps
+    /// CellProfiler's behavior: size comes only from `min_diameter`.
+    pub size: Option<SizeConfig>,
 }
 
 /// See `IdentifyPrimaryObjectsConfig::declump`.
@@ -311,6 +322,8 @@ impl Default for IdentifyPrimaryObjectsConfig {
             log_transform: false,
             threshold_scope: ThresholdScope::Global,
             declump: DeclumpSettings::default(),
+            intensity_scale: IntensityScale::None,
+            size: None,
         }
     }
 }
@@ -341,6 +354,14 @@ pub struct SegmentationResult {
     /// stage fragments one undifferentiated blob regardless of count or
     /// size statistics. Diagnostic only; it never affects labels.
     pub pre_declump_foreground_fraction: f64,
+    /// Structured, non-fatal observations (out-of-range pixels, a
+    /// clamped threshold, no background left, declumping with no size).
+    /// Diagnostic only; they never affect labels. See
+    /// [`SegmentationWarning`].
+    pub warnings: Vec<SegmentationWarning>,
+    /// What size was used and where it came from; `Some` only when
+    /// `config.size` was set. See [`SizeResolution`].
+    pub size: Option<SizeResolution>,
 }
 
 fn clamp(value: f64, range: (f64, f64)) -> f64 {
@@ -383,6 +404,22 @@ pub struct ConfigParams {
     pub smoothing_filter_size: Option<f64>,
     pub maxima_suppression_size: Option<f64>,
     pub low_resolution_maxima: bool,
+    /// `"none"` (default), `"dtype_max"` (divide by `intensity_dtype_max`),
+    /// or `"percentile"` (map `intensity_percentile_low`..`_high` to
+    /// `[0, 1]`). See [`IntensityScale`].
+    pub intensity_scale: Option<String>,
+    pub intensity_dtype_max: Option<f64>,
+    pub intensity_percentile_low: f64,
+    pub intensity_percentile_high: f64,
+    /// Estimate the typical object diameter from the plain-threshold mask
+    /// and derive the declump settings from it. See [`SizeConfig`].
+    pub size_auto: bool,
+    pub typical_diameter_px: Option<f64>,
+    pub typical_diameter_um: Option<f64>,
+    pub pixel_size_um: Option<f64>,
+    pub nucleus_min_um: f64,
+    pub nucleus_max_um: f64,
+    pub typical_nucleus_um: f64,
 }
 
 impl Default for ConfigParams {
@@ -413,6 +450,17 @@ impl Default for ConfigParams {
             smoothing_filter_size: None,
             maxima_suppression_size: None,
             low_resolution_maxima: false,
+            intensity_scale: None,
+            intensity_dtype_max: None,
+            intensity_percentile_low: 1.0,
+            intensity_percentile_high: 99.8,
+            size_auto: false,
+            typical_diameter_px: None,
+            typical_diameter_um: None,
+            pixel_size_um: None,
+            nucleus_min_um: SizeConfig::default().nucleus_range_um.0,
+            nucleus_max_um: SizeConfig::default().nucleus_range_um.1,
+            typical_nucleus_um: SizeConfig::default().typical_nucleus_um,
         }
     }
 }
@@ -525,6 +573,35 @@ pub fn build_config(params: &ConfigParams) -> Result<IdentifyPrimaryObjectsConfi
         },
         low_resolution_maxima: params.low_resolution_maxima,
     };
+    let intensity_scale = match params.intensity_scale.as_deref() {
+        None | Some("none") => IntensityScale::None,
+        Some("dtype_max") => {
+            IntensityScale::Divisor(params.intensity_dtype_max.ok_or_else(|| {
+                "intensity_dtype_max is required for intensity_scale='dtype_max'".to_string()
+            })?)
+        }
+        Some("percentile") => IntensityScale::Percentile {
+            low: params.intensity_percentile_low,
+            high: params.intensity_percentile_high,
+        },
+        Some(other) => {
+            return Err(format!(
+                "unsupported intensity_scale: {other:?}; use 'none', 'dtype_max', or 'percentile'"
+            ))
+        }
+    };
+    let size = (params.size_auto
+        || params.typical_diameter_px.is_some()
+        || params.typical_diameter_um.is_some()
+        || params.pixel_size_um.is_some())
+    .then_some(SizeConfig {
+        typical_diameter_px: params.typical_diameter_px,
+        typical_diameter_um: params.typical_diameter_um,
+        pixel_size_um: params.pixel_size_um,
+        nucleus_range_um: (params.nucleus_min_um, params.nucleus_max_um),
+        typical_nucleus_um: params.typical_nucleus_um,
+        auto: params.size_auto,
+    });
     Ok(IdentifyPrimaryObjectsConfig {
         threshold_method: method,
         threshold_correction_factor: params.threshold_correction_factor,
@@ -539,6 +616,8 @@ pub fn build_config(params: &ConfigParams) -> Result<IdentifyPrimaryObjectsConfi
         log_transform: params.log_transform,
         threshold_scope,
         declump,
+        intensity_scale,
+        size,
     })
 }
 
@@ -1652,6 +1731,9 @@ struct ThresholdStage {
     threshold: f64,
     guide_threshold: Option<f64>,
     threshold_map: Option<Vec<f64>>,
+    /// `raw threshold * correction factor` before range clamping, for
+    /// global non-manual thresholds; feeds the clamped-threshold warning.
+    unclamped_threshold: Option<f64>,
 }
 
 /// Fraction of the mask (the whole image when no mask is given)
@@ -1726,6 +1808,7 @@ fn threshold_stage(
                 .to_string(),
         );
     }
+    let mut unclamped_threshold = None;
     let threshold = if let ThresholdMethod::Manual(value) = config.threshold_method {
         value
     } else {
@@ -1746,10 +1829,9 @@ fn threshold_stage(
         if log_transform_applies {
             raw = inverse_log_transform(raw, log_min, log_max);
         }
-        clamp(
-            raw * config.threshold_correction_factor,
-            config.threshold_range,
-        )
+        let corrected = raw * config.threshold_correction_factor;
+        unclamped_threshold = diagnostics::unclamped_global(config, corrected);
+        clamp(corrected, config.threshold_range)
     };
 
     let threshold_map = if let ThresholdScope::Adaptive { window_size } = config.threshold_scope {
@@ -1864,6 +1946,7 @@ fn threshold_stage(
         threshold,
         guide_threshold,
         threshold_map,
+        unclamped_threshold,
     })
 }
 
@@ -1896,6 +1979,8 @@ pub fn evaluate_thresholds(
     }
     let mut evaluations = Vec::with_capacity(candidates.len());
     for (index, config) in candidates.iter().enumerate() {
+        let pixels = scaling_input(pixels, integer_pixels, mask, config)?;
+        let pixels = &*pixels;
         let stage = threshold_stage(pixels, integer_pixels, mask, rows, cols, config)?;
         let mut foreground = vec![false; pixels.len()];
         for &i in &stage.masked_indices {
@@ -1933,6 +2018,28 @@ pub fn identify_primary_objects(
     cols: usize,
     config: &IdentifyPrimaryObjectsConfig,
 ) -> Result<SegmentationResult, String> {
+    let Some(size) = config.size else {
+        return identify_unsized(pixels, integer_pixels, mask, rows, cols, config);
+    };
+    let (sized_config, resolution) =
+        size::resolve(pixels, integer_pixels, mask, rows, cols, config, &size)?;
+    let mut result = identify_unsized(pixels, integer_pixels, mask, rows, cols, &sized_config)?;
+    result.size = Some(resolution);
+    Ok(result)
+}
+
+/// `identify_primary_objects` without size handling: the exact
+/// CellProfiler-compatible pipeline.
+fn identify_unsized(
+    pixels: &[f64],
+    integer_pixels: Option<&[i64]>,
+    mask: Option<&[bool]>,
+    rows: usize,
+    cols: usize,
+    config: &IdentifyPrimaryObjectsConfig,
+) -> Result<SegmentationResult, String> {
+    let pixels = scaling_input(pixels, integer_pixels, mask, config)?;
+    let pixels = &*pixels;
     let stage = threshold_stage(pixels, integer_pixels, mask, rows, cols, config)?;
     let ThresholdStage {
         masked_indices,
@@ -1940,6 +2047,7 @@ pub fn identify_primary_objects(
         threshold,
         guide_threshold,
         threshold_map,
+        unclamped_threshold,
     } = stage;
 
     let mut foreground = vec![false; pixels.len()];
@@ -2046,6 +2154,16 @@ pub fn identify_primary_objects(
         }
     }
 
+    let warnings = diagnostics::collect(
+        config,
+        &diagnostics::Observed {
+            pixels,
+            masked_indices: &masked_indices,
+            unclamped_threshold,
+            threshold,
+            pre_declump_foreground_fraction,
+        },
+    );
     Ok(SegmentationResult {
         labels,
         small_removed_labels,
@@ -2055,7 +2173,28 @@ pub fn identify_primary_objects(
         threshold_map,
         guide_threshold,
         pre_declump_foreground_fraction,
+        warnings,
+        size: None,
     })
+}
+
+/// Apply `config.intensity_scale`, refusing the one combination that
+/// cannot work: the exact integer Otsu histogram needs the original
+/// integer pixels, which rescaling would contradict.
+fn scaling_input<'a>(
+    pixels: &'a [f64],
+    integer_pixels: Option<&[i64]>,
+    mask: Option<&[bool]>,
+    config: &IdentifyPrimaryObjectsConfig,
+) -> Result<std::borrow::Cow<'a, [f64]>, String> {
+    if config.intensity_scale != IntensityScale::None && integer_pixels.is_some() {
+        return Err(
+            "intensity_scale cannot be combined with integer_pixels (otsu_integer): rescaling \
+             defeats the exact integer histogram"
+                .to_string(),
+        );
+    }
+    diagnostics::scaled_pixels(pixels, mask, config.intensity_scale)
 }
 
 #[cfg(test)]
@@ -2832,13 +2971,21 @@ mod tests {
 #[cfg(feature = "cellpose-model")]
 pub mod cellpose;
 pub mod declump;
+mod diagnostics;
 mod holes;
 #[cfg(feature = "instanseg-model")]
 pub mod instanseg;
 pub mod secondary;
+mod size;
 #[cfg(feature = "splinedist-model")]
 pub mod splinedist;
 pub mod stardist;
 #[cfg(feature = "stardist-model")]
 pub mod stardist_model;
 pub mod tertiary;
+
+pub use diagnostics::{IntensityScale, SegmentationWarning};
+pub use size::{
+    estimate_object_diameter, estimate_object_diameter_from_labels, SizeConfig, SizeResolution,
+    SizeSource,
+};
