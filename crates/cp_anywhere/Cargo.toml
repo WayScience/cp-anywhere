@@ -28,7 +28,7 @@ exclude = [
 
 [dependencies]
 libm = { version = "0.2.16", default-features = false }
-num-bigint = "0.4"
+num-bigint = "0.5"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 tract-onnx = { version = "0.23", optional = true }
@@ -63,7 +63,7 @@ splinedist-model = ["dep:tract-onnx", "dep:getrandom"]
 cellpose-model = ["dep:tract-onnx", "dep:getrandom"]
 
 [dev-dependencies]
-criterion = "0.7"
+criterion = "0.8"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [[bench]]
