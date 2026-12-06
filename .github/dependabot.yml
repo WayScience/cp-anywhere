@@ -55,3 +55,39 @@ updates:
       pre-commit-hooks:
         patterns:
           - "*"
+
+  # Perform checks and updates for the Rust crates (one Cargo workspace).
+  # Uses the same graduated cooldown as the uv environment above.
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      # Check for updates to Rust crates every month
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      rust-crates:
+        patterns:
+          - "*"
+
+  # Perform checks and updates for the npm example projects.
+  # Uses the same graduated cooldown as the uv environment above.
+  - package-ecosystem: "npm"
+    directories:
+      - "/examples/browser-vite"
+      - "/examples/zarr-onnx-duckdb"
+    schedule:
+      # Check for updates to npm packages every month
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
+    groups:
+      npm-packages:
+        patterns:
+          - "*"
