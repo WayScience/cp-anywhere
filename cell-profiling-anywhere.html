@@ -1034,7 +1034,7 @@ Change <code class="docutils literal notranslate"><span class="pre">output</span
     <span class="n">fields</span><span class="p">,</span>
     <span class="n">channels</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;nuclei&quot;</span><span class="p">:</span> <span class="s2">&quot;DNA&quot;</span><span class="p">,</span> <span class="s2">&quot;cells&quot;</span><span class="p">:</span> <span class="s2">&quot;Actin&quot;</span><span class="p">},</span>
     <span class="n">quality_profile</span><span class="o">=</span><span class="n">qc_profile</span><span class="p">,</span>
-    <span class="n">pipelines</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;classical&quot;</span><span class="p">],</span>  <span class="c1"># &quot;stardist&quot; needs the stardist-model native build</span>
+    <span class="n">pipelines</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;classical&quot;</span><span class="p">],</span>  <span class="c1"># pretrained models need a native build, see below</span>
     <span class="n">trials</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
     <span class="n">seed</span><span class="o">=</span><span class="mi">42</span><span class="p">,</span>
 <span class="p">)</span>
@@ -1105,7 +1105,7 @@ dtype: object
       <td>field-1</td>
       <td>screen</td>
       <td>classical</td>
-      <td>0.003457</td>
+      <td>0.003961</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1113,7 +1113,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003631</td>
+      <td>0.004205</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1121,7 +1121,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003808</td>
+      <td>0.004223</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1129,7 +1129,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.004068</td>
+      <td>0.004226</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1137,7 +1137,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003207</td>
+      <td>0.003675</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1145,7 +1145,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.002952</td>
+      <td>0.003385</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1153,7 +1153,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003867</td>
+      <td>0.004654</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1161,7 +1161,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003772</td>
+      <td>0.006369</td>
       <td>[]</td>
     </tr>
     <tr>
@@ -1169,7 +1169,7 @@ dtype: object
       <td>field-1</td>
       <td>tuning</td>
       <td>classical</td>
-      <td>0.003574</td>
+      <td>0.005359</td>
       <td>[]</td>
     </tr>
   </tbody>
@@ -1201,7 +1201,7 @@ dtype: object
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;review_required&quot;</span></code>: the evidence was not enough – too few accepted images, no candidate survived the hard constraints or an optional <code class="docutils literal notranslate"><span class="pre">max_field_seconds</span></code> runtime bound, or the tuned configuration failed the held-out fields.</p></li>
 </ul>
 <p>Review decisions are recorded, never automatic: <code class="docutils literal notranslate"><span class="pre">selection.review.accept(reviewer=...)</span></code>, <code class="docutils literal notranslate"><span class="pre">selection.override(selected=...)</span></code>, and <code class="docutils literal notranslate"><span class="pre">selection.reject(...)</span></code>; <code class="docutils literal notranslate"><span class="pre">selection.save_review(&quot;review.json&quot;)</span></code> writes the audit trail. <code class="docutils literal notranslate"><span class="pre">selection.save(&quot;segmentation-config.json&quot;)</span></code> writes the selected pipeline and parameters, and <code class="docutils literal notranslate"><span class="pre">selection.report(&quot;report.html&quot;)</span></code> writes a self-contained offline report of the whole run.</p>
-<p>A second built-in candidate, <code class="docutils literal notranslate"><span class="pre">&quot;stardist&quot;</span></code>, uses the pretrained 2D versatile fluo nuclei model. It is off by default: it needs the native extension rebuilt with <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">--frozen</span> <span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">stardist-model</span></code>, and without that build it raises an error instead of falling back silently. See the AutoSegment project page for the full stage descriptions and scope notes.</p>
+<p>Other candidates are off by default: <code class="docutils literal notranslate"><span class="pre">&quot;classical_staining&quot;</span></code>, and four pretrained nuclei models, <code class="docutils literal notranslate"><span class="pre">&quot;stardist&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;instanseg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cellpose&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;splinedist&quot;</span></code>. A pretrained model needs the native extension rebuilt with its feature, for example <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">--frozen</span> <span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">stardist-model</span></code>. The other features are <code class="docutils literal notranslate"><span class="pre">instanseg-model</span></code>, <code class="docutils literal notranslate"><span class="pre">cellpose-model</span></code> and <code class="docutils literal notranslate"><span class="pre">splinedist-model</span></code>. Without that build, asking for the model raises an error instead of falling back silently. See the AutoSegment project page for the full stage descriptions and scope notes.</p>
 </section>
 <section id="a-few-optional-extras">
 <h2>A few optional extras<a class="headerlink" href="#a-few-optional-extras" title="Link to this heading">#</a></h2>
@@ -1495,6 +1495,469 @@ This example keeps the original 8-bit intensity scale.</p>
 </div></div></div>
 </div>
 </section>
+<section id="measure-granularity">
+<h3>Measure granularity<a class="headerlink" href="#measure-granularity" title="Link to this heading">#</a></h3>
+<p>Granularity shows how much of the signal sits in structures of growing size. <code class="docutils literal notranslate"><span class="pre">GS1</span></code> is the finest scale. The table has one row per cell.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">granularity</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">measure_granularity</span><span class="p">(</span><span class="n">actin_corrected</span><span class="p">,</span> <span class="n">objects</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cells</span><span class="o">.</span><span class="n">labels</span><span class="p">})</span>
+<span class="n">granularity_profiles</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="n">granularity</span><span class="o">.</span><span class="n">objects</span><span class="p">[</span><span class="s2">&quot;Cells&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span>
+    <span class="n">index</span><span class="o">=</span><span class="n">profiles</span><span class="o">.</span><span class="n">index</span><span class="p">,</span>
+    <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;GS</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">17</span><span class="p">)],</span>
+<span class="p">)</span>
+<span class="n">granularity_profiles</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">4</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>GS1</th>
+      <th>GS2</th>
+      <th>GS3</th>
+      <th>GS4</th>
+    </tr>
+    <tr>
+      <th>cell_id</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>20.751434</td>
+      <td>13.370904</td>
+      <td>19.634270</td>
+      <td>6.740511</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>28.608375</td>
+      <td>7.408296</td>
+      <td>7.878269</td>
+      <td>5.188624</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>30.794460</td>
+      <td>6.813558</td>
+      <td>1.796744</td>
+      <td>6.816506</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>18.906658</td>
+      <td>22.243017</td>
+      <td>2.810947</td>
+      <td>7.516291</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>37.332362</td>
+      <td>10.620956</td>
+      <td>3.711326</td>
+      <td>0.000000</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="measure-how-two-stains-overlap">
+<h3>Measure how two stains overlap<a class="headerlink" href="#measure-how-two-stains-overlap" title="Link to this heading">#</a></h3>
+<p>Colocalization compares the DNA and actin images. <code class="docutils literal notranslate"><span class="pre">coloc.image</span></code> holds one value for the whole image. <code class="docutils literal notranslate"><span class="pre">coloc.objects</span></code> holds one value per cell.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">coloc</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">measure_colocalization</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_corrected</span><span class="p">,</span> <span class="s2">&quot;Actin&quot;</span><span class="p">:</span> <span class="n">actin_corrected</span><span class="p">},</span> <span class="n">objects</span><span class="o">=</span><span class="n">cells</span><span class="o">.</span><span class="n">labels</span>
+<span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">coloc</span><span class="o">.</span><span class="n">image</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Correlation_Correlation_DNA_Actin    0.227488
+Correlation_Costes_Actin_DNA         0.946053
+Correlation_Costes_DNA_Actin         1.000000
+Correlation_K_Actin_DNA              1.324578
+Correlation_K_DNA_Actin              0.539025
+dtype: float64
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="measure-where-the-stain-sits-inside-each-cell">
+<h3>Measure where the stain sits inside each cell<a class="headerlink" href="#measure-where-the-stain-sits-inside-each-cell" title="Link to this heading">#</a></h3>
+<p>The radial distribution splits each cell into four rings. <code class="docutils literal notranslate"><span class="pre">1of4</span></code> is the center and <code class="docutils literal notranslate"><span class="pre">4of4</span></code> is the edge. Each value is the share of the actin signal in that ring.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">distribution</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">measure_intensity_distribution</span><span class="p">(</span>
+    <span class="n">actin_corrected</span><span class="p">,</span> <span class="n">cells</span><span class="o">.</span><span class="n">labels</span><span class="p">,</span> <span class="n">image_name</span><span class="o">=</span><span class="s2">&quot;Actin&quot;</span>
+<span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">distribution</span><span class="o">.</span><span class="n">columns</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">profiles</span><span class="o">.</span><span class="n">index</span><span class="p">)</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">4</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>RadialDistribution_FracAtD_Actin_1of4</th>
+      <th>RadialDistribution_FracAtD_Actin_2of4</th>
+      <th>RadialDistribution_FracAtD_Actin_3of4</th>
+      <th>RadialDistribution_FracAtD_Actin_4of4</th>
+    </tr>
+    <tr>
+      <th>cell_id</th>
+      <th></th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>0.021819</td>
+      <td>0.099146</td>
+      <td>0.322514</td>
+      <td>0.556522</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0.018901</td>
+      <td>0.079739</td>
+      <td>0.176330</td>
+      <td>0.725031</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>0.017190</td>
+      <td>0.073104</td>
+      <td>0.245965</td>
+      <td>0.663741</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>0.019394</td>
+      <td>0.096392</td>
+      <td>0.279261</td>
+      <td>0.604953</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>0.030918</td>
+      <td>0.080987</td>
+      <td>0.138774</td>
+      <td>0.749321</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="add-shape-zernike-and-neighbor-measurements">
+<h3>Add shape, Zernike, and neighbor measurements<a class="headerlink" href="#add-shape-zernike-and-neighbor-measurements" title="Link to this heading">#</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">measure</span></code> call in section 4 keeps its default columns. Ask for more families by name. Neighbors need to know which object sets to compare.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">more</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">measure</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_corrected</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cells</span><span class="o">.</span><span class="n">labels</span><span class="p">},</span>
+    <span class="n">families</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;object_size_shape&quot;</span><span class="p">,</span> <span class="s2">&quot;neighbors&quot;</span><span class="p">],</span>
+    <span class="n">neighbors_scopes</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Cells&quot;</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">more_profiles</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">more</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Cells&quot;</span><span class="p">],</span> <span class="n">index</span><span class="o">=</span><span class="n">profiles</span><span class="o">.</span><span class="n">index</span><span class="p">)</span>
+<span class="n">more_profiles</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">regex</span><span class="o">=</span><span class="s2">&quot;Zernike_2_0|NumberOfNeighbors&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>AreaShape_Zernike_2_0</th>
+      <th>Neighbors_NumberOfNeighbors_Adjacent</th>
+    </tr>
+    <tr>
+      <th>cell_id</th>
+      <th></th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>0.191467</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0.072734</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>0.161648</td>
+      <td>2</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>0.102969</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>0.160094</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="work-in-micrometers">
+<h3>Work in micrometers<a class="headerlink" href="#work-in-micrometers" title="Link to this heading">#</a></h3>
+<p>If you know the pixel size, you can think in micrometers. BBBC007 does not publish a pixel size, so <code class="docutils literal notranslate"><span class="pre">0.5</span></code> below is an assumed value that only shows the call. It is not a calibration of this sample. <code class="docutils literal notranslate"><span class="pre">autosegment.auto</span></code> takes the same <code class="docutils literal notranslate"><span class="pre">pixel_size_um</span></code> option.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">assumed_pixel_size_um</span> <span class="o">=</span> <span class="mf">0.5</span>  <span class="c1"># assumed for this demo, not a BBBC007 value</span>
+<span class="n">diameter_um</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">estimate_object_size_um</span><span class="p">(</span>
+    <span class="n">dna_corrected</span><span class="p">,</span> <span class="n">pixel_size_um</span><span class="o">=</span><span class="n">assumed_pixel_size_um</span>
+<span class="p">)</span>
+<span class="sa">f</span><span class="s2">&quot;Typical nucleus: about </span><span class="si">{</span><span class="n">diameter_um</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> µm across&quot;</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&#39;Typical nucleus: about 6.7 µm across&#39;
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="run-a-cellprofiler-pipeline-file">
+<h3>Run a CellProfiler pipeline file<a class="headerlink" href="#run-a-cellprofiler-pipeline-file" title="Link to this heading">#</a></h3>
+<p>A <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> file holds a whole CellProfiler pipeline. <code class="docutils literal notranslate"><span class="pre">inspect_pipeline</span></code> lists each module and whether cp-anywhere can run it. This is the file the speed comparison uses. It expects images named <code class="docutils literal notranslate"><span class="pre">DNA</span></code> and <code class="docutils literal notranslate"><span class="pre">Stain</span></code>, so we pass the actin image as <code class="docutils literal notranslate"><span class="pre">Stain</span></code>. The pipeline finds its own objects with its own settings, so the counts differ from section 3.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">cppipe_path</span> <span class="o">=</span> <span class="n">project</span> <span class="o">/</span> <span class="s2">&quot;fixtures/cppipe/tertiary/no_shrink.cppipe&quot;</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">inspect_pipeline</span><span class="p">(</span><span class="n">cppipe_path</span><span class="p">))[[</span><span class="s2">&quot;name&quot;</span><span class="p">,</span> <span class="s2">&quot;status&quot;</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>name</th>
+      <th>status</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>IdentifyPrimaryObjects</td>
+      <td>supported</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>IdentifySecondaryObjects</td>
+      <td>supported</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>IdentifyTertiaryObjects</td>
+      <td>supported</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>MeasureObjectIntensity</td>
+      <td>supported</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">load_pipeline</span><span class="p">(</span><span class="n">cppipe_path</span><span class="p">)</span>
+<span class="n">segmentations</span><span class="p">,</span> <span class="n">derived_objects</span><span class="p">,</span> <span class="n">pipeline_result</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_corrected</span><span class="p">,</span> <span class="s2">&quot;Stain&quot;</span><span class="p">:</span> <span class="n">actin_corrected</span><span class="p">}</span>
+<span class="p">)</span>
+<span class="k">assert</span> <span class="n">pipeline_result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>  <span class="c1"># this pipeline has a measurement module</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">pipeline_result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Cytoplasm&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">3</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Intensity_IntegratedIntensityEdge_Stain</th>
+      <th>Intensity_IntegratedIntensity_Stain</th>
+      <th>Intensity_LowerQuartileIntensity_Stain</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>46.411765</td>
+      <td>336.501963</td>
+      <td>0.211765</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>31.400000</td>
+      <td>116.686275</td>
+      <td>0.121569</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>35.564706</td>
+      <td>80.658824</td>
+      <td>0.117647</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>23.372549</td>
+      <td>81.086274</td>
+      <td>0.113725</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="run-many-fields">
+<h3>Run many fields<a class="headerlink" href="#run-many-fields" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">run_batch</span></code> runs one pipeline over many image sets and gives back one result per field. Use <code class="docutils literal notranslate"><span class="pre">workers</span></code> to run several at once. To keep the demo small, <code class="docutils literal notranslate"><span class="pre">field-2</span></code> is the same crop flipped upside down. Flipping does not change how many cells there are, so both fields report the same count.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">image_sets</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;field-1&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_corrected</span><span class="p">,</span> <span class="s2">&quot;Stain&quot;</span><span class="p">:</span> <span class="n">actin_corrected</span><span class="p">},</span>
+    <span class="s2">&quot;field-2&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_corrected</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;Stain&quot;</span><span class="p">:</span> <span class="n">actin_corrected</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]},</span>
+<span class="p">}</span>
+<span class="n">cells_per_field</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">cp</span><span class="o">.</span><span class="n">run_batch</span><span class="p">(</span><span class="n">cppipe_path</span><span class="p">,</span> <span class="n">image_sets</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="mi">2</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">field</span><span class="o">.</span><span class="n">measurements</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">measurements</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Cytoplasm&quot;</span><span class="p">])</span>
+        <span class="n">cells_per_field</span><span class="p">[</span><span class="n">field</span><span class="o">.</span><span class="n">image_id</span><span class="p">]</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span><span class="n">cells_per_field</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;cells&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">sort_index</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>field-1    4
+field-2    4
+Name: cells, dtype: int64
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="save-to-duckdb-or-sqlite">
+<h3>Save to DuckDB or SQLite<a class="headerlink" href="#save-to-duckdb-or-sqlite" title="Link to this heading">#</a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">result</span></code> from section 4 can also go straight into a database. Rerunning replaces the files.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">result</span><span class="o">.</span><span class="n">to_duckdb</span><span class="p">(</span><span class="n">output</span> <span class="o">/</span> <span class="s2">&quot;cell_profiles.duckdb&quot;</span><span class="p">,</span> <span class="n">if_exists</span><span class="o">=</span><span class="s2">&quot;replace&quot;</span><span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="n">output</span> <span class="o">/</span> <span class="s2">&quot;cell_profiles.sqlite&quot;</span><span class="p">,</span> <span class="n">if_exists</span><span class="o">=</span><span class="s2">&quot;replace&quot;</span><span class="p">)</span>
+<span class="nb">sorted</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">output</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;cell_profiles.*&quot;</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>[&#39;cell_profiles.csv&#39;,
+ &#39;cell_profiles.duckdb&#39;,
+ &#39;cell_profiles.parquet&#39;,
+ &#39;cell_profiles.sqlite&#39;]
+</pre></div>
+</div>
+</div>
+</div>
+</section>
 </section>
 <section id="take-it-anywhere">
 <h2>Take it anywhere<a class="headerlink" href="#take-it-anywhere" title="Link to this heading">#</a></h2>
@@ -1504,6 +1967,7 @@ Measure, inspect, and export without leaving your analysis environment.</p>
 <p>The bundled sample is a 128 × 128 crop of BBBC007v1 Drosophila Kc167 cells, field <code class="docutils literal notranslate"><span class="pre">A9</span> <span class="pre">p10</span></code>, with a CC0 waiver.
 Its provenance is recorded in <code class="docutils literal notranslate"><span class="pre">reference/vendor/bbbc007/README.md</span></code>.</p>
 <p>This notebook covers supported native Python features, not every CellProfiler module or the browser API.
+The same measurements and <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> files also run in Rust and in the browser through the npm package. The project docs cover both, and the CellProfiler speed comparison (<code class="docutils literal notranslate"><span class="pre">docs/cellprofiler-speed.md</span></code>) times the same pipelines against CellProfiler 4.2.8.
 Inspect segmentation before interpreting measurements.
 The docs build runs every code cell, so the example stays executable.</p>
 </section>

@@ -1066,7 +1066,7 @@
     "    fields,\n",
     "    channels={\"nuclei\": \"DNA\", \"cells\": \"Actin\"},\n",
     "    quality_profile=qc_profile,\n",
-    "    pipelines=[\"classical\"],  # \"stardist\" needs the stardist-model native build\n",
+    "    pipelines=[\"classical\"],  # pretrained models need a native build, see below\n",
     "    trials=8,\n",
     "    seed=42,\n",
     ")\n",
@@ -1164,7 +1164,7 @@
     "\n",
     "Review decisions are recorded, never automatic: `selection.review.accept(reviewer=...)`, `selection.override(selected=...)`, and `selection.reject(...)`; `selection.save_review(\"review.json\")` writes the audit trail. `selection.save(\"segmentation-config.json\")` writes the selected pipeline and parameters, and `selection.report(\"report.html\")` writes a self-contained offline report of the whole run.\n",
     "\n",
-    "A second built-in candidate, `\"stardist\"`, uses the pretrained 2D versatile fluo nuclei model. It is off by default: it needs the native extension rebuilt with `uv run --frozen maturin develop --features stardist-model`, and without that build it raises an error instead of falling back silently. See the AutoSegment project page for the full stage descriptions and scope notes."
+    "Other candidates are off by default: `\"classical_staining\"`, and four pretrained nuclei models, `\"stardist\"`, `\"instanseg\"`, `\"cellpose\"` and `\"splinedist\"`. A pretrained model needs the native extension rebuilt with its feature, for example `uv run --frozen maturin develop --features stardist-model`. The other features are `instanseg-model`, `cellpose-model` and `splinedist-model`. Without that build, asking for the model raises an error instead of falling back silently. See the AutoSegment project page for the full stage descriptions and scope notes."
    ]
   },
   {
@@ -1649,6 +1649,747 @@
   },
   {
    "cell_type": "markdown",
+   "id": "cell-26a",
+   "metadata": {},
+   "source": [
+    "### Measure granularity\n",
+    "\n",
+    "Granularity shows how much of the signal sits in structures of growing size. `GS1` is the finest scale. The table has one row per cell."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 18,
+   "id": "cell-26b",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.302398Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.302351Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.312698Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.312337Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>GS1</th>\n",
+       "      <th>GS2</th>\n",
+       "      <th>GS3</th>\n",
+       "      <th>GS4</th>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>cell_id</th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>20.751434</td>\n",
+       "      <td>13.370904</td>\n",
+       "      <td>19.634270</td>\n",
+       "      <td>6.740511</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>28.608375</td>\n",
+       "      <td>7.408296</td>\n",
+       "      <td>7.878269</td>\n",
+       "      <td>5.188624</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>30.794460</td>\n",
+       "      <td>6.813558</td>\n",
+       "      <td>1.796744</td>\n",
+       "      <td>6.816506</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>18.906658</td>\n",
+       "      <td>22.243017</td>\n",
+       "      <td>2.810947</td>\n",
+       "      <td>7.516291</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>37.332362</td>\n",
+       "      <td>10.620956</td>\n",
+       "      <td>3.711326</td>\n",
+       "      <td>0.000000</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "               GS1        GS2        GS3       GS4\n",
+       "cell_id                                           \n",
+       "1        20.751434  13.370904  19.634270  6.740511\n",
+       "2        28.608375   7.408296   7.878269  5.188624\n",
+       "3        30.794460   6.813558   1.796744  6.816506\n",
+       "4        18.906658  22.243017   2.810947  7.516291\n",
+       "5        37.332362  10.620956   3.711326  0.000000"
+      ]
+     },
+     "execution_count": 18,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "granularity = cp.measure_granularity(actin_corrected, objects={\"Cells\": cells.labels})\n",
+    "granularity_profiles = pd.DataFrame(\n",
+    "    granularity.objects[\"Cells\"].T,\n",
+    "    index=profiles.index,\n",
+    "    columns=[f\"GS{n}\" for n in range(1, 17)],\n",
+    ")\n",
+    "granularity_profiles.iloc[:, :4]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26c",
+   "metadata": {},
+   "source": [
+    "### Measure how two stains overlap\n",
+    "\n",
+    "Colocalization compares the DNA and actin images. `coloc.image` holds one value for the whole image. `coloc.objects` holds one value per cell."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 19,
+   "id": "cell-26d",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.313722Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.313672Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.321608Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.321191Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "Correlation_Correlation_DNA_Actin    0.227488\n",
+       "Correlation_Costes_Actin_DNA         0.946053\n",
+       "Correlation_Costes_DNA_Actin         1.000000\n",
+       "Correlation_K_Actin_DNA              1.324578\n",
+       "Correlation_K_DNA_Actin              0.539025\n",
+       "dtype: float64"
+      ]
+     },
+     "execution_count": 19,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "coloc = cp.measure_colocalization(\n",
+    "    {\"DNA\": dna_corrected, \"Actin\": actin_corrected}, objects=cells.labels\n",
+    ")\n",
+    "pd.Series(coloc.image).head()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26e",
+   "metadata": {},
+   "source": [
+    "### Measure where the stain sits inside each cell\n",
+    "\n",
+    "The radial distribution splits each cell into four rings. `1of4` is the center and `4of4` is the edge. Each value is the share of the actin signal in that ring."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 20,
+   "id": "cell-26f",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.322435Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.322385Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.329349Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.329016Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>RadialDistribution_FracAtD_Actin_1of4</th>\n",
+       "      <th>RadialDistribution_FracAtD_Actin_2of4</th>\n",
+       "      <th>RadialDistribution_FracAtD_Actin_3of4</th>\n",
+       "      <th>RadialDistribution_FracAtD_Actin_4of4</th>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>cell_id</th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0.021819</td>\n",
+       "      <td>0.099146</td>\n",
+       "      <td>0.322514</td>\n",
+       "      <td>0.556522</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0.018901</td>\n",
+       "      <td>0.079739</td>\n",
+       "      <td>0.176330</td>\n",
+       "      <td>0.725031</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>0.017190</td>\n",
+       "      <td>0.073104</td>\n",
+       "      <td>0.245965</td>\n",
+       "      <td>0.663741</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>0.019394</td>\n",
+       "      <td>0.096392</td>\n",
+       "      <td>0.279261</td>\n",
+       "      <td>0.604953</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>0.030918</td>\n",
+       "      <td>0.080987</td>\n",
+       "      <td>0.138774</td>\n",
+       "      <td>0.749321</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "         RadialDistribution_FracAtD_Actin_1of4  \\\n",
+       "cell_id                                          \n",
+       "1                                     0.021819   \n",
+       "2                                     0.018901   \n",
+       "3                                     0.017190   \n",
+       "4                                     0.019394   \n",
+       "5                                     0.030918   \n",
+       "\n",
+       "         RadialDistribution_FracAtD_Actin_2of4  \\\n",
+       "cell_id                                          \n",
+       "1                                     0.099146   \n",
+       "2                                     0.079739   \n",
+       "3                                     0.073104   \n",
+       "4                                     0.096392   \n",
+       "5                                     0.080987   \n",
+       "\n",
+       "         RadialDistribution_FracAtD_Actin_3of4  \\\n",
+       "cell_id                                          \n",
+       "1                                     0.322514   \n",
+       "2                                     0.176330   \n",
+       "3                                     0.245965   \n",
+       "4                                     0.279261   \n",
+       "5                                     0.138774   \n",
+       "\n",
+       "         RadialDistribution_FracAtD_Actin_4of4  \n",
+       "cell_id                                         \n",
+       "1                                     0.556522  \n",
+       "2                                     0.725031  \n",
+       "3                                     0.663741  \n",
+       "4                                     0.604953  \n",
+       "5                                     0.749321  "
+      ]
+     },
+     "execution_count": 20,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "distribution = cp.measure_intensity_distribution(\n",
+    "    actin_corrected, cells.labels, image_name=\"Actin\"\n",
+    ")\n",
+    "pd.DataFrame(distribution.columns, index=profiles.index).iloc[:, :4]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26g",
+   "metadata": {},
+   "source": [
+    "### Add shape, Zernike, and neighbor measurements\n",
+    "\n",
+    "The `measure` call in section 4 keeps its default columns. Ask for more families by name. Neighbors need to know which object sets to compare."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 21,
+   "id": "cell-26h",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.330219Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.330162Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.336273Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.335915Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>AreaShape_Zernike_2_0</th>\n",
+       "      <th>Neighbors_NumberOfNeighbors_Adjacent</th>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>cell_id</th>\n",
+       "      <th></th>\n",
+       "      <th></th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0.191467</td>\n",
+       "      <td>1</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0.072734</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>0.161648</td>\n",
+       "      <td>2</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>0.102969</td>\n",
+       "      <td>1</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>5</th>\n",
+       "      <td>0.160094</td>\n",
+       "      <td>0</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "         AreaShape_Zernike_2_0  Neighbors_NumberOfNeighbors_Adjacent\n",
+       "cell_id                                                             \n",
+       "1                     0.191467                                     1\n",
+       "2                     0.072734                                     2\n",
+       "3                     0.161648                                     2\n",
+       "4                     0.102969                                     1\n",
+       "5                     0.160094                                     0"
+      ]
+     },
+     "execution_count": 21,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "more = cp.measure(\n",
+    "    {\"DNA\": dna_corrected},\n",
+    "    {\"Cells\": cells.labels},\n",
+    "    families=[\"object_size_shape\", \"neighbors\"],\n",
+    "    neighbors_scopes=[\"Cells\"],\n",
+    ")\n",
+    "more_profiles = pd.DataFrame(more.features[\"Cells\"], index=profiles.index)\n",
+    "more_profiles.filter(regex=\"Zernike_2_0|NumberOfNeighbors\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26i",
+   "metadata": {},
+   "source": [
+    "### Work in micrometers\n",
+    "\n",
+    "If you know the pixel size, you can think in micrometers. BBBC007 does not publish a pixel size, so `0.5` below is an assumed value that only shows the call. It is not a calibration of this sample. `autosegment.auto` takes the same `pixel_size_um` option."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 22,
+   "id": "cell-26j",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.338662Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.338604Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.340573Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.340288Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "'Typical nucleus: about 6.7 µm across'"
+      ]
+     },
+     "execution_count": 22,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "assumed_pixel_size_um = 0.5  # assumed for this demo, not a BBBC007 value\n",
+    "diameter_um = cp.estimate_object_size_um(\n",
+    "    dna_corrected, pixel_size_um=assumed_pixel_size_um\n",
+    ")\n",
+    "f\"Typical nucleus: about {diameter_um:.1f} µm across\""
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26k",
+   "metadata": {},
+   "source": [
+    "### Run a CellProfiler pipeline file\n",
+    "\n",
+    "A `.cppipe` file holds a whole CellProfiler pipeline. `inspect_pipeline` lists each module and whether cp-anywhere can run it. This is the file the speed comparison uses. It expects images named `DNA` and `Stain`, so we pass the actin image as `Stain`. The pipeline finds its own objects with its own settings, so the counts differ from section 3."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 23,
+   "id": "cell-26l",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.343032Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.342965Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.348298Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.347946Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>name</th>\n",
+       "      <th>status</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>IdentifyPrimaryObjects</td>\n",
+       "      <td>supported</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>IdentifySecondaryObjects</td>\n",
+       "      <td>supported</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>IdentifyTertiaryObjects</td>\n",
+       "      <td>supported</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>MeasureObjectIntensity</td>\n",
+       "      <td>supported</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                       name     status\n",
+       "0    IdentifyPrimaryObjects  supported\n",
+       "1  IdentifySecondaryObjects  supported\n",
+       "2   IdentifyTertiaryObjects  supported\n",
+       "3    MeasureObjectIntensity  supported"
+      ]
+     },
+     "execution_count": 23,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "cppipe_path = project / \"fixtures/cppipe/tertiary/no_shrink.cppipe\"\n",
+    "pd.DataFrame(cp.inspect_pipeline(cppipe_path))[[\"name\", \"status\"]]"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 24,
+   "id": "cell-26m",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.349659Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.349607Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.359648Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.359339Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>Intensity_IntegratedIntensityEdge_Stain</th>\n",
+       "      <th>Intensity_IntegratedIntensity_Stain</th>\n",
+       "      <th>Intensity_LowerQuartileIntensity_Stain</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>46.411765</td>\n",
+       "      <td>336.501963</td>\n",
+       "      <td>0.211765</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>31.400000</td>\n",
+       "      <td>116.686275</td>\n",
+       "      <td>0.121569</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>35.564706</td>\n",
+       "      <td>80.658824</td>\n",
+       "      <td>0.117647</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>23.372549</td>\n",
+       "      <td>81.086274</td>\n",
+       "      <td>0.113725</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "   Intensity_IntegratedIntensityEdge_Stain  \\\n",
+       "0                                46.411765   \n",
+       "1                                31.400000   \n",
+       "2                                35.564706   \n",
+       "3                                23.372549   \n",
+       "\n",
+       "   Intensity_IntegratedIntensity_Stain  Intensity_LowerQuartileIntensity_Stain  \n",
+       "0                           336.501963                                0.211765  \n",
+       "1                           116.686275                                0.121569  \n",
+       "2                            80.658824                                0.117647  \n",
+       "3                            81.086274                                0.113725  "
+      ]
+     },
+     "execution_count": 24,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "pipeline = cp.load_pipeline(cppipe_path)\n",
+    "segmentations, derived_objects, pipeline_result = pipeline.run(\n",
+    "    {\"DNA\": dna_corrected, \"Stain\": actin_corrected}\n",
+    ")\n",
+    "assert pipeline_result is not None  # this pipeline has a measurement module\n",
+    "pd.DataFrame(pipeline_result.features[\"Cytoplasm\"]).iloc[:, :3]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26n",
+   "metadata": {},
+   "source": [
+    "### Run many fields\n",
+    "\n",
+    "`run_batch` runs one pipeline over many image sets and gives back one result per field. Use `workers` to run several at once. To keep the demo small, `field-2` is the same crop flipped upside down. Flipping does not change how many cells there are, so both fields report the same count."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 25,
+   "id": "cell-26o",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.361256Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.361204Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.371443Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.371178Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "field-1    4\n",
+       "field-2    4\n",
+       "Name: cells, dtype: int64"
+      ]
+     },
+     "execution_count": 25,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "image_sets = {\n",
+    "    \"field-1\": {\"DNA\": dna_corrected, \"Stain\": actin_corrected},\n",
+    "    \"field-2\": {\"DNA\": dna_corrected[::-1], \"Stain\": actin_corrected[::-1]},\n",
+    "}\n",
+    "cells_per_field = {}\n",
+    "for field in cp.run_batch(cppipe_path, image_sets, workers=2):\n",
+    "    if field.measurements is not None:\n",
+    "        table = pd.DataFrame(field.measurements.features[\"Cytoplasm\"])\n",
+    "        cells_per_field[field.image_id] = len(table)\n",
+    "pd.Series(cells_per_field, name=\"cells\").sort_index()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "cell-26p",
+   "metadata": {},
+   "source": [
+    "### Save to DuckDB or SQLite\n",
+    "\n",
+    "The `result` from section 4 can also go straight into a database. Rerunning replaces the files."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 26,
+   "id": "cell-26q",
+   "metadata": {
+    "execution": {
+     "iopub.execute_input": "2026-12-06T21:53:48.373159Z",
+     "iopub.status.busy": "2026-12-06T21:53:48.373103Z",
+     "iopub.status.idle": "2026-12-06T21:53:48.448807Z",
+     "shell.execute_reply": "2026-12-06T21:53:48.448357Z"
+    }
+   },
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "['cell_profiles.csv',\n",
+       " 'cell_profiles.duckdb',\n",
+       " 'cell_profiles.parquet',\n",
+       " 'cell_profiles.sqlite']"
+      ]
+     },
+     "execution_count": 26,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "result.to_duckdb(output / \"cell_profiles.duckdb\", if_exists=\"replace\")\n",
+    "result.to_sqlite(output / \"cell_profiles.sqlite\", if_exists=\"replace\")\n",
+    "sorted(path.name for path in output.glob(\"cell_profiles.*\"))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
    "id": "cell-27",
    "metadata": {},
    "source": [
@@ -1662,6 +2403,7 @@
     "Its provenance is recorded in `reference/vendor/bbbc007/README.md`.\n",
     "\n",
     "This notebook covers supported native Python features, not every CellProfiler module or the browser API.\n",
+    "The same measurements and `.cppipe` files also run in Rust and in the browser through the npm package. The project docs cover both, and the CellProfiler speed comparison (`docs/cellprofiler-speed.md`) times the same pipelines against CellProfiler 4.2.8.\n",
     "Inspect segmentation before interpreting measurements.\n",
     "The docs build runs every code cell, so the example stays executable."
    ]
