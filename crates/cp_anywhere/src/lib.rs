@@ -6,13 +6,16 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_LABEL: u32 = 1_000_000;
 
-#[cfg(not(target_family = "wasm"))]
+pub mod autosegment;
 pub mod batch;
+pub mod clock;
 pub mod colocalization;
 pub mod granularity;
 pub mod illumination;
 pub mod image_quality;
 pub mod intensity_distribution;
+pub mod metrics;
+mod mt19937;
 mod neighbors_distance;
 pub mod outline_overlay;
 #[cfg(feature = "pipeline")]
@@ -469,22 +472,59 @@ pub fn measure_with_image_precision(
             return Err("MeasureObjectSizeShape currently supports 2D labels only".into());
         }
         for (scope, labels) in input.objects {
-            let ids: BTreeSet<_> = labels.iter().copied().filter(|&id| id != 0).collect();
-            if ids.iter().copied().ne(1..=ids.len() as u32) {
-                return Err(format!(
-                    "MeasureObjectSizeShape on {scope:?} requires consecutive label IDs starting at 1; \
-                     reference sparse-label columns have inconsistent alignment"
-                ));
-            }
-            let mut columns = size_shape::measure(labels, input.shape[0], input.shape[1])?;
+            let present: Vec<u32> = labels
+                .iter()
+                .copied()
+                .filter(|&id| id != 0)
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            // The reference packs some columns by present object and others by
+            // label ID when IDs have gaps, so its columns do not line up. Measure
+            // gapped labels renumbered 1..n in ID order (every per-object value
+            // is unchanged by that), then put each value at its own ID's position
+            // and leave the gap IDs NaN.
+            let consecutive = present.iter().copied().eq(1..=present.len() as u32);
+            let dense: Vec<u32>;
+            let measured: &[u32] = if consecutive {
+                labels
+            } else {
+                dense = labels
+                    .iter()
+                    .map(|id| {
+                        present
+                            .binary_search(id)
+                            .map_or(0, |position| position as u32 + 1)
+                    })
+                    .collect();
+                &dense
+            };
+            let mut columns = size_shape::measure(measured, input.shape[0], input.shape[1])?;
             columns.extend(size_shape_moments::measure(
-                labels,
+                measured,
                 input.shape[0],
                 input.shape[1],
                 options.calculate_zernikes,
                 options.calculate_advanced,
             )?);
+            let slots = present.last().map_or(0, |&id| id as usize);
             for (name, values) in columns {
+                let values = if consecutive {
+                    values
+                } else {
+                    if values.len() != present.len() {
+                        return Err(format!(
+                            "size/shape column {name} has {} values for {} objects",
+                            values.len(),
+                            present.len()
+                        ));
+                    }
+                    let mut spread = vec![f64::NAN; slots];
+                    for (&id, value) in present.iter().zip(values) {
+                        spread[id as usize - 1] = value;
+                    }
+                    spread
+                };
                 put_float(&mut result, scope, name, values);
             }
         }

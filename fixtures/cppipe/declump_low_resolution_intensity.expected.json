@@ -1,0 +1,15 @@
+{
+  "ipo_kwargs": {
+    "threshold_method": "manual",
+    "threshold_value": 0.25,
+    "min_diameter": 16.0,
+    "unclump_method": "intensity",
+    "watershed_method": "intensity",
+    "low_resolution_maxima": true,
+    "smoothing_filter_size": 0.0,
+    "maxima_suppression_size": 4.0
+  },
+  "has_measure": true,
+  "object_count": 2,
+  "threshold": 0.25
+}

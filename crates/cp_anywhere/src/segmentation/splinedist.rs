@@ -398,9 +398,7 @@ fn numpy_pairwise_sum_f32(values: &[f32]) -> f32 {
             res
         } else if n <= 128 {
             let mut r = [0.0_f32; 8];
-            for j in 0..8 {
-                r[j] = a[j];
-            }
+            r.copy_from_slice(&a[..8]);
             let mut i = 8;
             let stop = n - (n % 8);
             while i < stop {
@@ -526,8 +524,8 @@ pub fn decode(
             for k in 0..pairs {
                 let w = phi[s * control_points + k];
                 let coef = coord_t[k * len + r * ch_cols + c];
-                acc[0] = acc[0] + w * coef[0];
-                acc[1] = acc[1] + w * coef[1];
+                acc[0] += w * coef[0];
+                acc[1] += w * coef[1];
             }
             poly.push([acc[0] as i32, acc[1] as i32]);
             f32_poly.push(acc);

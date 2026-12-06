@@ -41,6 +41,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
+from os.path import splitext
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -68,7 +69,13 @@ from cp_anywhere.outline_overlay import (
     translate_overlay,
     validate_overlay_order,
 )
-from cp_anywhere.save_images import BIT_DEPTH_8, save_array
+from cp_anywhere.save_images import (
+    BIT_DEPTH_8,
+    BIT_DEPTH_16,
+    BIT_DEPTH_FLOAT,
+    BIT_DEPTH_RAW,
+    save_array,
+)
 from cp_anywhere.segment import (
     SecondaryObjectsResult,
     identify_primary_objects,
@@ -634,9 +641,8 @@ _SAVE_IMAGES_REVISION = 16
 # a real pipeline.dump() of the pinned oracle -- see
 # scripts/cppipe/generate_save_images_pipeline.py). Settings not listed
 # as a SaveImagesStep field below are consumed positionally to validate
-# the settings count. Some settings apply only to rejected modes.
-# Others (directory resolution, cycle timing, filename measurements,
-# subfolders, and TIFF compression) are not executed by this importer.
+# the settings count and reject unsupported active settings. The caller
+# chooses the directory; the pipeline's Directory setting never resolves.
 _SAVE_IMAGES_FIELDS = (
     "save_image_or_figure",
     "image_name",
@@ -658,39 +664,30 @@ _SAVE_IMAGES_FIELDS = (
     "tiff_compress",
 )
 _SAVE_IMAGES_FILE_FORMATS = {"tiff", "png", "jpeg", "npy"}
+_SAVE_IMAGES_FROM_SOURCE = "From image filename"
+_SAVE_IMAGES_SINGLE_NAME = "Single name"
+_SAVE_IMAGES_BIT_DEPTHS = {BIT_DEPTH_8, BIT_DEPTH_16, BIT_DEPTH_FLOAT, BIT_DEPTH_RAW}
+
+
+def _require_save_basename(value: object, description: str) -> None:
+    _require(
+        isinstance(value, str)
+        and bool(value)
+        and value not in {".", ".."}
+        and not any(c in value for c in "/\\:\0"),
+        f"SaveImages: {description} must be a file basename, got {value!r}",
+    )
 
 
 @dataclass(frozen=True)
 class SaveImagesStep:
-    """One translated ``SaveImages`` module.
+    """Explicit image output. ``Pipeline.run()`` does not write files.
 
-    Only ``save_image_or_figure == "Image"`` (not ``"Mask"``,
-    ``"Cropping"``, or ``"Movie/Stack"``, which need a cropping mask or
-    multi-cycle frame-stacking concept this project does not have) and
-    ``file_name_method == "Single name"`` (not ``"From image
-    filename"``/``"Sequential numbers"``, which need per-image-set
-    source-file/metadata tracking this project does not have) are
-    supported -- explicit, documented gaps. ``"h5"`` (``FF_H5``) is a
-    separate, not-yet-implemented gap (see
-    :func:`cp_anywhere.save_images.save_array`'s own module docstring);
-    ``"tiff"``/``"png"``/``"jpeg"``/``"npy"`` are supported.
-
-    Like :class:`ExportToDatabaseStep`, this project never resolves a
-    CellProfiler ``Directory`` setting's "Default Output/Input Folder"
-    choice to an absolute path -- the caller supplies ``path`` to
-    :meth:`write`, exactly as the caller supplies every image array to
-    :meth:`Pipeline.run`. ``file_name`` is kept as the module's raw
-    name setting. The directory setting is not retained, and
-    ``write()`` uses only the caller-supplied destination.
-
-    ``Pipeline.run()`` does not execute these save steps automatically.
-    Cycle timing, filename measurements, subfolders, and TIFF compression
-    settings are not implemented. See ``spec/illumination.md``.
-
-    Real CellProfiler's own ``get_bit_depth()`` forces 8-bit for every
-    file format except TIFF/HDF5, regardless of the ``bit_depth``
-    setting's own value -- :attr:`effective_bit_depth` already applies
-    that rule.
+    :meth:`write_to_directory` applies the naming settings in a directory
+    supplied by the caller. For ``From image filename``, supply the original
+    basename for ``file_image_name``, which can differ from ``image_name``.
+    :meth:`write` instead uses an explicit destination without resolving
+    the name. See ``spec/cppipe-compatibility.md`` for supported settings.
     """
 
     image_name: str
@@ -698,6 +695,59 @@ class SaveImagesStep:
     file_format: str
     bit_depth: str
     overwrite: bool
+    file_name_method: str = _SAVE_IMAGES_SINGLE_NAME
+    file_image_name: str | None = None
+    file_name_suffix: str | None = None
+    tiff_compress: bool = False
+    pathname: str | None = None
+
+    @property
+    def source_file_name_feature(self) -> str | None:
+        """CellProfiler image measurement that supplies this step's basename."""
+        if self.file_image_name is None:
+            return None
+        return f"FileName_{self.file_image_name}"
+
+    def resolve_filename(
+        self, source_filenames: Mapping[str, str] | None = None
+    ) -> str:
+        """Return a basename, using the caller's original filenames by image name."""
+        if self.file_name_method == _SAVE_IMAGES_FROM_SOURCE:
+            feature = self.source_file_name_feature
+            if (
+                self.file_image_name is None
+                or source_filenames is None
+                or self.file_image_name not in source_filenames
+            ):
+                msg = (
+                    "SaveImages: missing original filename for "
+                    f"{feature or 'file_image_name'}"
+                )
+                raise CppipeError(msg)
+            source = source_filenames[self.file_image_name]
+            _require_save_basename(source, feature or self.file_image_name)
+            stem = splitext(source)[0] + (self.file_name_suffix or "")
+        else:
+            _require(
+                self.file_name_method == _SAVE_IMAGES_SINGLE_NAME,
+                f"SaveImages: unsupported file_name_method={self.file_name_method!r}",
+            )
+            stem = self.file_name
+        basename = f"{stem}.{self.file_format}"
+        _require_save_basename(basename, "resolved name")
+        return basename
+
+    def write_to_directory(
+        self,
+        image: np.ndarray,
+        directory: str | Path,
+        *,
+        source_filenames: Mapping[str, str] | None = None,
+    ) -> Path:
+        """Resolve the filename, write the array, and return the destination."""
+        destination = Path(directory) / self.resolve_filename(source_filenames)
+        self.write(image, destination)
+        return destination
 
     @property
     def effective_bit_depth(self) -> str:
@@ -723,7 +773,12 @@ class SaveImagesStep:
                 "module's Overwrite setting is No"
             )
             raise CppipeError(msg)
-        save_array(image, destination, bit_depth=bit_depth or self.effective_bit_depth)
+        save_array(
+            image,
+            destination,
+            bit_depth=bit_depth or self.effective_bit_depth,
+            tiff_compress=self.tiff_compress,
+        )
 
 
 @dataclass(frozen=True)
@@ -1384,13 +1439,12 @@ def _translate_save_images(raw: _RawModule) -> SaveImagesStep:
         'gap (only "Image" is supported, not "Mask"/"Cropping"/'
         '"Movie/Stack")',
     )
+    method = values["file_name_method"]
     _require(
-        values["file_name_method"] == "Single name",
+        method in {_SAVE_IMAGES_SINGLE_NAME, _SAVE_IMAGES_FROM_SOURCE},
         "SaveImages file_name_method="
-        f"{values['file_name_method']!r} is an explicit, out-of-scope gap "
-        '(only "Single name" is supported -- "From image filename"/'
-        '"Sequential numbers" need per-image-set source-file/metadata '
-        "tracking this project does not have)",
+        f"{method!r} is out-of-scope "
+        "(only Single name and From image filename are supported)",
     )
     _require(
         values["file_format"] in _SAVE_IMAGES_FILE_FORMATS,
@@ -1402,12 +1456,62 @@ def _translate_save_images(raw: _RawModule) -> SaveImagesStep:
         values["overwrite"] in _YES_NO,
         "SaveImages requires a Yes/No Overwrite flag",
     )
+    _require(
+        values["when_to_save"] == "Every cycle",
+        "SaveImages: When to save must be Every cycle",
+    )
+    _require(
+        values["update_file_names"] == "No",
+        "SaveImages: Record the file and path must be No",
+    )
+    _require(
+        values["create_subdirectories"] == "No",
+        "SaveImages: Create subfolders must be No",
+    )
+    _require(
+        values["image_name"].strip() not in {"", "None"},
+        "SaveImages: requires a named image_name",
+    )
+    source = suffix = None
+    if method == _SAVE_IMAGES_FROM_SOURCE:
+        source = values["file_image_name"]
+        _require(
+            source.strip() not in {"", "None"},
+            "SaveImages: From image filename requires a named file_image_name",
+        )
+        wants_suffix = values["wants_file_name_suffix"]
+        _require(
+            wants_suffix in _YES_NO, "SaveImages: Append a suffix must be Yes or No"
+        )
+        if _YES_NO[wants_suffix]:
+            suffix = values["file_name_suffix"]
+    naming_text = values["single_file_name"] if source is None else suffix or ""
+    _require(
+        r"\g<" not in naming_text and "(?<" not in naming_text,
+        "SaveImages: filename metadata substitution is not supported",
+    )
+    compress = False
+    if values["file_format"] == "tiff":
+        _require(
+            values["bit_depth"] in _SAVE_IMAGES_BIT_DEPTHS,
+            f"SaveImages: unsupported TIFF bit_depth={values['bit_depth']!r}",
+        )
+        _require(
+            values["tiff_compress"] in _YES_NO,
+            "SaveImages: Save with lossless compression must be Yes or No",
+        )
+        compress = _YES_NO[values["tiff_compress"]]
     return SaveImagesStep(
         image_name=values["image_name"],
         file_name=values["single_file_name"],
         file_format=values["file_format"],
         bit_depth=values["bit_depth"],
         overwrite=_YES_NO[values["overwrite"]],
+        file_name_method=method,
+        file_image_name=source,
+        file_name_suffix=suffix,
+        tiff_compress=compress,
+        pathname=values["pathname"],
     )
 
 
@@ -2603,6 +2707,7 @@ class Pipeline:
                     do_costes=colocalization_step.do_costes,
                     wants_image_measurements=True,
                     wants_object_measurements=False,
+                    _float32=True,
                 )
                 if measured is None:
                     measured = MeasurementResult(

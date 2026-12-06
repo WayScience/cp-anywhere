@@ -39,11 +39,18 @@ FIXTURES = ROOT / "fixtures/cppipe"
 SECONDARY = "secondary/identify_secondary_objects_propagation"
 ILLUMINATION = "illumination/illumination_calculate_apply"
 SAVE = "illumination/save_images"
+SAVE_SOURCE = "illumination/save_images_from_source"
 EXPORT = "export_to_database/all_objects_overwrite_schema"
 PRIMARY_CASES = (
     "adaptive_otsu",
     "adaptive_sauvola",
+    "crop_bbbc007_lower_right",
+    "crop_bbbc007_upper_left",
+    "crop_cell_cc0_center",
     "declump_intensity_intensity",
+    "declump_low_resolution_intensity",
+    "declump_low_resolution_plateau",
+    "declump_low_resolution_shape",
     "declump_shape_propagate_manual_smoothing",
     "fill_holes_border_limit",
     "li",
@@ -168,10 +175,8 @@ def _guard_inventory(directory: Path, names: set[str]) -> None:
 
 
 def _primary_image(name: str) -> np.ndarray:
-    # The Python importer tests use special images for these two neighbor cases.
-    custom = {"neighbors_excluded_border_object", "neighbors_expand_until_adjacent"}
-    file = f"{name}.test_image.npy" if name in custom else "test_image.npy"
-    return np.load(FIXTURES / file)
+    custom = FIXTURES / f"{name}.test_image.npy"
+    return np.load(custom if custom.is_file() else FIXTURES / "test_image.npy")
 
 
 def _compartments() -> list[Case]:
@@ -239,6 +244,7 @@ def _fixture_cases() -> list[Case]:
                 {"DNA": np.load(FIXTURES / f"{ILLUMINATION}.test_image.npy")},
             ),
             _fixture(SAVE, {}),
+            _fixture(SAVE_SOURCE, {}),
             _fixture(
                 "illumination/image_math_order",
                 {
@@ -298,6 +304,21 @@ def _shape_cases() -> list[Case]:
             )
         )
     return cases
+
+
+def _gapped_shape_case() -> Case:
+    """IDs 2 and 5 only: each value stays on its own ID's row, the rest are NaN.
+
+    The reference's own size and shape columns do not line up for this input.
+    """
+    gapped = np.zeros((12, 14), dtype=np.uint32)
+    gapped[1:4, 1:5] = 2
+    gapped[7:11, 8:13] = 5
+    return Case(
+        "standalone_size_shape/gapped_ids",
+        _read(ROOT / "fixtures/size_shape/multiple.cppipe"),
+        {"DNA": np.zeros(gapped.shape), "Cells": gapped},
+    )
 
 
 def _standalone_inputs(family: str, fixture: dict) -> dict[str, np.ndarray]:
@@ -492,6 +513,27 @@ def _rejected_settings(cases: dict[str, Case]) -> list[Case]:
         ),
         (SAVE, "h5", "Saved file format:tiff", "Saved file format:h5", "out-of-scope"),
         (
+            SAVE_SOURCE,
+            "save_source_missing",
+            "file prefix:DNA",
+            "file prefix:None",
+            "file_image_name",
+        ),
+        (
+            SAVE_SOURCE,
+            "save_source_metadata",
+            "image name:_corrected",
+            r"image name:_\g<Well>",
+            "metadata",
+        ),
+        (
+            SAVE_SOURCE,
+            "save_subfolders",
+            "the output folder?:No",
+            "the output folder?:Yes",
+            "Create subfolders",
+        ),
+        (
             SAVE,
             "save_mask",
             "Select the type of image to save:Image",
@@ -612,6 +654,12 @@ def _integration_cases(cases: dict[str, Case]) -> list[Case]:
             "variant/save_no_overwrite",
             "Overwrite existing files without warning?:Yes",
             "Overwrite existing files without warning?:No",
+        ),
+        _mutate(
+            cases[SAVE_SOURCE],
+            "variant/save_source_no_suffix",
+            "file name?:Yes",
+            "file name?:No",
         ),
     ]
 
@@ -747,6 +795,7 @@ def _cases() -> list[Case]:
     if len(cases) != count:
         msg = f"Mapped {len(cases)} .cppipe fixtures, but found {count} under fixtures/"
         raise ValueError(msg)
+    cases.append(_gapped_shape_case())
     lookup = {case.name: case for case in cases}
     cases.extend(_integration_cases(lookup))
     cases.append(

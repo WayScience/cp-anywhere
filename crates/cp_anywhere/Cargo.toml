@@ -19,9 +19,16 @@ exclude = [
     "tests/instanseg_fixtures/",
     "tests/splinedist_parity.rs",
     "tests/splinedist_fixtures/",
+    "tests/autosegment_review.rs",
+    "tests/autosegment_documents.rs",
+    "tests/cppipe_seed_oracle.rs",
+    "tests/pretrained_parity.rs",
+    "tests/pretrained_fixtures/",
 ]
 
 [dependencies]
+libm = { version = "0.2.16", default-features = false }
+num-bigint = "0.4"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 tract-onnx = { version = "0.23", optional = true }

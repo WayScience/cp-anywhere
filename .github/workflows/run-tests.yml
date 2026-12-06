@@ -185,6 +185,15 @@ jobs:
         run: |
           npm run build
           npm run browser-check
+      - name: Compare AutoSegment search and replay in Python and Chromium
+        env:
+          AUTOSEGMENT_REQUIRE_PRETRAINED: "1"
+        run: |
+          uv run --frozen maturin develop --release --features \
+            stardist-model,instanseg-model,cellpose-model,splinedist-model
+          node examples/browser-vite/check-autosegment.mjs
+      - name: Compare AutoSegment review, report, and config documents
+        run: node examples/browser-vite/check-autosegment-docs.mjs
       - name: Build and check the interactive docs page
         run: |
           uv run --frozen --group docs sphinx-build -W docs/src docs/_build/ci

@@ -16,7 +16,32 @@ fn fixture(path: &str) -> String {
 const MANUAL: &str = "fixtures/cppipe/manual.cppipe";
 const ILLUMINATION: &str = "fixtures/cppipe/illumination/illumination_calculate_apply.cppipe";
 const SAVE: &str = "fixtures/cppipe/illumination/save_images.cppipe";
+const SAVE_SOURCE: &str = "fixtures/cppipe/illumination/save_images_from_source.cppipe";
 const EXPORT: &str = "fixtures/cppipe/export_to_database/select_objects_never_overwrite.cppipe";
+
+#[test]
+fn save_images_plan_traces_output_plane_and_original_source_separately() {
+    let text = fixture(SAVE_SOURCE);
+    let parsed = parse(&text).unwrap();
+    let step = &parsed["save_images_steps"][0];
+    assert_eq!(step["image_name"], "DNACorrected");
+    assert_eq!(step["file_name_method"], "From image filename");
+    assert_eq!(step["file_image_name"], "DNA");
+    assert_eq!(step["file_name_suffix"], "_corrected");
+    assert_eq!(step["file_format"], "tiff");
+    assert_eq!(step["tiff_compress"], true);
+    assert_eq!(step["pathname"], "Default Output Folder|");
+    assert_eq!(step["overwrite"], false);
+
+    let without_suffix = text.replace("file name?:Yes", "file name?:No");
+    let parsed = parse(&without_suffix).unwrap();
+    assert_eq!(
+        parsed["save_images_steps"][0]["file_name_suffix"],
+        Value::Null
+    );
+    let with_metadata = text.replace("image name:_corrected", r"image name:_\g<Well>");
+    assert!(parse(&with_metadata).unwrap_err().contains("metadata"));
+}
 
 #[test]
 fn matches_python_dataclass_for_real_pipelines() {

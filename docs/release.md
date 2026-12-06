@@ -41,7 +41,7 @@ Each registry has different setup steps for a first release of its package:
 
    1. Sign in at <https://pypi.org/manage/account/publishing/>.
    1. Add a pending GitHub publisher: PyPI project name `cp-anywhere`,
-      owner `wayscience`, repository `cp-anywhere`, workflow filename
+      owner `WayScience`, repository `cp-anywhere`, workflow filename
       `publish-pypi.yml`, environment name `release`.
    1. Nothing else to do -- the first tagged release creates the project
       and publishes to it automatically.
@@ -51,18 +51,21 @@ Each registry has different setup steps for a first release of its package:
    attached to a package that already exists, so the very first publish
    cannot go through OIDC.
 
-   1. Use a disposable checkout. Publish a bootstrap prerelease so the
-      GitHub workflow can publish the first stable version. For a first
-      stable release of `v0.1.0`, use:
+   1. Use a disposable checkout of `main`. Publish a bootstrap prerelease
+      so the GitHub workflow can publish the first stable version. npm
+      never reuses a version, so the prerelease is used up. If the next
+      release is `v0.0.5`, use:
       ```sh
-      python tools/sync_release_version.py v0.1.0-rc.1
+      python tools/sync_release_version.py v0.0.5-rc.1
       python scripts/wasm/build_package.py
       npm publish ./crates/cp_anywhere_wasm/pkg --access public --tag next
       ```
    1. Once `cp-anywhere` exists on npm, go to its package settings
       -> Publishing access -> add a trusted publisher: GitHub Actions,
-      owner `wayscience`, repository `cp-anywhere`, workflow filename
-      `publish-npm.yml`, environment `release`.
+      owner `WayScience`, repository `cp-anywhere`, workflow filename
+      `publish-npm.yml`, environment `release`. Use the same capital
+      letters as the real repository: `repository.url` in the package
+      must match it for provenance.
    1. Enable direct `npm publish` for the trusted publisher. Publish the
       first stable version through GitHub Releases, not by hand.
 

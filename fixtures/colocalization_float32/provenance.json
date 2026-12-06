@@ -1,0 +1,44 @@
+{
+ "data": "BBBC007 v1 (CC0), float32 crops of the fields named below, uint8 divided by 255; labels are the BBBC007 manual masks renumbered 1..n",
+ "crops": {
+  "a9_p5": {
+   "source_field": "A9-A9-p5",
+   "rows": [
+    0,
+    192
+   ],
+   "cols": [
+    0,
+    192
+   ],
+   "objects": 30,
+   "dtype": "float32"
+  },
+  "a9_p9": {
+   "source_field": "A9-A9-p9",
+   "rows": [
+    100,
+    292
+   ],
+   "cols": [
+    100,
+    292
+   ],
+   "objects": 40,
+   "dtype": "float32"
+  },
+  "f96_pos13": {
+   "source_field": "f96-17-17P1-POS0013",
+   "rows": [
+    0,
+    192
+   ],
+   "cols": [
+    0,
+    192
+   ],
+   "objects": 9,
+   "dtype": "float32"
+  }
+ }
+}

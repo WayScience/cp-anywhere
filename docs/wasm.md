@@ -123,6 +123,41 @@ exactly the threshold and fraction a full segmentation run with that
 candidate's threshold settings would report, with no labeling, so no
 JSON-encoding concern applies there.
 
+### Raw camera counts
+
+The default `threshold_range` is `(0, 1)`. Raw 16-bit counts are far
+above 1, so the threshold gets clamped to 1 and every pixel counts as
+foreground. This used to fail with no message. Now:
+
+- `identifyPrimaryObjectsU16(pixels, rows, cols, mask, config_json)` and
+  `identifyPrimaryObjectsU8(...)` take typed integer arrays and divide by
+  65535 or 255 first. This is what CellProfiler's image loader does. Use
+  them for raw camera data. They reject `intensity_scale` in the config,
+  because that would scale a second time.
+- `config_json` accepts `"intensity_scale": "percentile"` (with
+  `intensity_percentile_low` and `intensity_percentile_high`, default 1
+  and 99.8) for float counts. It also accepts `"dtype_max"` with
+  `intensity_dtype_max`. The default is `"none"`.
+- `SegmentationResult.warningsJson` is a JSON array of
+  `{code, message, value}`. It is `"[]"` when nothing looks wrong. The
+  codes are `pixels_outside_threshold_range`,
+  `threshold_clamped_to_range`, `no_background_left` and
+  `declump_without_size`. Warnings never change the labels.
+
+### Object size
+
+Put `"size_auto": true` in `config_json` to estimate the object diameter
+from the plain-threshold mask. You can also set `typical_diameter_px`,
+`typical_diameter_um` (a size in micrometers; it needs `pixel_size_um`) or
+`pixel_size_um` (with `nucleus_min_um`, `nucleus_max_um` and
+`typical_nucleus_um`). The declump settings are then derived from the
+size with CellProfiler's formulas. `SegmentationResult.sizeJson` is a
+JSON object with `source`, `typicalDiameterPx`, `estimatedDiameterPx`,
+`smoothingFilterSize`, `maximaSuppressionSize` and `minDiameter`, or
+`null` when no size was set. `estimateObjectDiameter(mask, rows, cols)`
+returns the diameter of a mask, or `undefined` with fewer than three
+usable objects. See `docs/segmentation-coverage.md`.
+
 `examples/zarr-onnx-duckdb` demonstrates this chained into a full
 Zarr -> segmentation -> measurement -> Parquet pipeline in a real
 browser (see `docs/browser-integration.md`) -- this is the shape a

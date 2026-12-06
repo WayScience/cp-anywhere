@@ -34,6 +34,7 @@ on both synthetic and real microscopy fixtures (`fixtures/segmentation/`,
 | `watershed_method`                                                                                                              | `"None"`, `"Intensity"`, `"Shape"`, `"Propagate"`                                               | Covered |
 | `automatic_smoothing` / `smoothing_filter_size`                                                                                 | configurable (automatic formula or manual override)                                             | Covered |
 | `automatic_suppression` / `maxima_suppression_size`                                                                             | configurable (automatic formula or manual override)                                             | Covered |
+| `low_res_maxima`                                                                                                                | reduces the maxima grid when the minimum diameter exceeds 10 pixels                             | Covered |
 | `fill_holes`                                                                                                                    | `"Never"`, `"After declumping only"`, `"After both thresholding and declumping"`                | Covered |
 | `exclude_border_objects`                                                                                                        | configurable                                                                                    | Covered |
 | `exclude_size` / `size_range`                                                                                                   | configurable                                                                                    | Covered |
@@ -52,11 +53,6 @@ fixture count.
   release's `UnclumpMethod` enum only has `None`/`Intensity`/`Shape`,
   so passing an equivalent string raises rather than silently
   approximating it with `"Intensity"`.
-- `low_res_maxima = True` combined with `min_diameter > 10.0`
-  (CellProfiler's own gate for downsampled maxima detection, for
-  speed on large objects). `declump()` detects this combination and
-  returns an explicit error rather than running the un-downsampled
-  path silently, or guessing at the downsampling math.
 - `threshold.global_operation = "Measurement"` (a per-image threshold
   read from an upstream measurement column, not computed from pixel
   statistics at all).

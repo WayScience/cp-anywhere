@@ -778,7 +778,12 @@
         "file_name": "dna_corrected",
         "file_format": "tiff",
         "bit_depth": "16-bit integer",
-        "overwrite": true
+        "overwrite": true,
+        "file_name_method": "Single name",
+        "file_image_name": null,
+        "file_name_suffix": null,
+        "tiff_compress": true,
+        "pathname": "Default Output Folder|"
       }
     ],
     "overlay_outlines_steps": [],

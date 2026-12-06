@@ -24,6 +24,10 @@ def main() -> None:
             "--out-name",
             "cp_anywhere",
             "--locked",
+            # The pretrained AutoSegment pipelines run in the browser too. The
+            # caller supplies the pinned ONNX files; the package ships no weights.
+            "--features",
+            "pretrained",
         ],
         cwd=ROOT,
         check=True,

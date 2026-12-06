@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -82,7 +83,7 @@ def _load_case(name: str) -> dict:
 
 def _run_cp_anywhere(case: dict, pixels: np.ndarray) -> cp_anywhere.SegmentationResult:
     settings = case["settings"]
-    kwargs = {
+    kwargs: dict[str, Any] = {
         "exclude_size": settings.get("exclude_size", False),
         "min_diameter": settings.get("min_diameter", 0),
         "max_diameter": settings.get("max_diameter", float("inf")),
