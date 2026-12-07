@@ -20,6 +20,7 @@ repos:
     rev: v2.4.3
     hooks:
     -   id: codespell
+        args: [--ignore-words-list=comparitor]
         exclude: |
           (?x)^(
               .*\.lock |

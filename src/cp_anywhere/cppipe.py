@@ -43,7 +43,7 @@ from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
 from os.path import splitext
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -55,6 +55,12 @@ from cp_anywhere.api import (
     measure,
 )
 from cp_anywhere.colocalization import measure_colocalization
+from cp_anywhere.flag_rules import (
+    classes_hit,
+    closest_measurement_name,
+    parse_rules,
+    score_rules,
+)
 from cp_anywhere.granularity import measure_granularity
 from cp_anywhere.illumination import apply_illumination, calculate_illumination
 from cp_anywhere.intensity_distribution import (
@@ -85,7 +91,7 @@ from cp_anywhere.segment import (
 from cp_anywhere.texture import measure_texture
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
+    from collections.abc import Iterable, Mapping, Sequence
     from typing import Literal
 
     from cp_anywhere.segment import (
@@ -307,6 +313,18 @@ _THRESHOLD_OPERATION = {
 _AVERAGING = {"Mean": "mean", "Median": "median", "Mode": "mode"}
 _VARIANCE = {"Standard deviation": "sd", "Median absolute deviation": "mad"}
 _YES_NO = {"Yes": True, "No": False}
+# The thresholding methods `MeasureImageQuality` offers. "Manual" and
+# "Measurement" exist in CellProfiler but only make sense with per-object
+# thresholds, which the pipeline runner does not support here.
+_THRESHOLD_METHODS = (
+    "Otsu",
+    "MoG",
+    "Background",
+    "RobustBackground",
+    "RidlerCalvard",
+    "Kapur",
+    "MCT",
+)
 
 # Positional settings() order for IdentifyPrimaryObjects at
 # variable_revision_number=15 -- ImageSegmentation.settings() (x_name,
@@ -1731,9 +1749,24 @@ def _translate_image_math(raw: _RawModule) -> ImageMathStep:
 
 @dataclass(frozen=True)
 class FlagCriterion:
-    measurement: str
-    minimum: float | None
-    maximum: float | None
+    """One `Flag is based on:` criterion of `FlagImage`.
+
+    ``source`` is one of ``"image"`` (Whole-image measurement),
+    ``"average_objects"`` (Average measurement for all objects in each
+    image), ``"all_objects"`` (Measurements for all objects in each
+    image), or ``"rules"`` (a CellProfiler Analyst rules file). The
+    remaining fields only matter for their source.
+    """
+
+    measurement: str = ""
+    minimum: float | None = None
+    maximum: float | None = None
+    source: str = "image"
+    object_name: str | None = None
+    rules_directory: str | None = None
+    rules_file: str | None = None
+    rules_classes: tuple[int, ...] = ()
+    allow_fuzzy: bool = False
 
 
 @dataclass(frozen=True)
@@ -1746,34 +1779,159 @@ class ImageFlag:
 
 @dataclass(frozen=True)
 class FlagImageStep:
-    """Thresholds on whole-image measurements, in saved flag order."""
+    """Thresholds on measurements, in saved flag order.
+
+    A step that runs before segmentation reads image columns only. A
+    step that follows measurement modules, or that reads per-object
+    measurements, is ``late``: the runner evaluates it once the
+    measurement table exists.
+    """
 
     flags: tuple[ImageFlag, ...]
+    ignore_on_last: bool = False
+    late: bool = False
 
     def evaluate(
-        self, measurements: Mapping[str, float | int]
+        self,
+        measurements: Mapping[str, Any],
+        *,
+        objects: Mapping[str, Any] | None = None,
+        rules: Mapping[str, str] | None = None,
+        last_image_set: bool = False,
     ) -> tuple[dict[str, int], bool]:
         """Return named flags (0/1) and whether the field must be skipped."""
         results: dict[str, int] = {}
         skip = False
         for flag in self.flags:
-            outside = []
+            failed = flag.all
             for criterion in flag.criteria:
-                name = criterion.measurement
-                value = results.get(name, measurements.get(name))
-                if value is None:
-                    raise CppipeError(
-                        f"FlagImage needs a prior image measurement {name!r}"
-                    )
-                outside.append(
-                    (criterion.minimum is not None and value < criterion.minimum)
-                    or (criterion.maximum is not None and value > criterion.maximum)
+                outside = _criterion_fails(
+                    criterion,
+                    measurements,
+                    results,
+                    objects or {},
+                    rules or {},
                 )
-            failed = all(outside) if flag.all else any(outside)
+                failed = (failed and outside) if flag.all else (failed or outside)
             results[flag.name] = int(failed)
-            skip |= failed and flag.skip
-        return results, skip
+            skip = skip or (failed and flag.skip)
+        return results, skip and not (self.ignore_on_last and last_image_set)
 
+    def reads_objects(self) -> bool:
+        """True when any criterion reads per-object measurements."""
+        return any(
+            criterion.source in ("average_objects", "all_objects")
+            for flag in self.flags
+            for criterion in flag.criteria
+        )
+
+
+def _criterion_fails(  # noqa: C901
+    criterion: FlagCriterion,
+    measurements: Mapping[str, Any],
+    earlier: Mapping[str, Any],
+    objects: Mapping[str, Mapping[str, Sequence[float]]],
+    rules: Mapping[str, str],
+) -> bool:
+    def outside(low: float, high: float) -> bool:
+        return (criterion.minimum is not None and low < criterion.minimum) or (
+            criterion.maximum is not None and high > criterion.maximum
+        )
+
+    def image_value(name: str) -> float:
+        if name in earlier:
+            return float(earlier[name])
+        value = measurements.get(name)
+        if value is None:
+            msg = f"FlagImage needs a prior image measurement {name!r}"
+            raise CppipeError(msg)
+        return float(value)
+
+    def object_values() -> Sequence[float]:
+        name = criterion.object_name or ""
+        try:
+            return objects[name][criterion.measurement]
+        except KeyError as error:
+            msg = (
+                f"FlagImage needs a prior measurement {name!r} "
+                f"{criterion.measurement!r}"
+            )
+            raise CppipeError(msg) from error
+
+    if criterion.source == "image":
+        return outside(
+            image_value(criterion.measurement), image_value(criterion.measurement)
+        )
+    if criterion.source == "average_objects":
+        data = object_values()
+        if not len(data):
+            return True
+        mean = float(np.mean(np.asarray(data, dtype=float)))
+        return outside(mean, mean)
+    if criterion.source == "all_objects":
+        data = object_values()
+        if not len(data):
+            return True
+        array = np.asarray(data, dtype=float)
+        return outside(float(np.min(array)), float(np.max(array)))
+    if criterion.source == "rules":
+        return _rules_fail(criterion, measurements, earlier, objects, rules)
+    raise CppipeError(f"FlagImage has unsupported flag source {criterion.source!r}")
+
+
+def _rules_fail(
+    criterion: FlagCriterion,
+    measurements: Mapping[str, Any],
+    earlier: Mapping[str, Any],
+    objects: Mapping[str, Mapping[str, Sequence[float]]],
+    rules: Mapping[str, str],
+) -> bool:
+    file = criterion.rules_file or ""
+    text = rules.get(file)
+    if text is None:
+        msg = f"FlagImage needs the text of rules file {file!r}"
+        raise CppipeError(msg)
+    parsed = parse_rules(text)
+    columns: list[tuple[str, str]] = [("Image", name) for name in measurements]
+    columns.extend(("Image", name) for name in earlier)
+    if any(rule.object_name != "Image" for rule in parsed):
+        msg = (
+            f"FlagImage: the rules listed in {file!r} describe "
+            "objects instead of images"
+        )
+        raise CppipeError(msg)
+    for rule in parsed:
+        if not closest_measurement_name(
+            columns,
+            "Image",
+            rule.feature,
+            full=True,
+            allow_fuzzy=criterion.allow_fuzzy,
+        ):
+            msg = (
+                "FlagImage: the rule described by "
+                f"{rule.feature!r} has not been measured earlier in the pipeline"
+            )
+            raise CppipeError(msg)
+    image = {name: float(value) for name, value in {**measurements, **earlier}.items()}
+    try:
+        scores = score_rules(
+            parsed, {"Image": image}, allow_fuzzy=criterion.allow_fuzzy
+        )
+    except ValueError as error:
+        msg = f"FlagImage rules file {file!r}: {error}"
+        raise CppipeError(msg) from error
+    return classes_hit(scores, criterion.rules_classes)
+
+
+_FLAG_SOURCE = {
+    # `Flag is based on` values and the plan's criterion `source` names.
+    "Whole-image measurement": "image",
+    "Average measurement for all objects in each image": "average_objects",
+    "Measurements for all objects in each image": "all_objects",
+    "Rules": "rules",
+}
+_RULES = "Rules"
 
 _FLAG_IMAGE_REVISION = 5
 _FLAG_FIELDS = 5
@@ -1792,6 +1950,56 @@ def _flag_bound(enabled: str, text: str) -> float | None:
     return value
 
 
+_FLAG_DIRECTORY_CHOICES = (
+    "Default Input Folder",
+    "Default Output Folder",
+    "Default Input Folder sub-folder",
+    "Default Output Folder sub-folder",
+    "Elsewhere...",
+)
+
+
+def _rules_criterion(
+    directory: str,
+    file: str,
+    classes: str,
+    fuzzy: str,
+    module: str,
+) -> FlagCriterion:
+    choice, _, _explicit = directory.partition("|")
+    _require(
+        choice in _FLAG_DIRECTORY_CHOICES,
+        f"{module} rules file location {directory!r} is not supported",
+    )
+    _require(
+        bool(file.strip()) and file.strip() not in (".", ".."),
+        f"{module} rules file must be a plain file name, got {file!r}",
+    )
+    _require(
+        not any(bad in file for bad in ("/", "\\", ":", "\0")),
+        f"{module} rules file must be a plain file name, got {file!r}",
+    )
+    parsed_classes = []
+    for raw_class in classes.split(","):
+        class_text = raw_class.strip()
+        _require(
+            class_text.isascii() and class_text.isdigit() and int(class_text) > 0,
+            f"{module} rules class numbers start at 1, got {class_text!r}",
+        )
+        parsed_classes.append(int(class_text))
+    _require(
+        fuzzy in _YES_NO,
+        f"{module} requires a Yes/No fuzzy matching switch",
+    )
+    return FlagCriterion(
+        source="rules",
+        rules_directory=directory,
+        rules_file=file,
+        rules_classes=tuple(parsed_classes),
+        allow_fuzzy=_YES_NO[fuzzy],
+    )
+
+
 def _translate_flag_image(raw: _RawModule) -> FlagImageStep:
     _require(
         raw.variable_revision_number == _FLAG_IMAGE_REVISION,
@@ -1803,8 +2011,10 @@ def _translate_flag_image(raw: _RawModule) -> FlagImageStep:
         "FlagImage is missing the flag count or last-cycle setting",
     )
     _require(
-        values[-1] == "No", "FlagImage requires 'Ignore flag skips on last cycle?' = No"
+        values[-1] in _YES_NO,
+        "FlagImage requires a Yes/No 'Ignore flag skips on last cycle?' switch",
     )
+    ignore_on_last = _YES_NO[values[-1]]
     flag_count = int(values[0])
     _require(flag_count > 0, "FlagImage needs a positive flag count")
     position = 1
@@ -1829,24 +2039,52 @@ def _translate_flag_image(raw: _RawModule) -> FlagImageStep:
         for _ in range(criteria_count):
             end = position + _FLAG_CRITERION_FIELDS
             _require(end < len(values), "FlagImage has an incomplete measurement group")
-            source, _, measurement, has_min, minimum, has_max, maximum, *_ = values[
-                position:end
-            ]
+            (
+                source,
+                object_name,
+                measurement,
+                has_min,
+                minimum,
+                has_max,
+                maximum,
+                directory,
+                file,
+                classes,
+                fuzzy,
+            ) = values[position:end]
             _require(
-                source == "Whole-image measurement",
+                source in _FLAG_SOURCE,
                 f"FlagImage has unsupported flag source {source!r}",
             )
             _require(
-                bool(measurement.strip() and measurement != "None"),
-                "FlagImage requires a named measurement",
+                source != "Classifier",
+                "FlagImage does not support the "
+                f"{source!r} source: CellProfiler Analyst classifier files "
+                "are not supported",
             )
-            criteria.append(
-                FlagCriterion(
-                    measurement,
-                    _flag_bound(has_min, minimum),
-                    _flag_bound(has_max, maximum),
+            if source == _RULES:
+                criteria.append(
+                    _rules_criterion(directory, file, classes, fuzzy, "FlagImage")
                 )
-            )
+            else:
+                _require(
+                    bool(measurement.strip() and measurement != "None"),
+                    "FlagImage requires a named measurement",
+                )
+                reads = source != "Whole-image measurement"
+                _require(
+                    not reads or (bool(object_name.strip()) and object_name != "None"),
+                    "FlagImage requires a named object",
+                )
+                criteria.append(
+                    FlagCriterion(
+                        measurement,
+                        _flag_bound(has_min, minimum),
+                        _flag_bound(has_max, maximum),
+                        _FLAG_SOURCE[source],
+                        None if source == "Whole-image measurement" else object_name,
+                    )
+                )
             position = end
         flags.append(
             ImageFlag(
@@ -1860,7 +2098,7 @@ def _translate_flag_image(raw: _RawModule) -> FlagImageStep:
         position == len(values) - 1,
         "FlagImage has unexpected settings after the flag groups",
     )
-    return FlagImageStep(tuple(flags))
+    return FlagImageStep(tuple(flags), ignore_on_last)
 
 
 @dataclass(frozen=True)
@@ -1869,6 +2107,20 @@ class QualityGroup:
     blur_scales: tuple[int, ...]
     saturation: bool
     include_scaling: bool
+    intensity: bool = False
+    all_thresholds: bool = False
+    thresholds: tuple[QualityThresholdGroup, ...] = ()
+
+
+@dataclass(frozen=True)
+class QualityThresholdGroup:
+    """One `Select a thresholding method` group of `MeasureImageQuality`."""
+
+    method: str
+    object_fraction: float
+    two_class: bool
+    weighted_variance: bool
+    middle_to_foreground: bool
 
 
 @dataclass(frozen=True)
@@ -1895,7 +2147,7 @@ def _quality_group(
         if all_loaded
         else tuple(name.strip() for name in names.split(",") if name.strip())
     )
-    saturation, intensity, threshold, *_ = tail[scale_count:]
+    saturation, intensity, threshold, use_all, *groups = tail[scale_count:]
     _require(
         all_loaded or bool(images),
         "MeasureImageQuality Select... requires named images",
@@ -1903,16 +2155,65 @@ def _quality_group(
     _require(
         all(
             value in _YES_NO
-            for value in (scaling, blur, saturation, intensity, threshold)
+            for value in (scaling, blur, saturation, intensity, threshold, use_all)
         ),
         "MeasureImageQuality requires Yes/No switches",
     )
-    _require(
-        intensity == threshold == "No",
-        "MeasureImageQuality intensity and threshold metrics are not supported",
-    )
     scales = tuple(map(_quality_count, tail[:scale_count])) if blur == "Yes" else ()
-    return QualityGroup(images, scales, _YES_NO[saturation], _YES_NO[scaling])
+    parsed: list[QualityThresholdGroup] = []
+    if threshold == "Yes":
+        for start in range(0, len(groups), 5):
+            method, fraction, classes, variance, middle = groups[start : start + 5]
+            parsed.append(_threshold_group(method, fraction, classes, variance, middle))
+    return QualityGroup(
+        images,
+        scales,
+        _YES_NO[saturation],
+        _YES_NO[scaling],
+        _YES_NO[intensity],
+        _YES_NO[use_all],
+        tuple(parsed),
+    )
+
+
+def _threshold_group(
+    method: str, fraction: str, classes: str, variance: str, middle: str
+) -> QualityThresholdGroup:
+    if method not in _THRESHOLD_METHODS:
+        raise CppipeError(
+            f"MeasureImageQuality does not support thresholding method {method!r}"
+        )
+    try:
+        value = float(fraction)
+    except ValueError:
+        value = float("nan")
+    _require(
+        0.0 < value < 1.0,
+        "MeasureImageQuality requires an object fraction between 0 and 1, "
+        f"exclusive, got {fraction!r}",
+    )
+    _require(
+        classes in ("Two classes", "Three classes"),
+        "MeasureImageQuality requires 'Two classes' or 'Three classes' "
+        f"thresholding, got {classes!r}",
+    )
+    _require(
+        variance in ("Weighted variance", "Entropy"),
+        "MeasureImageQuality requires weighted variance or entropy "
+        f"minimization, got {variance!r}",
+    )
+    _require(
+        middle in ("Foreground", "Background"),
+        "MeasureImageQuality requires assigning the middle intensity class "
+        f"to the foreground or background, got {middle!r}",
+    )
+    return QualityThresholdGroup(
+        method,
+        value,
+        classes == "Two classes",
+        variance == "Weighted variance",
+        middle == "Foreground",
+    )
 
 
 def _translate_image_quality(raw: _RawModule) -> ImageQualityStep:
@@ -1954,7 +2255,64 @@ def _translate_image_quality(raw: _RawModule) -> ImageQualityStep:
         position == len(values),
         "MeasureImageQuality has unexpected settings after the image quality groups",
     )
+    # CellProfiler refuses to validate a module that writes a column twice.
+    seen: set[str] = set()
+    for group in groups:
+        if not group.all_thresholds and not group.thresholds:
+            continue
+        specs: tuple[QualityThresholdGroup, ...] = (
+            _ALL_THRESHOLD_SUFFIX_SPECS if group.all_thresholds else group.thresholds
+        )
+        for spec in specs:
+            suffix = _threshold_suffix(spec)
+            if suffix in seen:
+                raise CppipeError(
+                    "MeasureImageQuality writes the column "
+                    f"ImageQuality_Threshold{suffix}_<image> twice"
+                )
+            seen.add(suffix)
     return ImageQualityStep(all_loaded, tuple(groups))
+
+
+def _threshold_suffix(spec: QualityThresholdGroup) -> str:
+    """The per-image name part, matching `MeasureImageQuality`.
+
+    CellProfiler distinguishes Otsu variants by class count, variance
+    minimization, and where the middle class goes, and the MoG variants by
+    the object fraction truncated to a whole percent.
+    """
+    if spec.method == "Otsu":
+        scale = "3" if not spec.two_class else "2"
+        if not spec.two_class:
+            scale += "F" if spec.middle_to_foreground else "B"
+        return scale + ("W" if spec.weighted_variance else "S")
+    if spec.method == "MoG":
+        return str(int(spec.object_fraction * 100))
+    return spec.method
+
+
+# The 15 threshold variants `Use all thresholding methods?: Yes` expands to,
+# in CellProfiler's own order.
+_ALL_THRESHOLD_SUFFIX_SPECS = tuple(
+    QualityThresholdGroup(*spec)
+    for spec in (
+        ("Otsu", 0.1, True, True, True),
+        ("Otsu", 0.1, True, False, True),
+        ("Otsu", 0.1, False, True, True),
+        ("Otsu", 0.1, False, True, False),
+        ("Otsu", 0.1, False, False, True),
+        ("Otsu", 0.1, False, False, False),
+        ("MoG", 0.05, True, True, True),
+        ("MoG", 0.25, True, True, True),
+        ("MoG", 0.75, True, True, True),
+        ("MoG", 0.95, True, True, True),
+        ("Background", 0.1, True, True, True),
+        ("RobustBackground", 0.1, True, True, True),
+        ("RidlerCalvard", 0.1, True, True, True),
+        ("Kapur", 0.1, True, True, True),
+        ("MCT", 0.1, True, True, True),
+    )
+)
 
 
 def _translate_overlay_outlines(raw: _RawModule) -> OverlayStep:
@@ -2313,15 +2671,20 @@ class Pipeline:
     image_quality_steps: list[ImageQualityStep] = field(default_factory=list)
 
     def __post_init__(self) -> None:
-        # Keep file-order validation metadata out of the public plan schema.
+        # Keep validation metadata and the Python-only rules texts out of the
+        # declared plan schema.
         self._object_order_error: str | None = None
+        self.rules_text: dict[str, str] = {}
 
     def prepare_images(self, images: Mapping[str, np.ndarray]) -> dict[str, np.ndarray]:
         """Return inputs and prepared planes without modifying the caller's arrays."""
         return self._prepare_with_quality(images, {})[0]
 
     def _prepare_with_quality(
-        self, images: Mapping[str, np.ndarray], scaling: Mapping[str, float]
+        self,
+        images: Mapping[str, np.ndarray],
+        scaling: Mapping[str, float],
+        last_image_set: bool = False,
     ) -> tuple[dict[str, np.ndarray], dict[str, float | int], bool]:
         if any(
             name not in images or not isfinite(value) or value <= 0
@@ -2352,7 +2715,12 @@ class Pipeline:
                     _quality_columns(next(quality), images, all_images, scaling)
                 )
             elif module == "FlagImage":
-                values, skip = next(flags).evaluate(columns)
+                step = next(flags)
+                if step.late:
+                    # A late flag reads the measurement table, which does not
+                    # exist yet; the runner evaluates it after measurements.
+                    continue
+                values, skip = step.evaluate(columns, last_image_set=last_image_set)
                 columns.update(values)
                 if skip:
                     return all_images, columns, True
@@ -2401,6 +2769,7 @@ class Pipeline:
         objects: Mapping[str, np.ndarray] | None = None,
         object_diagnostics: Mapping[str, np.ndarray] | None = None,
         masks: Mapping[str, np.ndarray] | None = None,
+        last_image_set: bool = False,
     ) -> tuple[
         dict[str, SegmentationResult],
         dict[str, SecondaryObjectsResult | TertiaryObjectsResult],
@@ -2412,10 +2781,11 @@ class Pipeline:
             objects=objects,
             object_diagnostics=object_diagnostics,
             masks=masks,
+            last_image_set=last_image_set,
         )
         return result.primary, result.secondary, result.measurements
 
-    def run_detailed(
+    def run_detailed(  # noqa: PLR0913
         self,
         images: Mapping[str, np.ndarray],
         *,
@@ -2423,6 +2793,7 @@ class Pipeline:
         objects: Mapping[str, np.ndarray] | None = None,
         object_diagnostics: Mapping[str, np.ndarray] | None = None,
         masks: Mapping[str, np.ndarray] | None = None,
+        last_image_set: bool = False,
     ) -> PipelineRunResult:
         """Run a field and return derived images, QC measurements and skip status.
 
@@ -2435,7 +2806,9 @@ class Pipeline:
         supplied, diagnostics = _validate_external_objects(
             objects or {}, object_diagnostics or {}
         )
-        all_images, columns, skipped = self._prepare_with_quality(images, scaling or {})
+        all_images, columns, skipped = self._prepare_with_quality(
+            images, scaling or {}, last_image_set
+        )
         prepared_masks: dict[str, np.ndarray] = {}
         if not skipped:
             for name, mask in (masks or {}).items():
@@ -2462,6 +2835,24 @@ class Pipeline:
             if measured is None:
                 measured = MeasurementResult("Image", {}, {}, [])
             measured.features.setdefault("Image", {}).update(columns)
+        if not skipped and any(step.late for step in self.flag_image_steps):
+            holder = measured or MeasurementResult("Image", {}, {}, [])
+            image_table = dict(holder.features.get("Image", {}))
+            objects_view = {
+                scope: dict(scope_features)
+                for scope, scope_features in holder.features.items()
+                if scope != "Image"
+            }
+            for step in (s for s in self.flag_image_steps if s.late):
+                values, flag_skip = step.evaluate(
+                    image_table,
+                    objects=objects_view,
+                    rules=self.rules_text,
+                    last_image_set=last_image_set,
+                )
+                image_table.update(values)
+                holder.features.setdefault("Image", {}).update(values)
+                skipped = skipped or flag_skip
         return PipelineRunResult(
             primary,
             secondary,
@@ -3164,6 +3555,19 @@ def _quality_columns(
                         group.include_scaling,
                         scaling.get(name) if plane is loaded.get(name) else None,
                         plane.dtype.kind != "b",
+                        group.intensity,
+                        [
+                            (
+                                group_.method,
+                                group_.object_fraction,
+                                group_.two_class,
+                                group_.weighted_variance,
+                                group_.middle_to_foreground,
+                            )
+                            for group_ in group.thresholds
+                        ]
+                        or None,
+                        group.all_thresholds,
                     )
                 )
             except ValueError as error:
@@ -3469,6 +3873,34 @@ def _inspect_object_dependency(
     return None
 
 
+def _read_flag_rules(
+    pipeline: Pipeline, folder: Path, uses_pipeline_folder: bool
+) -> None:
+    """Read each named rules file and record its text on the pipeline."""
+    for step in pipeline.flag_image_steps:
+        for criterion in (
+            criterion
+            for flag in step.flags
+            for criterion in flag.criteria
+            if criterion.source == "rules"
+        ):
+            file = criterion.rules_file or ""
+            if uses_pipeline_folder:
+                place = (criterion.rules_directory or "").partition("|")[0]
+                _require(
+                    place in ("Default Input Folder", "Default Output Folder"),
+                    "FlagImage: the pipeline asks for rules in "
+                    f"{criterion.rules_directory!r}; pass rules_directory to "
+                    "read rules from another directory",
+                )
+            try:
+                text = (folder / file).read_text(encoding="utf-8")
+            except OSError as error:
+                msg = f"FlagImage: no such rules file: {file!r}"
+                raise CppipeError(msg) from error
+            pipeline.rules_text[file] = text
+
+
 def _forward_object_reference(translated: Iterable[tuple[str, object]]) -> str | None:
     steps = tuple(translated)
     positions: dict[str, int] = {}
@@ -3513,26 +3945,47 @@ def _run_radial_groups(
     return columns
 
 
-def load_pipeline(path: str | Path) -> Pipeline:
+def load_pipeline(
+    path: str | Path, *, rules_directory: str | Path | None = None
+) -> Pipeline:
     """Parse a real CellProfiler ``.cppipe`` text file into a
     :class:`Pipeline`. Raises :class:`CppipeError` for any module
     setting outside ``spec/cppipe-compatibility.md``'s declared scope
     -- never a silent fallback or approximation.
+
+    ``rules_directory`` names the folder that holds the rules files a
+    ``FlagImage`` step refers to. Without it, rules files are read
+    from the folder that holds the pipeline itself. Text rules files
+    are supported; CellProfiler Analyst classifier files are not.
+    ``pipeline.rules_text`` maps each rules file name to its text, and
+    a browser has no filesystem, so callers there pass the text at run
+    time instead. This file reading only exists in Python.
     """
+    base = Path(path).resolve().parent
+    folder = base if rules_directory is None else Path(rules_directory)
     text = Path(path).read_text(encoding="utf-8-sig")
     pipeline = Pipeline()
     translated = []
     analysis_started = False
+    late_started = False
     for raw in _parse_text(text):
+        module = raw.name
         translator = _TRANSLATORS.get(raw.name)
         if translator is None or not raw.enabled:
-            pipeline.skipped_modules.append(raw.name)
+            pipeline.skipped_modules.append(module)
             continue
         step = translator(raw)
-        if isinstance(step, FlagImageStep) and analysis_started:
+        if late_started and not isinstance(
+            step, (FlagImageStep, SaveImagesStep, ExportToDatabaseStep)
+        ):
             raise CppipeError(
-                "FlagImage must precede segmentation, overlays, and measurements"
+                f"{module} cannot follow a FlagImage that runs after "
+                "measurements; move it before that FlagImage"
             )
+        if isinstance(step, FlagImageStep):
+            late = analysis_started or late_started or step.reads_objects()
+            step = replace(step, late=late)
+            late_started |= late
         analysis_started |= isinstance(
             step,
             (
@@ -3550,6 +4003,7 @@ def load_pipeline(path: str | Path) -> Pipeline:
         translated.append((raw.name, step))
         _append_step(pipeline, step)
     pipeline._object_order_error = _forward_object_reference(translated)
+    _read_flag_rules(pipeline, folder, rules_directory is None)
     if pipeline.overlay_outlines_steps:
         try:
             validate_overlay_order([(name, asdict(step)) for name, step in translated])

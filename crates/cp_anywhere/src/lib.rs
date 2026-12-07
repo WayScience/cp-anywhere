@@ -14,6 +14,7 @@ pub mod granularity;
 pub mod illumination;
 pub mod image_geometry;
 pub mod image_quality;
+mod image_quality_threshold;
 pub mod intensity_distribution;
 pub mod metrics;
 mod mt19937;

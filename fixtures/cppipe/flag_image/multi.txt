@@ -1,0 +1,5 @@
+# comment lines and blank lines are ignored
+
+IF (Image_ImageQuality_PowerLogLogSlope_DNA < -2.5, [0.79, -0.79], [-0.94, 0.94])
+IF (Image_ImageQuality_PercentMaximal_DNA >= 5, [0.5, -0.5], [-0.25, 0.25])
+IF (Image_ImageQuality_Correlation_DNA_20 > 0.4, [-0.1, 0.1], [0.3, -0.3])

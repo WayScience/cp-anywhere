@@ -10,13 +10,16 @@ use crate::segmentation::{secondary::SecondaryObjectsResult, SegmentationResult}
 use crate::ResultTable;
 
 mod execute;
-mod flag_image;
+pub mod flag_image;
+pub mod flag_rules;
 mod measure;
 mod overlay;
 mod parse;
 mod wire;
 
-pub use wire::{unpack_images, unpack_inputs, ImageDescriptor, InputDescriptor, InputRole};
+pub use wire::{
+    unpack_images, unpack_inputs, ImageDescriptor, InputDescriptor, InputRole, RunOptions,
+};
 
 /// Original type of a decoded plane, before CellProfiler pixel conversion.
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -72,6 +75,12 @@ pub struct PipelineInputs {
     pub scaling: BTreeMap<String, f64>,
     /// Boolean masks keyed by input image name.
     pub masks: Vec<(String, Plane)>,
+    /// Text of each rules file a FlagImage names, keyed by file name. The
+    /// executor never reads files, so browser and native hosts pass text.
+    pub rules: BTreeMap<String, String>,
+    /// True for the final image set of a group. FlagImage's "Ignore flag
+    /// skips on last cycle?" ignores skip requests when this is set.
+    pub last_image_set: bool,
 }
 
 impl Plane {
@@ -176,6 +185,8 @@ pub(crate) struct State {
     branchpoint_images: BTreeMap<String, Plane>,
     skeleton_graphs: Vec<crate::object_skeleton::Graph>,
     pub(crate) masks: BTreeMap<String, Vec<bool>>,
+    rules: BTreeMap<String, String>,
+    last_image_set: bool,
 }
 
 impl State {

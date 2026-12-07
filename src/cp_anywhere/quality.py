@@ -43,7 +43,7 @@ callers can gate softer gradations with their own calibrated bounds.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import IntEnum
 from typing import TYPE_CHECKING
 
@@ -283,7 +283,28 @@ def assess_image(
         )
     status, metrics, failed, reasons = _native.assess_quality(
         channels,
-        json.dumps({"blur_scale": profile.blur_scale, "flag": asdict(profile.flag)}),
+        json.dumps(
+            {
+                "blur_scale": profile.blur_scale,
+                # The quality gate's wire format stays the narrow threshold
+                # shape, even though FlagCriterion grew source fields for
+                # the pipeline runner's FlagImage.
+                "flag": {
+                    "name": profile.flag.name,
+                    "all": profile.flag.all,
+                    "skip": profile.flag.skip,
+                    "criteria": [
+                        {
+                            "measurement": criterion.measurement,
+                            "minimum": criterion.minimum,
+                            "maximum": criterion.maximum,
+                        }
+                        for criterion in profile.flag.criteria
+                        if criterion.source == "image"
+                    ],
+                },
+            }
+        ),
     )
     return ImageQualityReport(
         image_id,

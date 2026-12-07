@@ -1,0 +1,2 @@
+IF (Image_ImageQuality_PowerLogLogSlope_DN < -2.5, [0.79, -0.79], [-0.94, 0.94])
+IF (Image_ImageQuality_PercentMaximal_DNAA >= 5, [0.5, -0.5], [-0.25, 0.25])

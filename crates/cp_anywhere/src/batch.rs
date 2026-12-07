@@ -49,3 +49,19 @@ pub fn run_batch<T: Sync, R: Send>(
         results.into_iter().map(|(_, output)| output).collect()
     })
 }
+
+/// Like [`run_batch`], for inputs that form one image group in order.
+/// `operation` also receives whether the input is the group's last image
+/// set, which FlagImage needs for "Ignore flag skips on last cycle?" (set
+/// `PipelineInputs::last_image_set` from it). Pass one group per call.
+pub fn run_group<T: Sync, R: Send>(
+    inputs: &[T],
+    workers: NonZeroUsize,
+    operation: impl Fn(&T, bool) -> R + Sync,
+) -> Vec<R> {
+    let last = inputs.len().checked_sub(1);
+    let indexed: Vec<_> = inputs.iter().enumerate().collect();
+    run_batch(&indexed, workers, |&(index, input)| {
+        operation(input, Some(index) == last)
+    })
+}

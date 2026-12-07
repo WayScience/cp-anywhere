@@ -1,0 +1,2 @@
+IF (Image_Intensity_MeanIntensity_DNA < 0.5, [1, -1], [-1, 1])
+IF (Image_Intensity_MaxIntensity_DNA < 0.5, [-1, 1], [1, -1])

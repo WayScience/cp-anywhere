@@ -64,3 +64,27 @@ Optional outputs, verified against CellProfiler 4.2.8:
 - With `Export graph?: Yes`, MeasureObjectSkeleton also builds the pinned module's vertex and edge tables from a caller-supplied 2D intensity image on the skeleton grid. Each `run_detailed(...).skeleton_graphs` entry is a `SkeletonGraph` carrying the two CSV texts; write them to explicit, distinct paths with `graph.write("vertices.csv", "edges.csv")`. The runner itself never writes files.
 
 These families run through imported pipelines and are checked against CellProfiler 4.2.8 reference values. They do not change what `measure()` returns by default.
+
+## Image quality and flagging in a pipeline
+
+An imported `MeasureImageQuality` step can also report intensity metrics
+(TotalArea, TotalIntensity, Mean, Median, Std, MAD, Max, Min) and global
+thresholds (Otsu with its two- and three-class variants, MoG, Background,
+RobustBackground, RidlerCalvard, Kapur, MCT), beside the blur, saturation,
+and scaling metrics. Column names follow CellProfiler, including the Otsu
+variant suffixes (`2W`, `3BS`, and so on) and the MoG object fraction. The
+adaptive and per-object threshold scopes, and the Manual and Measurement
+methods, are rejected. The post-run per-image-set threshold summaries are a
+named gap: a single-field run has no image-set history.
+
+An imported `FlagImage` step can flag on a whole-image measurement, on the
+average of an object measurement, on per-object bounds, or on CellProfiler
+Analyst rules files, including `allow_fuzzy` name matching and the selected
+rules class. The Classifier source is rejected. `Ignore flag skips on last cycle?` drops a skip request on the final image set of a `run_batch` run.
+
+A flag placed after measurement modules runs once those measurements exist, and
+the runner rejects measurement or image-preparation modules after such a flag.
+Python reads the rules file named in the pipeline from `rules_directory` (by
+default, the folder holding the pipeline) and stores the text in
+`pipeline.rules_text`; the browser passes the same text as run options, because
+it has no filesystem.

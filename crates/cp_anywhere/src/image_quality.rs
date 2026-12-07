@@ -3,6 +3,8 @@
 //! Numerical reference: `MeasureImageQuality` at CellProfiler
 //! `2df090ff281cff80943fe679a1c3192fbda9cd6d` and centrosome 1.2.3.
 use std::{borrow::Cow, collections::BTreeMap};
+
+pub use crate::image_quality_threshold::{all_threshold_specs, ThresholdMethod, ThresholdSpec};
 /// Options for the image quality metrics enabled by the surveyed pipelines.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Options<'a> {
@@ -16,6 +18,12 @@ pub struct Options<'a> {
     pub scaling: Option<f64>,
     /// The prepared pixels represent a float32 CellProfiler image.
     pub float32: bool,
+    /// Measure `TotalArea`, `TotalIntensity`, and the other intensity statistics
+    /// of the included pixels.
+    pub intensity: bool,
+    /// Global thresholds to calculate, one measurement per entry. Thresholds
+    /// always use the pixels cast to float32, as CellProfiler does.
+    pub thresholds: &'a [ThresholdSpec],
 }
 /// Measure a prepared, row-major grayscale plane with shape `[height, width]`.
 /// A `true` mask entry includes its pixel. Keys are full `ImageQuality_*`
@@ -43,6 +51,12 @@ pub fn measure(
     if options.blur_scales.contains(&0) {
         return Err("MeasureImageQuality blur scales must be positive".into());
     }
+    if options.thresholds.iter().any(|spec| {
+        spec.method == ThresholdMethod::MoG
+            && !(spec.object_fraction > 0.0 && spec.object_fraction < 1.0)
+    }) {
+        return Err("MeasureImageQuality MoG object fraction must be between 0 and 1".into());
+    }
     let mut result = BTreeMap::new();
     let mut put = |metric, scale, value| {
         let key = match scale {
@@ -58,7 +72,11 @@ pub fn measure(
             options.scaling.filter(|&x| x != 0.0).unwrap_or(f64::NAN),
         );
     }
-    if !options.saturation && options.blur_scales.is_empty() {
+    if !options.saturation
+        && options.blur_scales.is_empty()
+        && !options.intensity
+        && options.thresholds.is_empty()
+    {
         return Ok(result);
     }
     let pixels = if options.float32 {
@@ -81,6 +99,11 @@ pub fn measure(
         ),
         None => Cow::Borrowed(pixels.as_ref()),
     };
+    if options.intensity {
+        for (metric, value) in intensity(&included, options.float32) {
+            put(metric, None, value);
+        }
+    }
     if options.saturation {
         let (maximum, minimum) = saturation(&included);
         put("PercentMaximal", None, maximum);
@@ -107,8 +130,129 @@ pub fn measure(
             );
         }
     }
+    if !options.thresholds.is_empty() {
+        // CellProfiler casts to float32 and passes the mask, not the included pixels.
+        let float32_pixels: Vec<f32> = pixels.iter().map(|&p| p as f32).collect();
+        for spec in options.thresholds {
+            let value =
+                crate::image_quality_threshold::global_threshold(spec, &float32_pixels, mask)
+                    .map_err(|error| format!("MeasureImageQuality {error}"))?;
+            result.insert(spec.feature_name(image_name), value);
+        }
+    }
     Ok(result)
 }
+
+/// `run_intensity_measurement` of `MeasureImageQuality`, on the included pixels.
+fn intensity(included: &[f64], float32: bool) -> [(&'static str, f64); 8] {
+    let n = included.len();
+    if n == 0 {
+        return [
+            ("TotalArea", 0.0),
+            ("TotalIntensity", 0.0),
+            ("MeanIntensity", 0.0),
+            ("MedianIntensity", 0.0),
+            ("StdIntensity", 0.0),
+            ("MADIntensity", 0.0),
+            ("MaxIntensity", 0.0),
+            ("MinIntensity", 0.0),
+        ];
+    }
+    let (sum, std, median, mad, min, max) = if float32 {
+        let values: Vec<f32> = included.iter().map(|&p| p as f32).collect();
+        let sum = crate::numpy_sum_f32(&values);
+        let mean = sum / n as f32;
+        let squares: Vec<f32> = values
+            .iter()
+            .map(|&v| {
+                let d = v - mean;
+                d * d
+            })
+            .collect();
+        let std = ((f64::from(crate::numpy_sum_f32(&squares)) / n as f64) as f32).sqrt();
+        let median = median_f32(&values);
+        let deviations: Vec<f32> = values.iter().map(|&v| (v - median).abs()).collect();
+        let mad = median_f32(&deviations);
+        let (min, max) = values
+            .iter()
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), &v| {
+                if lo.is_nan() || hi.is_nan() || v.is_nan() {
+                    (f32::NAN, f32::NAN)
+                } else {
+                    (lo.min(v), hi.max(v))
+                }
+            });
+        (
+            f64::from(sum),
+            f64::from(std),
+            f64::from(median),
+            f64::from(mad),
+            f64::from(min),
+            f64::from(max),
+        )
+    } else {
+        let sum = crate::image_quality_threshold::numpy_sum_f64(included);
+        let mean = sum / n as f64;
+        let squares: Vec<f64> = included.iter().map(|&v| (v - mean) * (v - mean)).collect();
+        let std = (crate::image_quality_threshold::numpy_sum_f64(&squares) / n as f64).sqrt();
+        let median = median_f64(included);
+        let deviations: Vec<f64> = included.iter().map(|&v| (v - median).abs()).collect();
+        let mad = median_f64(&deviations);
+        let (min, max) =
+            included
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &v| {
+                    if lo.is_nan() || hi.is_nan() || v.is_nan() {
+                        (f64::NAN, f64::NAN)
+                    } else {
+                        (lo.min(v), hi.max(v))
+                    }
+                });
+        (sum, std, median, mad, min, max)
+    };
+    [
+        ("TotalArea", n as f64),
+        ("TotalIntensity", sum),
+        // `pixel_sum / float(pixel_count)` is a float64 division.
+        ("MeanIntensity", sum / n as f64),
+        ("MedianIntensity", median),
+        ("StdIntensity", std),
+        ("MADIntensity", mad),
+        ("MaxIntensity", max),
+        ("MinIntensity", min),
+    ]
+}
+
+/// `np.median` of float32 values: NaN if any value is NaN, else the middle
+/// value or the float32 mean of the two middle values.
+fn median_f32(values: &[f32]) -> f32 {
+    if values.iter().any(|v| v.is_nan()) {
+        return f32::NAN;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable_by(f32::total_cmp);
+    let mid = sorted.len() / 2;
+    if sorted.len() % 2 == 1 {
+        sorted[mid]
+    } else {
+        ((f64::from(sorted[mid - 1] + sorted[mid])) / 2.0) as f32
+    }
+}
+
+fn median_f64(values: &[f64]) -> f64 {
+    if values.iter().any(|v| v.is_nan()) {
+        return f64::NAN;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable_by(f64::total_cmp);
+    let mid = sorted.len() / 2;
+    if sorted.len() % 2 == 1 {
+        sorted[mid]
+    } else {
+        (sorted[mid - 1] + sorted[mid]) / 2.0
+    }
+}
+
 fn saturation(pixels: &[f64]) -> (f64, f64) {
     if pixels.is_empty() || pixels.iter().any(|p| p.is_nan()) {
         return (0.0, 0.0);

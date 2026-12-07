@@ -45,6 +45,7 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
         .collect();
     let mut module_order = Vec::new();
     let mut analysis_started = false;
+    let mut late_started = false;
     for raw in raw_modules(text)? {
         if !raw.enabled {
             pipeline
@@ -104,8 +105,16 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
                 raw.revision,
             )));
         }
-        if field == "flag_image_steps" && analysis_started {
-            return Err(raw.error("must precede segmentation, overlays, and measurements"));
+        if late_started
+            && !matches!(
+                field,
+                "flag_image_steps" | "save_images_steps" | "export_steps"
+            )
+        {
+            return Err(format!(
+                "{} cannot follow a FlagImage that runs after measurements; move it before that FlagImage",
+                raw.name
+            ));
         }
         analysis_started |= matches!(
             field,
@@ -119,17 +128,36 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
                 | "colocalization_steps"
                 | "overlay_outlines_steps"
         );
+        let mut step = translate(&raw)?;
+        let mut early_flag = false;
+        if field == "flag_image_steps" {
+            // A flag after segmentation or measurement, or one that reads
+            // object measurements, runs once the measurement table exists.
+            let late = analysis_started
+                || late_started
+                || step["flags"].as_array().into_iter().flatten().any(|flag| {
+                    flag["criteria"].as_array().into_iter().flatten().any(|c| {
+                        matches!(
+                            c["source"].as_str(),
+                            Some("average_objects" | "all_objects")
+                        )
+                    })
+                });
+            step["late"] = json!(late);
+            late_started |= late;
+            early_flag = !late;
+        }
         let translated = pipeline.entry(field).or_default();
         module_order.push((raw.name, field, translated.len()));
-        translated.push(translate(&raw)?);
+        translated.push(step);
         if matches!(
             field,
             "image_math_steps"
                 | "illumination_calculate_steps"
                 | "illumination_apply_steps"
                 | "image_quality_steps"
-                | "flag_image_steps"
-        ) {
+        ) || early_flag
+        {
             pipeline
                 .entry("image_step_order")
                 .or_default()

@@ -51,6 +51,22 @@ pub struct QualityCriterion {
     pub measurement: String,
     pub minimum: Option<f64>,
     pub maximum: Option<f64>,
+    /// The pipeline runner's `FlagImage` criterion carries more fields
+    /// (its source, object, and rules settings). The quality gate only
+    /// thresholds image columns, so the extras are accepted and ignored;
+    /// criteria with a non-image source are skipped by the caller.
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub object_name: Option<String>,
+    #[serde(default)]
+    pub rules_directory: Option<String>,
+    #[serde(default)]
+    pub rules_file: Option<String>,
+    #[serde(default)]
+    pub rules_classes: Vec<u32>,
+    #[serde(default)]
+    pub allow_fuzzy: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

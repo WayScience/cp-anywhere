@@ -249,6 +249,48 @@ struct QualityGroup {
     blur_scales: Vec<usize>,
     saturation: bool,
     include_scaling: bool,
+    #[serde(default)]
+    intensity: bool,
+    #[serde(default)]
+    thresholds: Vec<QualityThreshold>,
+    #[serde(default)]
+    all_thresholds: bool,
+}
+
+#[derive(Deserialize)]
+struct QualityThreshold {
+    method: String,
+    object_fraction: f64,
+    two_class: bool,
+    weighted_variance: bool,
+    middle_to_foreground: bool,
+}
+
+impl QualityGroup {
+    /// The threshold groups to calculate: all methods, or the listed groups.
+    fn threshold_specs(&self) -> Result<Vec<crate::image_quality::ThresholdSpec>, String> {
+        use crate::image_quality::{all_threshold_specs, ThresholdMethod, ThresholdSpec};
+        if self.all_thresholds {
+            return Ok(all_threshold_specs());
+        }
+        self.thresholds
+            .iter()
+            .map(|t| {
+                Ok(ThresholdSpec {
+                    method: ThresholdMethod::parse(&t.method).ok_or_else(|| {
+                        format!(
+                            "MeasureImageQuality does not support thresholding method {:?}",
+                            t.method
+                        )
+                    })?,
+                    object_fraction: t.object_fraction,
+                    two_class: t.two_class,
+                    weighted_variance: t.weighted_variance,
+                    middle_to_foreground: t.middle_to_foreground,
+                })
+            })
+            .collect()
+    }
 }
 
 type ImageColumns = BTreeMap<String, crate::Column>;
@@ -263,6 +305,7 @@ fn run_quality(
     use crate::image_quality::{measure, Options};
     let step = QualityStep::deserialize(step).map_err(|e| format!("MeasureImageQuality: {e}"))?;
     for group in step.groups {
+        let thresholds = group.threshold_specs()?;
         let names: Vec<_> = if step.all_loaded {
             loaded.iter().collect()
         } else {
@@ -270,6 +313,17 @@ fn run_quality(
         };
         for name in names {
             let plane = require_image(state, "MeasureImageQuality", name)?;
+            // CellProfiler subtracts the median from a boolean image, which NumPy
+            // rejects when the median is itself boolean (an odd pixel count).
+            if group.intensity
+                && matches!(plane.dtype, Dtype::Bool)
+                && plane.shape.iter().product::<usize>() % 2 == 1
+            {
+                return Err(format!(
+                    "MeasureImageQuality cannot measure intensity of boolean image {name:?} \
+                     with an odd pixel count; CellProfiler fails on it too"
+                ));
+            }
             let values = measure(
                 &plane.shape,
                 &plane.converted(),
@@ -284,6 +338,8 @@ fn run_quality(
                         .copied()
                         .filter(|_| !state.derived.contains(name)),
                     float32: !matches!(plane.dtype, Dtype::Bool),
+                    intensity: group.intensity,
+                    thresholds: &thresholds,
                 },
             )?;
             columns.extend(
@@ -328,14 +384,22 @@ fn run_preprocessing(
                 )?;
             }
             Some("FlagImage") => {
-                use super::flag_image::{evaluate, Step};
+                use super::flag_image::{evaluate_with, FlagTable, Step};
                 use crate::Column;
                 let step = Step::deserialize(flags.next().ok_or_else(missing)?)
                     .map_err(|e| format!("FlagImage: {e}"))?;
-                let (values, skip) = evaluate(&step, |name| match columns.get(name)? {
-                    Column::Float(values) => values.first().copied(),
-                    Column::Int(values) => values.first().map(|&value| value as f64),
-                })?;
+                let mut table = FlagTable::default();
+                for (name, column) in columns.iter() {
+                    let value = match column {
+                        Column::Float(values) => values.first().copied(),
+                        Column::Int(values) => values.first().map(|&value| value as f64),
+                    };
+                    if let Some(value) = value {
+                        table.set_image(name, value);
+                    }
+                }
+                let (values, skip) =
+                    evaluate_with(&step, &table, &state.rules, state.last_image_set)?;
                 columns.extend(
                     values
                         .into_iter()
@@ -640,6 +704,58 @@ fn input_labels(name: &str, plane: &Plane) -> Result<Vec<u32>, String> {
     Ok(labels)
 }
 
+fn empty_table() -> crate::ResultTable {
+    crate::ResultTable {
+        features: BTreeMap::new(),
+        object_ids: BTreeMap::new(),
+        relationships: Vec::new(),
+    }
+}
+
+/// Evaluate late FlagImage steps in file order against the measurement table.
+/// A skip stops later steps, as it stops later modules in CellProfiler.
+fn run_late_flags(
+    plan: &Value,
+    state: &State,
+    measurements: &mut Option<crate::ResultTable>,
+) -> Result<bool, String> {
+    use super::flag_image::{evaluate_with, FlagTable, Step};
+    use crate::Column;
+    for raw in steps(plan, "flag_image_steps") {
+        let step = Step::deserialize(raw).map_err(|e| format!("FlagImage: {e}"))?;
+        if !step.late {
+            continue;
+        }
+        let table = measurements.get_or_insert_with(empty_table);
+        let mut view = FlagTable::default();
+        for (scope, columns) in &table.features {
+            for (name, column) in columns {
+                let values: Vec<f64> = match column {
+                    Column::Float(values) => values.clone(),
+                    Column::Int(values) => values.iter().map(|&v| v as f64).collect(),
+                };
+                if scope == "Image" {
+                    if let Some(&value) = values.first() {
+                        view.set_image(name, value);
+                    }
+                } else {
+                    view.set_objects(scope, name, values);
+                }
+            }
+        }
+        let (values, skip) = evaluate_with(&step, &view, &state.rules, state.last_image_set)?;
+        table.features.entry("Image".into()).or_default().extend(
+            values
+                .into_iter()
+                .map(|(name, value)| (name, Column::Int(vec![value]))),
+        );
+        if skip {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(super) fn run(
     plan: &Value,
     inputs: PipelineInputs,
@@ -651,6 +767,8 @@ pub(super) fn run(
         object_diagnostics,
         scaling,
         masks,
+        rules,
+        last_image_set,
     } = inputs;
     let mut names = BTreeSet::new();
     for (name, plane) in &images {
@@ -674,6 +792,8 @@ pub(super) fn run(
         branchpoint_images: Default::default(),
         skeleton_graphs: Default::default(),
         masks: Default::default(),
+        rules,
+        last_image_set,
     };
     if scaling
         .iter()
@@ -744,17 +864,15 @@ pub(super) fn run(
         super::overlay::run(plan, &mut state)?;
     }
     if !columns.is_empty() {
-        let table = measurements.get_or_insert_with(|| crate::ResultTable {
-            features: BTreeMap::new(),
-            object_ids: BTreeMap::new(),
-            relationships: Vec::new(),
-        });
+        let table = measurements.get_or_insert_with(empty_table);
         table
             .features
             .entry("Image".into())
             .or_default()
             .extend(columns);
     }
+    // FlagImage steps placed after the measurement modules read that table.
+    let skipped = skipped || run_late_flags(plan, &state, &mut measurements)?;
     Ok(RunResult {
         skipped,
         primary: state.primary,

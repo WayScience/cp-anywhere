@@ -879,16 +879,30 @@
               {
                 "measurement": "Slope",
                 "minimum": -3.0,
-                "maximum": -1.0
+                "maximum": -1.0,
+                "source": "image",
+                "object_name": null,
+                "rules_directory": null,
+                "rules_file": null,
+                "rules_classes": [],
+                "allow_fuzzy": false
               },
               {
                 "measurement": "Percent",
                 "minimum": null,
-                "maximum": 4.0
+                "maximum": 4.0,
+                "source": "image",
+                "object_name": null,
+                "rules_directory": null,
+                "rules_file": null,
+                "rules_classes": [],
+                "allow_fuzzy": false
               }
             ]
           }
-        ]
+        ],
+        "ignore_on_last": false,
+        "late": false
       }
     ],
     "image_quality_steps": []
@@ -923,16 +937,30 @@
               {
                 "measurement": "Slope",
                 "minimum": -3.0,
-                "maximum": -1.0
+                "maximum": -1.0,
+                "source": "image",
+                "object_name": null,
+                "rules_directory": null,
+                "rules_file": null,
+                "rules_classes": [],
+                "allow_fuzzy": false
               },
               {
                 "measurement": "Percent",
                 "minimum": null,
-                "maximum": 4.0
+                "maximum": 4.0,
+                "source": "image",
+                "object_name": null,
+                "rules_directory": null,
+                "rules_file": null,
+                "rules_classes": [],
+                "allow_fuzzy": false
               }
             ]
           }
-        ]
+        ],
+        "ignore_on_last": false,
+        "late": false
       }
     ],
     "image_quality_steps": []
@@ -980,11 +1008,19 @@
               {
                 "measurement": "ImageQuality_PercentMaximal_DNA",
                 "minimum": null,
-                "maximum": 10.0
+                "maximum": 10.0,
+                "source": "image",
+                "object_name": null,
+                "rules_directory": null,
+                "rules_file": null,
+                "rules_classes": [],
+                "allow_fuzzy": false
               }
             ]
           }
-        ]
+        ],
+        "ignore_on_last": false,
+        "late": false
       }
     ],
     "image_quality_steps": [
@@ -999,7 +1035,10 @@
               20
             ],
             "saturation": true,
-            "include_scaling": true
+            "include_scaling": true,
+            "intensity": false,
+            "all_thresholds": false,
+            "thresholds": []
           }
         ]
       }

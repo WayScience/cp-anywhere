@@ -14,6 +14,8 @@ fn advance_seed_position(key: &mut [u32; LEN], position: usize) -> usize {
 pub(crate) struct Mt19937 {
     key: [u32; LEN],
     pos: usize,
+    /// Second value of the last polar-method normal pair (legacy NumPy).
+    cached_gauss: Option<f64>,
 }
 
 impl Mt19937 {
@@ -27,7 +29,11 @@ impl Mt19937 {
                 .wrapping_mul(s ^ (s >> 30))
                 .wrapping_add(pos as u32 + 1);
         }
-        Self { key, pos: LEN }
+        Self {
+            key,
+            pos: LEN,
+            cached_gauss: None,
+        }
     }
 
     /// CPython seeds with the words of the absolute integer, low word first.
@@ -41,6 +47,13 @@ impl Mt19937 {
         } else {
             &words[..length]
         };
+        Self::seed_array(words)
+    }
+
+    /// Legacy NumPy `RandomState.seed(array)` (`init_by_array`). Unlike
+    /// `seed_words`, trailing zero words are part of the key.
+    pub(crate) fn seed_array(words: &[u32]) -> Self {
+        let words = if words.is_empty() { &[0][..] } else { words };
         let mut rng = Self::seed(19_650_218);
         let mut position = 1;
         for j in (0..words.len()).cycle().take(LEN.max(words.len())) {
@@ -91,6 +104,50 @@ impl Mt19937 {
         let a = (self.next_u32() >> 5) as f64;
         let b = (self.next_u32() >> 6) as f64;
         (a * 67108864.0 + b) / 9007199254740992.0
+    }
+
+    /// Legacy NumPy `random_interval`: uniform integer in `0..=max`.
+    pub(crate) fn interval(&mut self, max: u32) -> u32 {
+        if max == 0 {
+            return 0;
+        }
+        let mut mask = max;
+        mask |= mask >> 1;
+        mask |= mask >> 2;
+        mask |= mask >> 4;
+        mask |= mask >> 8;
+        mask |= mask >> 16;
+        loop {
+            let value = self.next_u32() & mask;
+            if value <= max {
+                return value;
+            }
+        }
+    }
+
+    /// Legacy NumPy `shuffle` of a one-dimensional array.
+    pub(crate) fn shuffle<T>(&mut self, values: &mut [T]) {
+        for i in (1..values.len()).rev() {
+            let j = self.interval(i as u32) as usize;
+            values.swap(i, j);
+        }
+    }
+
+    /// Legacy NumPy `RandomState.normal(size=n)` with loc 0 and scale 1.
+    pub(crate) fn next_gauss(&mut self) -> f64 {
+        if let Some(value) = self.cached_gauss.take() {
+            return value;
+        }
+        loop {
+            let x1 = 2.0 * self.next_double() - 1.0;
+            let x2 = 2.0 * self.next_double() - 1.0;
+            let r2 = x1 * x1 + x2 * x2;
+            if r2 < 1.0 && r2 != 0.0 {
+                let f = (-2.0 * r2.ln() / r2).sqrt();
+                self.cached_gauss = Some(f * x1);
+                return f * x2;
+            }
+        }
     }
 
     pub(crate) fn uniform(&mut self, low: f64, high: f64, n: usize) -> Vec<f64> {

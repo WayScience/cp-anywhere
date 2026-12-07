@@ -320,4 +320,7 @@ def measure_image_quality(
     include_scaling: bool,
     scaling: float | None,
     float32: bool,
+    intensity: bool = ...,
+    thresholds: list[tuple[str, float, bool, bool, bool]] | None = ...,
+    all_thresholds: bool = ...,
 ) -> dict[str, float]: ...

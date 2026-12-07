@@ -1,0 +1,1 @@
+IF (Nuclei_AreaShape_Area > 50, [1, -1], [-1, 1])

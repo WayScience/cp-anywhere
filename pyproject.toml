@@ -143,6 +143,13 @@ lint.per-file-ignores."scripts/cellpose/convert.py" = [
 # variant; splitting them into a settings object would not simplify
 # anything over named keywords here.
 lint.per-file-ignores."scripts/cppipe/generate_fixtures.py" = [ "PLR0913" ]
+lint.per-file-ignores."scripts/cppipe/generate_flag_image_sources.py" = [
+  "E501",
+  "F841",
+  "PLR0913",
+  "PLR0917",
+  "PLR2004",
+]
 # Ignore `PLC0415` (deferred `functools`/skimage-adapter import, reference-
 # environment-only) and `ANN401` (the selem->footprint compatibility
 # shim forwards arbitrary skimage.morphology call signatures, so its
@@ -184,6 +191,11 @@ lint.per-file-ignores."scripts/reference/generate.py" = [ "PLC0415", "PLR0917" ]
 lint.per-file-ignores."scripts/reference/generate_colocalization.py" = [
   "PLR0913",
   "PLR0915",
+]
+lint.per-file-ignores."scripts/reference/generate_image_threshold.py" = [
+  "C901",
+  "PLR0912",
+  "PLR2004",
 ]
 # Ignore `PLC0415` (deferred CellProfiler/skimage imports, reference-
 # environment-only), `PLR0913`/`PLR0917` (configure_module/fixture
@@ -284,6 +296,9 @@ lint.per-file-ignores."src/cp_anywhere/segment.py" = [ "PLC0415", "PLR0911", "PL
 # one of MeasureTexture's own CellProfiler settings, not a function to
 # shrink).
 lint.per-file-ignores."src/cp_anywhere/texture.py" = [ "PLC0415", "PLR0913" ]
+lint.per-file-ignores."tests/cppipe/test_quality_thresholds.py" = [
+  "PLR2004",
+]
 
 [tool.vulture]
 paths = [ "src/cp_anywhere", "tests" ]

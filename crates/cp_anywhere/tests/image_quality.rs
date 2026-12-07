@@ -61,6 +61,7 @@ fn check_oracle(select: impl Fn(&str) -> bool, select_key: impl Fn(&str) -> bool
                 saturation: fields[7] == "1",
                 include_scaling: fields[8] == "1",
                 scaling: (fields[9] != "-").then(|| fields[9].parse().unwrap()),
+                ..Options::default()
             },
         )
         .unwrap();

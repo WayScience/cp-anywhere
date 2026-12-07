@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use cp_anywhere::autosegment::{assess_quality as assess, QualityChannel, QualityProfile};
-use cp_anywhere::image_quality::{measure, Options};
+use cp_anywhere::image_quality::{
+    all_threshold_specs, measure, Options, ThresholdMethod, ThresholdSpec,
+};
 use numpy::{PyReadonlyArrayDyn, PyUntypedArrayMethods};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -49,8 +51,12 @@ pub(crate) fn assess_quality(channels: Vec<Channel<'_>>, profile: &str) -> PyRes
     ))
 }
 
+/// `(method, object_fraction, two_class, weighted_variance, middle_to_foreground)`.
+type ThresholdGroup = (String, f64, bool, bool, bool);
+
 #[pyfunction]
-#[pyo3(signature = (pixels, name, blur_scales, saturation, include_scaling, scaling, float32))]
+#[pyo3(signature = (pixels, name, blur_scales, saturation, include_scaling, scaling, float32, intensity=false, thresholds=None, all_thresholds=false))]
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn measure_image_quality(
     pixels: PyReadonlyArrayDyn<'_, f64>,
     name: &str,
@@ -59,7 +65,33 @@ pub(crate) fn measure_image_quality(
     include_scaling: bool,
     scaling: Option<f64>,
     float32: bool,
+    intensity: bool,
+    thresholds: Option<Vec<ThresholdGroup>>,
+    all_thresholds: bool,
 ) -> PyResult<BTreeMap<String, f64>> {
+    let specs = if all_thresholds {
+        all_threshold_specs()
+    } else {
+        thresholds
+            .unwrap_or_default()
+            .into_iter()
+            .map(
+                |(method, object_fraction, two_class, weighted_variance, middle_to_foreground)| {
+                    Ok(ThresholdSpec {
+                        method: ThresholdMethod::parse(&method).ok_or_else(|| {
+                            PyValueError::new_err(format!(
+                                "MeasureImageQuality does not support thresholding method {method:?}"
+                            ))
+                        })?,
+                        object_fraction,
+                        two_class,
+                        weighted_variance,
+                        middle_to_foreground,
+                    })
+                },
+            )
+            .collect::<PyResult<Vec<_>>>()?
+    };
     let values = pixels
         .as_slice()
         .map_err(|_| PyValueError::new_err("image must be C-contiguous"))?;
@@ -74,6 +106,8 @@ pub(crate) fn measure_image_quality(
             include_scaling,
             scaling,
             float32,
+            intensity,
+            thresholds: &specs,
         },
     )
     .map_err(PyValueError::new_err)

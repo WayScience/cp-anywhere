@@ -1,6 +1,8 @@
 //! JSON adapters for hosts without direct access to Rust result types.
 
 use crate::Column;
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
@@ -38,6 +40,34 @@ pub struct InputDescriptor {
     pub scaling: Option<f64>,
     #[serde(default)]
     pub role: InputRole,
+}
+
+/// Optional per-field settings for hosts that pass JSON, such as WASM.
+///
+/// `rules` maps a rules file name to its text, because the browser has no
+/// filesystem. `last_image_set` marks the final image set of a group.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunOptions {
+    #[serde(default)]
+    pub rules: BTreeMap<String, String>,
+    #[serde(default)]
+    pub last_image_set: bool,
+}
+
+impl RunOptions {
+    /// Read the JSON object; an empty string means no options.
+    pub fn parse(json: &str) -> Result<Self, String> {
+        if json.trim().is_empty() {
+            return Ok(Self::default());
+        }
+        serde_json::from_str(json).map_err(|error| format!("invalid run options: {error}"))
+    }
+
+    pub fn apply(self, inputs: &mut PipelineInputs) {
+        inputs.rules = self.rules;
+        inputs.last_image_set = self.last_image_set;
+    }
 }
 
 /// Split a packed image-only buffer without changing its values.

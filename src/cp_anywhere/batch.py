@@ -41,10 +41,14 @@ class ImageSetResult:
 
 
 def _run_image_set(
-    pipeline: Pipeline, image_id: str, sources: Mapping[str, str | Path | np.ndarray]
+    pipeline: Pipeline,
+    image_id: str,
+    sources: Mapping[str, str | Path | np.ndarray],
+    last_image_set: bool = False,
 ) -> ImageSetResult:
     field = pipeline.run_detailed(
-        {name: load_array(source) for name, source in sources.items()}
+        {name: load_array(source) for name, source in sources.items()},
+        last_image_set=last_image_set,
     )
     result = field.measurements
     if result is not None:
@@ -120,11 +124,21 @@ def run_batch(
         raise ValueError("image IDs must be nonempty strings")
     if not image_sets:
         return
+    # The batch is one group: its final set is the last ID in input order,
+    # which decides "Ignore flag skips on last cycle?".
+    last_image_id = tuple(image_sets)[-1]
     translated = pipeline if isinstance(pipeline, Pipeline) else load_pipeline(pipeline)
     if workers == 1 or len(image_sets) == 1:
         for image_id, sources in image_sets.items():
             with _image_set_context(image_id):
-                result = _run_image_set(translated, image_id, sources)
+                result = _run_image_set(
+                    translated,
+                    image_id,
+                    sources,
+                    # "Ignore flag skips on last cycle?" treats the batch as
+                    # one group, whose final set is the last ID in input order.
+                    last_image_set=image_id == last_image_id,
+                )
             yield result
         return
 
@@ -137,12 +151,18 @@ def run_batch(
     )
 
     def submit(
-        image_id: str, sources: Mapping[str, str | Path | np.ndarray]
+        image_id: str,
+        sources: Mapping[str, str | Path | np.ndarray],
+        last_image_set: bool = False,
     ) -> tuple[str, Future[ImageSetResult]]:
         with _image_set_context(image_id):
             # Some mappings (such as MappingProxyType) cannot cross processes.
             return image_id, executor.submit(
-                _run_image_set, translated, image_id, dict(sources)
+                _run_image_set,
+                translated,
+                image_id,
+                dict(sources),
+                last_image_set,
             )
 
     try:
@@ -150,6 +170,7 @@ def run_batch(
         while pending:
             yield _result(*pending.popleft())
             if (item := next(inputs, None)) is not None:
-                pending.append(submit(*item))
+                # The final input is the last image set of the one group.
+                pending.append(submit(item[0], item[1], item[0] == last_image_id))
     finally:
         executor.shutdown(cancel_futures=True)

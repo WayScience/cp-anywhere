@@ -505,19 +505,51 @@ the default `measure()` family selector.
 
 ## `MeasureImageQuality` and `FlagImage`
 
-`MeasureImageQuality` revision 6 supports 2D grayscale blur and saturation metrics
-and optional acquisition scale. `All loaded images` uses the caller's original
+`MeasureImageQuality` revision 6 supports, for 2D grayscale planes: the blur
+metrics (FocusScore, LocalFocusScore, PowerLogLogSlope, Correlation per
+spatial scale), the saturation metrics (PercentMaximal, PercentMinimal), the
+intensity metrics (TotalArea, TotalIntensity, MeanIntensity, MedianIntensity,
+StdIntensity, MADIntensity, MaxIntensity, MinIntensity), the seven global
+threshold methods with their Otsu variants and the MoG object fraction, and
+the optional acquisition scale. `All loaded images` uses the caller's original
 named image planes. Use `Select...` for a subset or to exclude caller-supplied
 label arrays. Supply the original acquisition scale as metadata, not as a
 pixel multiplier. Missing acquisition scale yields `NaN`.
 
-`FlagImage` revision 5 supports whole-image lower and upper bounds, both
-any-fail and all-fail grouping, and optional field skipping. Place it after its
-QC measurements and before segmentation and downstream measurements. A skip
-keeps existing image measurements and flags, but stops later steps. The runner
-rejects unsupported sources (including object thresholds and rule files), and
-does not implement the last-cycle skip override. Image-quality intensity and
-threshold summaries are also outside this subset.
+The threshold column names follow CellProfiler: `ImageQuality_ThresholdOtsu_2W_<image>`,
+`..._3BS` (three classes, middle class to the background, minimizing the sum
+of entropies), `..._ThresholdMoG_<image>_<fraction percent>`, and
+`ImageQuality_Threshold<Method>_<image>` for the methods without variants.
+Two groups that would write the same column name are rejected, like
+CellProfiler's own validation. `Use all thresholding methods?: Yes` expands
+to CellProfiler's fifteen variants per image.
+
+Adaptive and per-object threshold scopes, and the `Manual` and `Measurement`
+methods, are rejected: this subset runs global thresholds on the prepared
+plane. Boolean planes reject intensity metrics. The three post-run
+experimental summaries (mean, median and standard deviation of each threshold
+across image sets) need image-set history, so they are a named gap here.
+
+`FlagImage` revision 5 supports all four sources: whole-image lower and
+upper bounds; the average of one object measurement across all objects;
+per-object bounds over all objects ("Measurements for all objects in each
+image"); and CellProfiler Analyst rules files (parsing, `allow_fuzzy` name
+matching, scoring, and the selected class). The Classifier source is
+rejected. Both any-fail and all-fail grouping and optional field skipping
+are supported, and "Ignore flag skips on last cycle?" drops a skip request
+on the last image set of a group.
+
+A flag that runs before segmentation sees image columns only. A flag that
+follows a measurement module, or that reads per-object measurements, runs
+once the measurement table exists; the runner rejects modules that would
+measure or prepare images after such a flag (only more `FlagImage`,
+`SaveImages`, and `ExportToDatabase` steps may follow it). A skip keeps the
+image measurements and flags computed so far, but stops later steps. Rules
+text is passed at run time, keyed by file name: Python reads the rules file
+named by the pipeline from `rules_directory` (or, by default, the folder
+that holds the pipeline), and the browser passes the text instead, because
+it has no filesystem. CellProfiler Analyst classifier files stay
+unsupported.
 
 The CellProfiler oracle checks the new power spectrum slope at `2e-6` absolute
 and relative tolerances for FFT rounding differences. Flag decisions are exact
