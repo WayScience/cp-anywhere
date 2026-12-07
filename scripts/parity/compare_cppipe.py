@@ -286,6 +286,19 @@ def _quality_cases() -> list[Case]:
             )
             for mode in ("any", "all")
         ),
+        *(
+            Case(
+                f"image_quality/quality_thresholds_{label}",
+                _read(FIXTURES / f"image_quality/quality_thresholds_{label}.cppipe"),
+                {
+                    name: np.load(
+                        FIXTURES / f"image_quality/quality_thresholds.{name}.npy"
+                    )
+                    for name in ("DNA", "Actin")
+                },
+            )
+            for label in ("explicit", "all")
+        ),
     ]
 
 
