@@ -44,3 +44,23 @@ on the same test image). The CLI also accepts a pipeline directly:
 ```sh
 cp-anywhere --pipeline my_pipeline.cppipe --image DNA=dna.tif --output result.json
 ```
+
+## Additional measurement families
+
+- Area occupied (`MeasureImageAreaOccupied`, revision 5) reports foreground area, perimeter, and total area for 2D binary images, labeled object sets, or both. Look for `AreaOccupied_AreaOccupied_<name>`, `AreaOccupied_Perimeter_<name>`, and `AreaOccupied_TotalArea_<name>` under `measurement.features["Image"]`. Object perimeters are rounded separately before summing. 3D and parent-image masks are not supported.
+
+- Image skeleton (`MeasureImageSkeleton`, revision 1) reports branch pixels and endpoints for a supplied 2D or 3D skeleton. Look for `Skeleton_Branches_<name>` and `Skeleton_Endpoints_<name>` under `measurement.features["Image"]`. This module measures an existing skeleton; it does not create one.
+
+- Image overlap (`MeasureImageOverlap`, revision 5) compares a binary segmentation with a reference on the same 2D or 3D grid. It reports F1 (`Ffactor`), precision, recall, error rates, and Rand scores. For example, `Overlap_Precision_Test` gives the fraction of foreground test pixels that agree with the reference.
+
+- Object overlap (`MeasureObjectOverlap`, revision 2) compares two sets of labels on the same 2D grid. It accounts for which objects overlap, not just whether a pixel is foreground. Image-level columns include `Overlap_Recall_Truth_Test` and `Overlap_AdjustedRandIndex_Truth_Test`.
+
+- Object skeleton (`MeasureObjectSkeleton`, revision 3) gives each seed object four measurements: trunk count, non-trunk branch count, endpoint count, and length outside the dilated seeds. Supply a 2D binary skeleton and same-grid seed labels. For example, `measurement.features["Cells"]["ObjectSkeleton_NumberTrunks_Skel"]` reports trunks for each cell. The module can fill small holes.
+
+Optional outputs, verified against CellProfiler 4.2.8:
+
+- With `Calculate EMD: Yes`, both overlap modules also report `Overlap_EarthMoversDistance_...`, an integer-ground-truth transport cost in the units of `Maximum distance`. With `Penalize missing: Yes`, unmatched foreground is penalized at that distance. Both the K Means and Skeleton point-selection methods run; values below the pinned module's "Maximum # of points" floor (100) silently revert to 250, exactly like CellProfiler's own settings. K Means with more foreground than the cap needs scikit-learn's KMeans and raises; Skeleton decimation scales to any count.
+- With `Branchpoint image?: Yes`, MeasureObjectSkeleton renders a named 2D RGB branchpoint image with the pinned color conventions: plain background is black, the seeds' vicinity is 0.1-weighted gray, farther endpoints are blue, farther branch and trunk pixels are red or green, and endpoints entirely inside a one-pixel-wide dilated seed are white. Retrieve it from `run_detailed(...).derived_images`.
+- With `Export graph?: Yes`, MeasureObjectSkeleton also builds the pinned module's vertex and edge tables from a caller-supplied 2D intensity image on the skeleton grid. Each `run_detailed(...).skeleton_graphs` entry is a `SkeletonGraph` carrying the two CSV texts; write them to explicit, distinct paths with `graph.write("vertices.csv", "edges.csv")`. The runner itself never writes files.
+
+These families run through imported pipelines and are checked against CellProfiler 4.2.8 reference values. They do not change what `measure()` returns by default.

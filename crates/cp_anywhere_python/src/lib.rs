@@ -1232,8 +1232,208 @@ fn calculate_illumination_across<'py>(
     Ok(PyArray1::from_vec(py, result))
 }
 
+#[pyfunction]
+fn measure_image_skeleton(pixels: PyReadonlyArrayDyn<'_, f64>) -> PyResult<(i64, i64)> {
+    use numpy::PyUntypedArrayMethods;
+
+    let values = pixels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("image must be C-contiguous"))?;
+    cp_anywhere::image_geometry::skeleton(pixels.shape(), values).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn measure_binary_area(pixels: PyReadonlyArrayDyn<'_, f64>) -> PyResult<(f64, f64, f64)> {
+    use numpy::PyUntypedArrayMethods;
+
+    let values = pixels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("image must be C-contiguous"))?;
+    cp_anywhere::image_geometry::binary_area(pixels.shape(), values).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn measure_object_area(labels: PyReadonlyArrayDyn<'_, u32>) -> PyResult<(f64, f64, f64)> {
+    use numpy::PyUntypedArrayMethods;
+
+    let values = labels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("labels must be C-contiguous"))?;
+    cp_anywhere::image_geometry::object_area(labels.shape(), values).map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+fn measure_image_overlap<'py>(
+    truth: PyReadonlyArrayDyn<'py, f64>,
+    test: PyReadonlyArrayDyn<'py, f64>,
+    test_name: &str,
+    emd: Option<(String, usize, u32, bool)>,
+    truth_mask: Option<PyReadonlyArrayDyn<'py, f64>>,
+    test_mask: Option<PyReadonlyArrayDyn<'py, f64>>,
+) -> PyResult<std::collections::BTreeMap<String, f64>> {
+    use numpy::PyUntypedArrayMethods;
+
+    let err = |_| PyValueError::new_err("inputs must be C-contiguous");
+    let (a, b) = (
+        truth.as_slice().map_err(err)?,
+        test.as_slice().map_err(err)?,
+    );
+    let truth_mask = mask_values(truth_mask)?;
+    let test_mask = mask_values(test_mask)?;
+    let scores = cp_anywhere::overlap::images(
+        truth.shape(),
+        test.shape(),
+        a,
+        b,
+        truth_mask.as_deref(),
+        test_mask.as_deref(),
+    )
+    .map_err(PyValueError::new_err)?;
+    let suffix = test_name;
+    let mut columns: std::collections::BTreeMap<_, _> =
+        cp_anywhere::overlap::columns(scores, suffix).collect();
+    if let Some((method, max_points, max_distance, penalize_missing)) = emd {
+        let opts = cp_anywhere::overlap::EmdOptions::from_parts(
+            if method == "skeleton" {
+                cp_anywhere::overlap::Decimation::Skeleton
+            } else {
+                cp_anywhere::overlap::Decimation::KMeans
+            },
+            max_points,
+            max_distance,
+            penalize_missing,
+        )
+        .map_err(PyValueError::new_err)?;
+        let value = cp_anywhere::overlap::image_emd(
+            truth.shape(),
+            test.shape(),
+            a,
+            b,
+            truth_mask.as_deref(),
+            test_mask.as_deref(),
+            opts,
+        )
+        .map_err(PyValueError::new_err)?;
+        columns.insert(format!("Overlap_EarthMoversDistance_{suffix}"), value);
+    }
+    Ok(columns)
+}
+
+fn mask_values<'py>(mask: Option<PyReadonlyArrayDyn<'py, f64>>) -> PyResult<Option<Vec<bool>>> {
+    mask.map(|mask| {
+        let values = mask
+            .as_slice()
+            .map_err(|_| PyValueError::new_err("masks must be C-contiguous"))?;
+        if values.iter().any(|&v| v != 0.0 && v != 1.0) {
+            return Err(PyValueError::new_err("mask pixels must be zero or one"));
+        }
+        Ok::<_, PyErr>(values.iter().map(|&v| v != 0.0).collect())
+    })
+    .transpose()
+}
+
+#[pyfunction]
+fn measure_object_overlap(
+    truth: PyReadonlyArrayDyn<'_, u32>,
+    test: PyReadonlyArrayDyn<'_, u32>,
+    truth_name: &str,
+    test_name: &str,
+    emd: Option<(String, usize, u32, bool)>,
+) -> PyResult<std::collections::BTreeMap<String, f64>> {
+    use numpy::PyUntypedArrayMethods;
+
+    if truth.shape() != test.shape() {
+        return Err(PyValueError::new_err("requires inputs on the same grid"));
+    }
+    let err = |_| PyValueError::new_err("inputs must be C-contiguous");
+    let (a, b) = (
+        truth.as_slice().map_err(err)?,
+        test.as_slice().map_err(err)?,
+    );
+    let scores =
+        cp_anywhere::overlap::objects(truth.shape(), a, b).map_err(PyValueError::new_err)?;
+    let suffix = &format!("{truth_name}_{test_name}");
+    let mut columns: std::collections::BTreeMap<_, _> =
+        cp_anywhere::overlap::columns(scores, suffix).collect();
+    if let Some((method, max_points, max_distance, penalize_missing)) = emd {
+        let opts = cp_anywhere::overlap::EmdOptions::from_parts(
+            if method == "skeleton" {
+                cp_anywhere::overlap::Decimation::Skeleton
+            } else {
+                cp_anywhere::overlap::Decimation::KMeans
+            },
+            max_points,
+            max_distance,
+            penalize_missing,
+        )
+        .map_err(PyValueError::new_err)?;
+        let value = cp_anywhere::overlap::object_emd(truth.shape(), a, b, opts)
+            .map_err(PyValueError::new_err)?;
+        columns.insert(format!("Overlap_EarthMoversDistance_{suffix}"), value);
+    }
+    Ok(columns)
+}
+
+#[pyfunction]
+fn measure_object_skeleton<'py>(
+    py: Python<'py>,
+    pixels: PyReadonlyArrayDyn<'py, f64>,
+    labels: PyReadonlyArrayDyn<'py, u32>,
+    name: &str,
+    options: (Option<usize>, bool),
+    intensity: Option<PyReadonlyArrayDyn<'py, f64>>,
+) -> PyResult<Bound<'py, PyDict>> {
+    use cp_anywhere::object_skeleton::{measure_outputs, OutputOptions};
+    use numpy::PyUntypedArrayMethods;
+    if pixels.shape() != labels.shape() {
+        return Err(PyValueError::new_err("requires inputs on the same grid"));
+    }
+    let err = |_| PyValueError::new_err("inputs must be C-contiguous");
+    if intensity
+        .as_ref()
+        .is_some_and(|a| a.shape() != pixels.shape())
+    {
+        return Err(PyValueError::new_err(
+            "graph intensity must use the skeleton grid",
+        ));
+    }
+    let intensity = intensity
+        .as_ref()
+        .map(|a| a.as_slice().map_err(err))
+        .transpose()?;
+    let output = measure_outputs(
+        pixels.shape(),
+        labels.as_slice().map_err(err)?,
+        pixels.as_slice().map_err(err)?,
+        OutputOptions {
+            max_hole: options.0,
+            branchpoints: options.1,
+            intensity,
+        },
+    )
+    .map_err(PyValueError::new_err)?;
+    let result = PyDict::new(py);
+    let columns = PyDict::new(py);
+    for (key, values) in cp_anywhere::object_skeleton::columns(output.values, name) {
+        columns.set_item(key, PyArray1::from_vec(py, values))?;
+    }
+    result.set_item("columns", columns)?;
+    result.set_item(
+        "branchpoints",
+        output.branchpoints.map(|v| PyArray1::from_vec(py, v)),
+    )?;
+    result.set_item("graph", output.graph.map(|g| (g.vertices_csv, g.edges_csv)))?;
+    Ok(result)
+}
+
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(measure_object_skeleton, module)?)?;
+    module.add_function(wrap_pyfunction!(measure_image_overlap, module)?)?;
+    module.add_function(wrap_pyfunction!(measure_object_overlap, module)?)?;
+    module.add_function(wrap_pyfunction!(measure_binary_area, module)?)?;
+    module.add_function(wrap_pyfunction!(measure_object_area, module)?)?;
+    module.add_function(wrap_pyfunction!(measure_image_skeleton, module)?)?;
     module.add_function(wrap_pyfunction!(
         image_quality::measure_image_quality,
         module

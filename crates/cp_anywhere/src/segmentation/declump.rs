@@ -3,6 +3,35 @@
 
 use crate::mt19937::Mt19937;
 
+// NumPy RandomState(0).permutation over C-order pixel indices.
+pub(crate) fn pixel_permutation(size: usize) -> Vec<usize> {
+    let mut order: Vec<_> = (0..size).collect();
+    let mut rng = Mt19937::seed(0);
+    for i in (1..size).rev() {
+        let mask = usize::MAX >> i.leading_zeros();
+        loop {
+            let x = rng.next_u32() as usize & mask;
+            if x <= i {
+                order.swap(i, x);
+                break;
+            }
+        }
+    }
+    order
+}
+
+#[cfg(test)]
+#[test]
+fn pixel_permutation_matches_numpy() {
+    assert_eq!(
+        pixel_permutation(30),
+        [
+            2, 28, 13, 10, 26, 24, 27, 11, 17, 22, 5, 16, 8, 14, 23, 20, 1, 29, 6, 4, 18, 19, 9, 7,
+            25, 3, 0, 21, 15, 12
+        ]
+    );
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnclumpMethod {
     None,

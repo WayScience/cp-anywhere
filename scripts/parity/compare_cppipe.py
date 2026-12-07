@@ -778,6 +778,87 @@ def _explicit_object_cases(manual: Case) -> list[Case]:
     ]
 
 
+def _geometry_case() -> Case:
+    labels = np.array(
+        [[0, 2, 2, 0, 0], [0, 2, 2, 9, 0], [0, 2, 9, 9, 0], [0, 0, 9, 0, 0]]
+    )
+    return Case(
+        "variant/image_geometry",
+        """CellProfiler Pipeline: http://www.cellprofiler.org
+Version:5
+ModuleCount:2
+
+MeasureImageAreaOccupied:[variable_revision_number:5|enabled:True]
+    Measure the area occupied by:Both
+    Select binary images to measure:Binary
+    Select object sets to measure:Cells
+
+MeasureImageSkeleton:[variable_revision_number:1|enabled:True]
+    Select an image to measure:Skel
+""",
+        {"Binary": labels > 0, "Skel": np.eye(3, dtype=bool)},
+        objects={"Cells": labels.astype(np.uint32)},
+    )
+
+
+def _overlap_and_skeleton_case() -> Case:
+    truth = np.zeros((14, 16), dtype=np.uint32)
+    truth[5:8, 5:8] = 4
+    truth[9:12, 10:13] = 6
+    test = np.roll(truth, 1, axis=1)
+    test[6:, :9] = 0
+    skeleton = np.zeros(truth.shape, dtype=bool)
+    skeleton[:12, 6] = True
+    skeleton[3, 6:13] = True
+    skeleton[10, 2:13] = True
+    return Case(
+        "variant/overlap_and_object_skeleton",
+        """CellProfiler Pipeline: http://www.cellprofiler.org
+Version:5
+ModuleCount:3
+
+MeasureImageOverlap:[variable_revision_number:5|enabled:True]
+    Ground truth image:TruthMask
+    Test image:TestMask
+    Calculate EMD:Yes
+    Maximum points:250
+    Decimation:K Means
+    Maximum distance:250
+    Penalize missing:No
+
+MeasureObjectOverlap:[variable_revision_number:2|enabled:True]
+    Ground truth objects:Truth
+    Test objects:Test
+    Calculate EMD:Yes
+    Maximum points:250
+    Decimation:K Means
+    Maximum distance:250
+    Penalize missing:No
+
+MeasureObjectSkeleton:[variable_revision_number:3|enabled:True]
+    Seed objects:Truth
+    Skeleton image:Skel
+    Branchpoint image?:Yes
+    Output name:BranchpointImage
+    Fill holes?:Yes
+    Maximum hole size:10
+    Export graph?:Yes
+    Intensity image:Intensity
+    Directory:Default Output Folder|
+    Vertex file:vertices.csv
+    Edge file:edges.csv
+""",
+        {
+            "TruthMask": truth > 0,
+            "TestMask": test > 0,
+            "Skel": skeleton,
+            "Intensity": np.arange(truth.size, dtype=np.float32).reshape(truth.shape)
+            / truth.size,
+        },
+        objects={"Truth": truth, "Test": test},
+    )
+
+
 def _cases() -> list[Case]:
     cases = _fixture_cases() + _standalone_cases()
     neighbor = ROOT / "fixtures/neighbors_distance/primary_mixed"
@@ -809,6 +890,7 @@ def _cases() -> list[Case]:
     )
     cases.extend(_raw_tertiary_cases(lookup))
     cases.extend(_explicit_object_cases(lookup["manual"]))
+    cases.extend((_geometry_case(), _overlap_and_skeleton_case()))
     cases.extend(_dtype_cases(lookup["otsu_simple"]))
     cases.extend(_revision_cases(lookup))
     cases.extend(_rejected_settings(lookup))
@@ -928,6 +1010,7 @@ def _serialize_run(
                 name: {"shape": plane.shape, "values": plane}
                 for name, plane in run.derived_images.items()
             },
+            "skeleton_graphs": [asdict(graph) for graph in run.skeleton_graphs],
             "skipped": run.skipped,
         }
     )

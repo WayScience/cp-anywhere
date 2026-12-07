@@ -855,6 +855,10 @@ class MeasurementStep:
     """
     neighbors_distance: int | None = None
     """Pixel distance for a "Within a specified distance" neighbors step."""
+    skeleton_max_hole: int | None = None
+    overlap_emd: tuple[str, int, int, bool] | None = None
+    skeleton_branchpoint_name: str | None = None
+    skeleton_graph_intensity: str | None = None
 
 
 def _translate_threshold_tail(values: dict[str, str]) -> dict[str, object]:
@@ -1966,7 +1970,266 @@ def _translate_overlay_outlines(raw: _RawModule) -> OverlayStep:
         raise CppipeError(msg) from error
 
 
+_IMAGE_GEOMETRY = frozenset(
+    {
+        "image_skeleton",
+        "image_area_occupied",
+        "image_overlap",
+        "object_overlap",
+        "object_skeleton",
+    }
+)
+
+
+def _measure_object_skeleton(
+    step: MeasurementStep,
+    images: Mapping[str, np.ndarray],
+    objects: Mapping[str, np.ndarray],
+    result: MeasurementResult,
+) -> tuple[np.ndarray | None, SkeletonGraph | None]:
+    (name,) = step.images
+    (seed,) = step.objects
+    _require(name in images, f"{step.module_name} needs image {name!r}")
+    _require(seed in objects, _missing_objects(step.module_name, seed))
+    try:
+        intensity = step.skeleton_graph_intensity
+        if intensity is not None:
+            _require(
+                intensity in images,
+                f"{step.module_name} needs graph intensity image {intensity!r}",
+            )
+        output = _native.measure_object_skeleton(
+            np.ascontiguousarray(images[name], dtype=np.float64),
+            objects[seed],
+            name,
+            (step.skeleton_max_hole, step.skeleton_branchpoint_name is not None),
+            np.ascontiguousarray(images[intensity], dtype=np.float64)
+            if intensity is not None
+            else None,
+        )
+    except ValueError as error:
+        raise CppipeError(f"{step.module_name}: {error}") from error
+    cols = output["columns"]
+    result.features.setdefault(seed, {}).update(cols)
+    result.object_ids.setdefault(
+        seed, np.arange(1, len(next(iter(cols.values()))) + 1, dtype=np.int64)
+    )
+    branchpoints = output["branchpoints"]
+    graph = output["graph"]
+    return (
+        branchpoints.reshape((*images[name].shape, 3)).astype(np.float32)
+        if branchpoints is not None
+        else None,
+        SkeletonGraph(*graph) if graph is not None else None,
+    )
+
+
+def _translate_object_skeleton(raw: _RawModule) -> MeasurementStep:
+    revision, count = 3, 11
+    _require(
+        raw.variable_revision_number == revision and len(raw.settings) == count,
+        f"{raw.name} requires revision {revision} and {count} settings",
+    )
+    seed, skeleton, branch_image, branch_name, fill, hole, graph, intensity, *_ = (
+        raw.settings
+    )
+    _require(
+        all(flag in _YES_NO for flag in (branch_image, fill, graph)),
+        f"{raw.name} requires Yes or No for its output and fill settings",
+    )
+    _require(
+        branch_image == "No" or branch_name not in ("", "None"),
+        f"{raw.name} requires a branchpoint image name",
+    )
+    _require(
+        graph == "No" or intensity not in ("", "None"),
+        f"{raw.name} requires a graph intensity image",
+    )
+    _require(
+        all(n not in ("", "None") for n in (seed, skeleton)),
+        f"{raw.name} requires a named skeleton and seed object set",
+    )
+    max_hole = int(hole) if _YES_NO[fill] else None
+    if max_hole is not None:
+        _require(
+            1 <= max_hole <= np.iinfo(np.uint32).max,
+            f"{raw.name}: invalid maximum hole size",
+        )
+    return MeasurementStep(
+        raw.name,
+        "object_skeleton",
+        (skeleton,),
+        (seed,),
+        skeleton_max_hole=max_hole,
+        skeleton_branchpoint_name=branch_name if branch_image == "Yes" else None,
+        skeleton_graph_intensity=intensity if graph == "Yes" else None,
+    )
+
+
+def _measure_overlap(
+    step: MeasurementStep,
+    images: Mapping[str, np.ndarray],
+    objects: Mapping[str, np.ndarray],
+    masks: Mapping[str, np.ndarray],
+) -> dict[str, float]:
+    src = objects if step.objects else images
+    truth, test = step.objects or step.images
+    for name in (truth, test):
+        _require(name in src, f"{step.module_name} needs input {name!r}")
+    try:
+        if step.objects:
+            return _native.measure_object_overlap(
+                src[truth], src[test], truth, test, step.overlap_emd
+            )
+        truth_mask = masks.get(truth)
+        test_mask = masks.get(test)
+        return _native.measure_image_overlap(
+            np.ascontiguousarray(src[truth], dtype=np.float64),
+            np.ascontiguousarray(src[test], dtype=np.float64),
+            test,
+            step.overlap_emd,
+            None
+            if truth_mask is None
+            else np.ascontiguousarray(truth_mask, dtype=np.float64),
+            None
+            if test_mask is None
+            else np.ascontiguousarray(test_mask, dtype=np.float64),
+        )
+    except ValueError as error:
+        raise CppipeError(f"{step.module_name}: {error}") from error
+
+
+def _translate_overlap(raw: _RawModule) -> MeasurementStep:
+    is_object = raw.name == "MeasureObjectOverlap"
+    revision = 2 if is_object else 5
+    setting_count = 7
+    _require(
+        raw.variable_revision_number == revision and len(raw.settings) == setting_count,
+        f"{raw.name} requires revision {revision} and {setting_count} settings",
+    )
+    truth, test, emd, points, method, distance, penalize = raw.settings
+    opts = None
+    _require(emd in _YES_NO, f"{raw.name}: Earth Mover's Distance requires Yes or No")
+    if _YES_NO[emd]:
+        _require(
+            method in ("K Means", "Skeleton"),
+            f"{raw.name}: unsupported Earth Mover's Distance decimation {method!r}",
+        )
+        max_points, max_distance = int(points), int(distance)
+        max_int = np.iinfo(np.int32).max
+        _require(
+            1 <= max_points <= max_int
+            and 1 <= max_distance <= max_int
+            and penalize in _YES_NO,
+            f"{raw.name}: invalid Earth Mover's Distance settings",
+        )
+        opts = (
+            "skeleton" if method == "Skeleton" else "kmeans",
+            max_points,
+            max_distance,
+            _YES_NO[penalize],
+        )
+    _require(
+        all(name not in ("", "None") for name in (truth, test)),
+        f"{raw.name} requires named ground truth and test inputs",
+    )
+    return MeasurementStep(
+        raw.name,
+        "object_overlap" if is_object else "image_overlap",
+        () if is_object else (truth, test),
+        (truth, test) if is_object else (),
+        overlap_emd=opts,
+    )
+
+
+def _measure_area_occupied(
+    step: MeasurementStep,
+    images: Mapping[str, np.ndarray],
+    objects: Mapping[str, np.ndarray],
+) -> dict[str, float]:
+    columns = {}
+    try:
+        for name in step.images:
+            _require(name in images, f"{step.module_name} needs image {name!r}")
+            area, perimeter, total = _native.measure_binary_area(
+                np.ascontiguousarray(images[name], dtype=np.float64)
+            )
+            columns.update(_area_columns(name, area, perimeter, total))
+        for name in step.objects:
+            _require(name in objects, _missing_objects(step.module_name, name))
+            area, perimeter, total = _native.measure_object_area(
+                np.ascontiguousarray(objects[name], dtype=np.uint32)
+            )
+            columns.update(_area_columns(name, area, perimeter, total))
+    except ValueError as error:
+        raise CppipeError(f"{step.module_name}: {error}") from error
+    return columns
+
+
+def _area_columns(
+    name: str, area: float, perimeter: float, total: float
+) -> dict[str, float]:
+    return {
+        f"AreaOccupied_AreaOccupied_{name}": area,
+        f"AreaOccupied_Perimeter_{name}": perimeter,
+        f"AreaOccupied_TotalArea_{name}": total,
+    }
+
+
+def _measure_image_skeleton(
+    step: MeasurementStep, images: Mapping[str, np.ndarray]
+) -> dict[str, int]:
+    (name,) = step.images
+    _require(name in images, f"MeasureImageSkeleton needs image {name!r}, not provided")
+    try:
+        branches, endpoints = _native.measure_image_skeleton(
+            np.ascontiguousarray(images[name], dtype=np.float64)
+        )
+    except ValueError as error:
+        raise CppipeError(f"MeasureImageSkeleton: {error}") from error
+    return {
+        f"Skeleton_Branches_{name}": branches,
+        f"Skeleton_Endpoints_{name}": endpoints,
+    }
+
+
+def _translate_measure_image_skeleton(raw: _RawModule) -> MeasurementStep:
+    _require(
+        raw.variable_revision_number == 1 and len(raw.settings) == 1,
+        "MeasureImageSkeleton requires revision 1 and one image setting",
+    )
+    (name,) = raw.settings
+    _require(name not in ("", "None"), "MeasureImageSkeleton requires a skeleton image")
+    return MeasurementStep("MeasureImageSkeleton", "image_skeleton", (name,), ())
+
+
+def _translate_measure_image_area_occupied(raw: _RawModule) -> MeasurementStep:
+    module = "MeasureImageAreaOccupied"
+    revision, setting_count = 5, 3
+    _require(
+        raw.variable_revision_number == revision and len(raw.settings) == setting_count,
+        f"{module} requires revision {revision} and {setting_count} settings",
+    )
+    mode, images_text, objects_text = raw.settings
+    wants_images = mode in ("Binary Image", "Both")
+    wants_objects = mode in ("Objects", "Both")
+    _require(wants_images or wants_objects, f"{module}: unsupported mode {mode!r}")
+    images = _split_list(images_text) if wants_images else ()
+    objects = _split_list(objects_text) if wants_objects else ()
+    for active, names in ((wants_images, images), (wants_objects, objects)):
+        _require(
+            not active or (bool(names) and len(set(names)) == len(names)),
+            f"{module} requires nonempty, unique names in each selected list",
+        )
+    return MeasurementStep(module, "image_area_occupied", images, objects)
+
+
 _TRANSLATORS = {
+    "MeasureImageAreaOccupied": _translate_measure_image_area_occupied,
+    "MeasureImageSkeleton": _translate_measure_image_skeleton,
+    "MeasureImageOverlap": _translate_overlap,
+    "MeasureObjectOverlap": _translate_overlap,
+    "MeasureObjectSkeleton": _translate_object_skeleton,
     "OverlayOutlines": _translate_overlay_outlines,
     "MeasureImageQuality": _translate_image_quality,
     "FlagImage": _translate_flag_image,
@@ -2137,6 +2400,7 @@ class Pipeline:
         *,
         objects: Mapping[str, np.ndarray] | None = None,
         object_diagnostics: Mapping[str, np.ndarray] | None = None,
+        masks: Mapping[str, np.ndarray] | None = None,
     ) -> tuple[
         dict[str, SegmentationResult],
         dict[str, SecondaryObjectsResult | TertiaryObjectsResult],
@@ -2144,7 +2408,10 @@ class Pipeline:
     ]:
         """Prepare images, identify primary/secondary/tertiary objects, and measure."""
         result = self.run_detailed(
-            images, objects=objects, object_diagnostics=object_diagnostics
+            images,
+            objects=objects,
+            object_diagnostics=object_diagnostics,
+            masks=masks,
         )
         return result.primary, result.secondary, result.measurements
 
@@ -2155,19 +2422,41 @@ class Pipeline:
         scaling: Mapping[str, float] | None = None,
         objects: Mapping[str, np.ndarray] | None = None,
         object_diagnostics: Mapping[str, np.ndarray] | None = None,
+        masks: Mapping[str, np.ndarray] | None = None,
     ) -> PipelineRunResult:
-        """Run a field and return derived images, QC measurements and skip status."""
+        """Run a field and return derived images, QC measurements and skip status.
+
+        ``masks`` supplies optional boolean masks keyed by input image
+        name. MeasureImageOverlap intersects the ground-truth and test
+        masks like CellProfiler's own image masks; mismatched shapes
+        raise the same no-crop-mask error that ``crop_image_similarly``
+        raises without Crop-module metadata.
+        """
         supplied, diagnostics = _validate_external_objects(
             objects or {}, object_diagnostics or {}
         )
         all_images, columns, skipped = self._prepare_with_quality(images, scaling or {})
+        prepared_masks: dict[str, np.ndarray] = {}
+        if not skipped:
+            for name, mask in (masks or {}).items():
+                _require(
+                    name in all_images,
+                    f"mask {name!r}: no image with that name",
+                )
+                plane = np.asarray(mask)
+                _require(
+                    plane.shape == all_images[name].shape,
+                    f"mask {name!r}: shape {plane.shape} does not match the image",
+                )
+                prepared_masks[name] = plane != 0
         primary, secondary, measured = {}, {}, None
+        skeleton_graphs: list[SkeletonGraph] = []
         if not skipped:
             if self._object_order_error is not None:
                 raise CppipeError(self._object_order_error)
             self._check_object_dependencies(all_images, supplied, diagnostics)
             primary, secondary, measured = self._run_prepared(
-                all_images, supplied, diagnostics
+                all_images, supplied, diagnostics, skeleton_graphs, prepared_masks
             )
         if columns:
             if measured is None:
@@ -2183,6 +2472,7 @@ class Pipeline:
                 if plane is not images.get(name)
             },
             skipped,
+            skeleton_graphs,
         )
 
     def _check_object_dependencies(
@@ -2262,6 +2552,8 @@ class Pipeline:
         all_images: dict[str, np.ndarray],
         supplied: dict[str, np.ndarray],
         diagnostics: dict[str, np.ndarray],
+        skeleton_graphs: list[SkeletonGraph],
+        masks: dict[str, np.ndarray],
     ) -> tuple[
         dict[str, SegmentationResult],
         dict[str, SecondaryObjectsResult | TertiaryObjectsResult],
@@ -2348,16 +2640,24 @@ class Pipeline:
             self.render_overlays(all_images, all_object_labels)
             return segmentations, secondary_results, None
 
+        geometry_steps = [
+            step for step in self.measurement_steps if step.family in _IMAGE_GEOMETRY
+        ]
+        basic_steps = [
+            step
+            for step in self.measurement_steps
+            if step.family not in _IMAGE_GEOMETRY
+        ]
         families = sorted(
             {
                 step.family
-                for step in self.measurement_steps
+                for step in basic_steps
                 if step.family not in ("neighbors", "object_size_shape")
             }
         )
         measure_images: dict[str, np.ndarray] = {}
         measure_objects: dict[str, np.ndarray] = {}
-        for step in self.measurement_steps:
+        for step in basic_steps:
             for name in step.images:
                 if name not in all_images:
                     msg = f"{step.module_name} needs image {name!r}, not provided"
@@ -2462,6 +2762,40 @@ class Pipeline:
                 for scope, columns in shape_result.features.items():
                     measured.features.setdefault(scope, {}).update(columns)
                 measured.object_ids.update(shape_result.object_ids)
+        for geometry_step in geometry_steps:
+            if measured is None:
+                measured = MeasurementResult("Image", {}, {}, [])
+            if geometry_step.family == "object_skeleton":
+                branchpoints, graph = _measure_object_skeleton(
+                    geometry_step, measurement_images, all_object_labels, measured
+                )
+                if (
+                    branchpoints is not None
+                    and geometry_step.skeleton_branchpoint_name is not None
+                ):
+                    name = geometry_step.skeleton_branchpoint_name
+                    _require(
+                        name not in all_images,
+                        f"{geometry_step.module_name}: output {name!r} already exists",
+                    )
+                    all_images[name] = branchpoints
+                if graph is not None:
+                    skeleton_graphs.append(graph)
+                continue
+            image_geometry: dict[str, int] | dict[str, float]
+            if geometry_step.family == "image_skeleton":
+                image_geometry = _measure_image_skeleton(
+                    geometry_step, measurement_images
+                )
+            elif geometry_step.family == "image_area_occupied":
+                image_geometry = _measure_area_occupied(
+                    geometry_step, measurement_images, all_object_labels
+                )
+            else:
+                image_geometry = _measure_overlap(
+                    geometry_step, measurement_images, all_object_labels, masks
+                )
+            measured.features.setdefault("Image", {}).update(image_geometry)
         for granularity_step in self.granularity_steps:
             for image_name in granularity_step.images:
                 if image_name not in all_images:
@@ -2724,12 +3058,37 @@ class Pipeline:
 
 
 @dataclass(frozen=True)
+class SkeletonGraph:
+    """One field's CellProfiler-style vertex and edge CSV tables."""
+
+    vertices_csv: str
+    edges_csv: str
+
+    def write(self, vertices: str | Path, edges: str | Path) -> None:
+        """Write to two explicit, distinct paths. Do not overwrite files."""
+        vertex_path, edge_path = Path(vertices), Path(edges)
+        if vertex_path.resolve() == edge_path.resolve():
+            raise ValueError("vertex and edge paths must be distinct")
+        with vertex_path.open("x", encoding="utf-8", newline="") as vertex_file:
+            try:
+                edge_file = edge_path.open("x", encoding="utf-8", newline="")
+            except OSError:
+                vertex_file.close()
+                vertex_path.unlink()
+                raise
+            with edge_file:
+                vertex_file.write(self.vertices_csv)
+                edge_file.write(self.edges_csv)
+
+
+@dataclass(frozen=True)
 class PipelineRunResult:
     primary: dict[str, SegmentationResult]
     secondary: dict[str, SecondaryObjectsResult | TertiaryObjectsResult]
     measurements: MeasurementResult | None
     derived_images: dict[str, np.ndarray]
     skipped: bool
+    skeleton_graphs: list[SkeletonGraph] = field(default_factory=list)
 
 
 def _missing_objects(module: str, name: str) -> str:

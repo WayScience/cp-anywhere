@@ -121,7 +121,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -134,7 +138,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -147,7 +155,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -211,7 +223,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -224,7 +240,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -237,7 +257,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -301,7 +325,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -314,7 +342,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -327,7 +359,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -419,7 +455,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -518,7 +558,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -591,7 +635,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -604,7 +652,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -617,7 +669,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -995,7 +1051,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1008,7 +1068,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1021,7 +1085,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1085,7 +1153,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1098,7 +1170,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1111,7 +1187,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1175,7 +1255,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1188,7 +1272,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1201,7 +1289,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": true,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1265,7 +1357,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1278,7 +1374,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1291,7 +1391,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": true,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1356,7 +1460,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1369,7 +1477,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1382,7 +1494,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1709,7 +1825,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureImageIntensity",
@@ -1722,7 +1842,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -1735,7 +1859,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -1947,7 +2075,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": true,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -2039,7 +2171,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectSizeShape",
@@ -2052,7 +2188,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectSizeShape",
@@ -2065,7 +2205,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectSizeShape",
@@ -2078,7 +2222,11 @@
         "calculate_advanced": true,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],
@@ -2254,7 +2402,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectIntensity",
@@ -2271,7 +2423,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       },
       {
         "module_name": "MeasureObjectNeighbors",
@@ -2284,7 +2440,11 @@
         "calculate_advanced": false,
         "wants_excluded_objects": false,
         "wants_expand": false,
-        "neighbors_distance": null
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
       }
     ],
     "granularity_steps": [],

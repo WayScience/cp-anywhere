@@ -32,6 +32,31 @@ def instance_f1(
     iou_threshold: float = 0.5,
 ) -> float: ...
 def foreground_dice(predicted: np.ndarray, reference: np.ndarray) -> float: ...
+def measure_image_overlap(
+    truth: np.ndarray,
+    test: np.ndarray,
+    test_name: str,
+    emd: tuple[str, int, int, bool] | None = None,
+    truth_mask: np.ndarray | None = None,
+    test_mask: np.ndarray | None = None,
+) -> dict[str, float]: ...
+def measure_object_overlap(
+    truth: np.ndarray,
+    test: np.ndarray,
+    truth_name: str,
+    test_name: str,
+    emd: tuple[str, int, int, bool] | None = None,
+) -> dict[str, float]: ...
+def measure_object_skeleton(
+    pixels: np.ndarray,
+    labels: np.ndarray,
+    name: str,
+    options: tuple[int | None, bool],
+    intensity: np.ndarray | None,
+) -> dict[str, Any]: ...
+def measure_image_skeleton(pixels: np.ndarray) -> tuple[int, int]: ...
+def measure_binary_area(pixels: np.ndarray) -> tuple[float, float, float]: ...
+def measure_object_area(labels: np.ndarray) -> tuple[float, float, float]: ...
 
 # Only present in native builds that enable the stardist-model feature.
 def stardist_segment(

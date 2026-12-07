@@ -274,7 +274,7 @@ fn inertia_eigenvalues(a: f64, b: f64, c: f64) -> (f64, f64) {
     (major.max(0.0), minor.max(0.0))
 }
 
-fn perimeter(mask: &[bool], height: usize, width: usize) -> f64 {
+pub(crate) fn perimeter(mask: &[bool], height: usize, width: usize) -> f64 {
     let mut border = vec![false; mask.len()];
     for y in 0..height {
         for x in 0..width {

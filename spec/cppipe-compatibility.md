@@ -422,6 +422,87 @@ precede the overlay in the file. Overlay outputs cannot feed other executable
 modules. Python callers can retrieve them from `Pipeline.run_detailed(...).derived_images`;
 an explicit `SaveImagesStep.write` can then save a supplied overlay array.
 
+## `MeasureImageAreaOccupied` and `MeasureImageSkeleton`
+
+`MeasureImageAreaOccupied` revision 5 reads the mode and two name lists.
+Supported modes are `Binary Image`, `Objects`, and `Both` on 2D arrays.
+Binary images must have zero and one as their prepared pixel values.
+Object sets use retained labels and may have sparse IDs. The outputs are
+`AreaOccupied_AreaOccupied_<name>`, `AreaOccupied_Perimeter_<name>`, and
+`AreaOccupied_TotalArea_<name>` under `Image`. The object mode rounds each
+label's perimeter before summing. This is distinct from merging all
+objects into one binary image. Volumes and parent-image masks are outside scope.
+
+`MeasureImageSkeleton` revision 1 takes a named, prepared 2D or 3D skeleton
+image. It measures the foreground as supplied; it does not thin an image
+or execute `MorphologicalSkeleton`. It reports `Skeleton_Branches_<name>`
+and `Skeleton_Endpoints_<name>` under `Image`. The branch count is a count
+of branch pixels, not of separate branches. The port preserves the
+pinned reference's running-sum and truncation behavior for these counts.
+
+Both modules run via `.cppipe` in Python, native Rust, and WASM. They are
+not part of the original `measure()` family selector.
+
+## Overlap and object skeleton measurements
+
+`MeasureImageOverlap` revision 5 compares two same-grid binary images or
+volumes. It reports F-factor, precision, recall, true and false positive
+and negative rates, Rand index, and adjusted Rand index under `Image`,
+with names ending in the test image name. CellProfiler lays a 3D volume
+out as a tall 2D array before labeling regions for the Rand scores; this
+is not a 3D connected-component measurement. With `Calculate EMD: Yes`
+and `Penalize missing` set, the module also reports
+`Overlap_EarthMoversDistance_<test image>`. The EMD cost is the integer
+floor of the Euclidean distance, capped at `Maximum distance`; it is
+checked exactly against the CellProfiler oracle on generated sweep cases.
+Both point-decimation choices run: K Means decimates when the masked
+foreground exceeds the cap, and Skeleton decimation works at any count.
+The pinned module builds "Maximum # of points" with a floor of 100 and a
+default of 250, and its silent setter keeps 250 for anything smaller;
+this port mirrors that revert. K Means with more foreground than the
+effective cap needs scikit-learn's KMeans and is an explicit gap that
+raises. Image masks intersect both inputs the way CellProfiler's own
+image masks do: supply boolean masks per image name to `run` /
+`run_detailed`; shapes must match, and different-size inputs without a
+mask reproduce CellProfiler's crop-mask error messages.
+
+`MeasureObjectOverlap` revision 2 reports the same named scores for two
+same-grid 2D label arrays. Each pixel has at most one label in each array.
+The object module uses CellProfiler's dominant matches and can return
+`NaN` for undefined scores. Column names end in the truth and test object
+set names, in that order. It also reports
+`Overlap_EarthMoversDistance_<truth>_<test>` under the same settings,
+with the same decimation behavior as the image module: K Means over the
+effective cap raises (scikit-learn gap), Skeleton decimation runs, and
+"Maximum # of points" below 100 silently reverts to 250. Crop metadata
+from the Crop/Align modules is not carried through the pipeline runner;
+matching CellProfiler's error messages is tested.
+
+`MeasureObjectSkeleton` revision 3 accepts a 2D binary skeleton image and
+a same-grid seed label array. Both dimensions must be at least two.
+It can fill holes up to the chosen positive pixel area before thinning.
+It reports the number of trunks, non-trunk branches, and branch ends, plus
+skeleton length outside the dilated seeds. Values are per seed label,
+with rows for gaps up to the maximum label ID.
+
+`Branchpoint image?: Yes` additionally renders a named 2D RGB branchpoint
+image with the pinned module's exact color conventions: plain background
+is black, seeds' vicinity is 0.1-weighted gray, farther endpoints are
+blue, farther branch and trunk pixels are red or green, and endpoints
+entirely inside a one-pixel-wide dilated seed region are white. The
+values are checked exactly against the oracle in
+`tests/cppipe/test_optional_measurement_outputs.py`. `Export graph?: Yes`
+additionally builds the pinned
+module's vertex and edge tables from a caller-supplied 2D intensity
+image (which must be on the skeleton grid but also need not be a
+MorphologicalSkeleton output). Each `PipelineRunResult.skeleton_graphs`
+entry holds the two CSV texts; write them with `SkeletonGraph.write()`
+to explicit, distinct paths, or use `derived_images` for the rendered
+image (the runner never writes files).
+
+All three run through imported `.cppipe` pipelines. They do not change
+the default `measure()` family selector.
+
 ## `MeasureImageQuality` and `FlagImage`
 
 `MeasureImageQuality` revision 6 supports 2D grayscale blur and saturation metrics

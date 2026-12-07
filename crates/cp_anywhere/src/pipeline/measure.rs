@@ -36,6 +36,14 @@ struct MeasurementStep {
     wants_expand: bool,
     #[serde(default)]
     neighbors_distance: Option<u32>,
+    #[serde(default)]
+    skeleton_max_hole: Option<usize>,
+    #[serde(default)]
+    overlap_emd: Option<(String, usize, u32, bool)>,
+    #[serde(default)]
+    skeleton_branchpoint_name: Option<String>,
+    #[serde(default)]
+    skeleton_graph_intensity: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -46,6 +54,11 @@ fn default_true() -> bool {
 #[serde(rename_all = "snake_case")]
 enum Family {
     ImageIntensity,
+    ImageAreaOccupied,
+    ImageSkeleton,
+    ImageOverlap,
+    ObjectOverlap,
+    ObjectSkeleton,
     ObjectIntensity,
     ObjectSizeShape,
     Neighbors,
@@ -121,9 +134,65 @@ enum FastCostes {
     Accurate,
 }
 
-pub(crate) fn measure(plan: &Value, state: &State) -> Result<Option<ResultTable>, String> {
+pub(crate) fn measure(plan: &Value, state: &mut State) -> Result<Option<ResultTable>, String> {
     let plan = MeasurementPlan::deserialize(plan).map_err(|e| format!("measurement plan: {e}"))?;
-    let mut table = measure_basic(&plan.measurement_steps, state)?;
+    let mut table = measure_basic(
+        &plan
+            .measurement_steps
+            .iter()
+            .filter(|step| {
+                !matches!(
+                    step.family,
+                    Family::ImageSkeleton
+                        | Family::ImageAreaOccupied
+                        | Family::ImageOverlap
+                        | Family::ObjectOverlap
+                        | Family::ObjectSkeleton
+                )
+            })
+            .collect::<Vec<_>>(),
+        state,
+    )?;
+    for step in plan
+        .measurement_steps
+        .iter()
+        .filter(|step| step.family == Family::ImageSkeleton)
+    {
+        let [name] = step.images.as_slice() else {
+            return Err("MeasureImageSkeleton requires one skeleton image".into());
+        };
+        let plane = image(state, &step.module_name, name)?;
+        let (branches, endpoints) =
+            core::image_geometry::skeleton(&plane.shape, &plane.converted())
+                .map_err(|error| format!("MeasureImageSkeleton: {error}"))?;
+        let result = get_table(&mut table);
+        core::put_int(
+            result,
+            "Image",
+            format!("Skeleton_Branches_{name}"),
+            vec![branches],
+        );
+        core::put_int(
+            result,
+            "Image",
+            format!("Skeleton_Endpoints_{name}"),
+            vec![endpoints],
+        );
+    }
+    for step in plan
+        .measurement_steps
+        .iter()
+        .filter(|step| step.family == Family::ImageAreaOccupied)
+    {
+        measure_area_occupied(step, state, &mut table)?;
+    }
+    for step in &plan.measurement_steps {
+        if matches!(step.family, Family::ImageOverlap | Family::ObjectOverlap) {
+            measure_overlap(step, state, &mut table)?;
+        } else if step.family == Family::ObjectSkeleton {
+            measure_object_skeleton(step, state, &mut table)?;
+        }
+    }
     for step in &plan.granularity_steps {
         measure_granularity(step, state, &mut table)?;
     }
@@ -203,7 +272,7 @@ fn merge_core(table: &mut Option<ResultTable>, result: ResultTable) {
     }
 }
 
-fn measure_basic(steps: &[MeasurementStep], state: &State) -> Result<Option<ResultTable>, String> {
+fn measure_basic(steps: &[&MeasurementStep], state: &State) -> Result<Option<ResultTable>, String> {
     if steps.is_empty() {
         return Ok(None);
     }
@@ -236,7 +305,13 @@ fn measure_basic(steps: &[MeasurementStep], state: &State) -> Result<Option<Resu
         match step.family {
             Family::ImageIntensity => families.image_intensity = true,
             Family::ObjectIntensity => families.object_intensity = true,
-            Family::Neighbors | Family::ObjectSizeShape => (),
+            Family::Neighbors
+            | Family::ObjectSizeShape
+            | Family::ImageSkeleton
+            | Family::ImageAreaOccupied
+            | Family::ImageOverlap
+            | Family::ObjectOverlap
+            | Family::ObjectSkeleton => (),
         }
     }
 
@@ -400,6 +475,170 @@ fn measure_basic(steps: &[MeasurementStep], state: &State) -> Result<Option<Resu
         merge_core(&mut table, result);
     }
     Ok(table)
+}
+
+fn measure_object_skeleton(
+    step: &MeasurementStep,
+    state: &mut State,
+    table: &mut Option<ResultTable>,
+) -> Result<(), String> {
+    let module = &step.module_name;
+    let ([name], [seed]) = (step.images.as_slice(), step.objects.as_slice()) else {
+        return Err(format!(
+            "{module} requires one skeleton image and seed object set"
+        ));
+    };
+    let plane = image(state, module, name)?;
+    let (shape, labels) = object(state, module, seed)?;
+    same_shape(module, seed, shape, &plane.shape)?;
+    let intensity = step
+        .skeleton_graph_intensity
+        .as_deref()
+        .map(|name| {
+            let source = image(state, module, name)?;
+            same_shape(module, name, &source.shape, shape)?;
+            Ok::<_, String>(source.converted())
+        })
+        .transpose()?;
+    let output = core::object_skeleton::measure_outputs(
+        shape,
+        labels,
+        &plane.converted(),
+        core::object_skeleton::OutputOptions {
+            max_hole: step.skeleton_max_hole,
+            branchpoints: step.skeleton_branchpoint_name.is_some(),
+            intensity: intensity.as_deref(),
+        },
+    )
+    .map_err(|error| format!("{module}: {error}"))?;
+    if let (Some(name), Some(values)) = (&step.skeleton_branchpoint_name, output.branchpoints) {
+        if state.image(name).is_some() || state.branchpoint_images.contains_key(name) {
+            return Err(format!("{module}: output {name:?} already exists"));
+        }
+        let mut shape = shape.to_vec();
+        shape.push(3);
+        state.branchpoint_images.insert(
+            name.clone(),
+            Plane {
+                shape,
+                values,
+                dtype: super::Dtype::Float32,
+            },
+        );
+    }
+    if let Some(graph) = output.graph {
+        state.skeleton_graphs.push(graph);
+    }
+    merge_objects(
+        table,
+        seed,
+        core::object_skeleton::columns(output.values, name),
+    );
+    Ok(())
+}
+
+fn measure_overlap(
+    step: &MeasurementStep,
+    state: &State,
+    table: &mut Option<ResultTable>,
+) -> Result<(), String> {
+    let module = &step.module_name;
+    let opts = match step.overlap_emd.clone() {
+        None => None,
+        Some((method, max_points, max_distance, penalize_missing)) => {
+            let decimation = match method.as_str() {
+                "kmeans" => core::overlap::Decimation::KMeans,
+                _ => core::overlap::Decimation::Skeleton,
+            };
+            Some(core::overlap::EmdOptions::from_parts(
+                decimation,
+                max_points,
+                max_distance,
+                penalize_missing,
+            )?)
+        }
+    };
+    let (values, suffix, emd) = if step.family == Family::ImageOverlap {
+        let [truth, test] = step.images.as_slice() else {
+            return Err(format!("{module} requires two inputs"));
+        };
+        let (truth_image, test_image) = (image(state, module, truth)?, image(state, module, test)?);
+        same_shape(module, test, &test_image.shape, &truth_image.shape)?;
+        let truth_mask = state.masks.get(truth).map(Vec::as_slice);
+        let test_mask = state.masks.get(test).map(Vec::as_slice);
+        let (a, b) = (truth_image.converted(), test_image.converted());
+        (
+            core::overlap::images(
+                &truth_image.shape,
+                &test_image.shape,
+                &a,
+                &b,
+                truth_mask,
+                test_mask,
+            ),
+            test.clone(),
+            opts.map(|opt| {
+                core::overlap::image_emd(
+                    &truth_image.shape,
+                    &test_image.shape,
+                    &a,
+                    &b,
+                    truth_mask,
+                    test_mask,
+                    opt,
+                )
+            }),
+        )
+    } else {
+        let [truth, test] = step.objects.as_slice() else {
+            return Err(format!("{module} requires two inputs"));
+        };
+        let (shape, truth_labels) = object(state, module, truth)?;
+        let (test_shape, test_labels) = object(state, module, test)?;
+        same_shape(module, test, test_shape, shape)?;
+        (
+            core::overlap::objects(shape, truth_labels, test_labels),
+            format!("{truth}_{test}"),
+            opts.map(|opt| core::overlap::object_emd(shape, truth_labels, test_labels, opt)),
+        )
+    };
+    let values = values.map_err(|e| format!("{module}: {e}"))?;
+    let emd = emd.transpose().map_err(|e| format!("{module}: {e}"))?;
+    let column = emd.map(|value| (format!("Overlap_EarthMoversDistance_{suffix}"), value));
+    merge_image(table, core::overlap::columns(values, &suffix).chain(column));
+    Ok(())
+}
+
+fn measure_area_occupied(
+    step: &MeasurementStep,
+    state: &State,
+    table: &mut Option<ResultTable>,
+) -> Result<(), String> {
+    let module = &step.module_name;
+    let mut write = |name, values: Result<(f64, f64, f64), String>| {
+        let (area, perimeter, total) = values.map_err(|error| format!("{module}: {error}"))?;
+        merge_image(
+            table,
+            [
+                (format!("AreaOccupied_AreaOccupied_{name}"), area),
+                (format!("AreaOccupied_Perimeter_{name}"), perimeter),
+                (format!("AreaOccupied_TotalArea_{name}"), total),
+            ],
+        );
+        Ok::<_, String>(())
+    };
+    for name in &step.images {
+        let plane = image(state, module, name)?;
+        write(
+            name,
+            core::image_geometry::binary_area(&plane.shape, &plane.converted()),
+        )?;
+    }
+    for name in &step.objects {
+        let (shape, labels) = object(state, module, name)?;
+        write(name, core::image_geometry::object_area(shape, labels))?;
+    }
+    Ok(())
 }
 
 fn dimensions_2d(plane: &Plane, module: &str, name: &str) -> Result<(usize, usize), String> {
@@ -721,6 +960,9 @@ mod tests {
             shapes: Default::default(),
             primary_shapes: Default::default(),
             derived: Default::default(),
+            branchpoint_images: Default::default(),
+            skeleton_graphs: Default::default(),
+            masks: Default::default(),
         }
     }
 
@@ -745,7 +987,7 @@ mod tests {
             "texture_steps": [{"images":["Z"], "objects":["Input"], "gray_levels":8, "scales":[1], "wants_image_measurements":true, "wants_object_measurements":true}],
             "colocalization_steps": [{"images":["Z", "A"], "objects":["Input"], "threshold_percent":15.0, "fast_costes":"faster", "do_corr_and_slope":true, "do_manders":false, "do_rwc":false, "do_overlap":false, "do_costes":false, "wants_image_measurements":true, "wants_object_measurements":true}]
         });
-        let out = measure(&plan, &state).unwrap().unwrap();
+        let out = measure(&plan, &mut state).unwrap().unwrap();
         let image = &out.features["Image"];
         let objects = &out.features["Input"];
         assert!(matches!(&objects["Granularity_2_Z"], Column::Float(v) if v == &[0.0, 0.0]));
@@ -773,7 +1015,7 @@ mod tests {
             {"module_name":"MeasureObjectNeighbors", "family":"neighbors", "images":[], "objects":["Input"], "wants_expand":true},
             {"module_name":"MeasureObjectIntensity", "family":"object_intensity", "images":["Z"], "objects":["Input"]}
         ]});
-        let out = measure(&plan, &state).unwrap().unwrap();
+        let out = measure(&plan, &mut state).unwrap().unwrap();
         let columns = &out.features["Input"];
         assert!(
             matches!(&columns["Neighbors_NumberOfNeighbors_Expanded"], Column::Int(v) if v == &[1, 1])
@@ -793,10 +1035,12 @@ mod tests {
 
         // A transposed shape with the same element count is not aligned.
         state.images[1].1.shape = vec![4, 16];
-        assert!(measure(&plan, &state).unwrap_err().contains("same shape"));
+        assert!(measure(&plan, &mut state)
+            .unwrap_err()
+            .contains("same shape"));
         state.images[1].1.shape = vec![8, 8];
         state.images[1].1.dtype = Dtype::Float64;
-        assert!(measure(&plan, &state).unwrap_err().contains("integer"));
+        assert!(measure(&plan, &mut state).unwrap_err().contains("integer"));
     }
 
     #[test]
@@ -826,6 +1070,8 @@ mod tests {
         let plan = json!({"measurement_steps": [
             {"module_name":"MeasureObjectNeighbors", "family":"neighbors", "images":[], "objects":["Input"], "wants_excluded_objects":true}
         ]});
-        assert!(measure(&plan, &state).unwrap_err().contains("same shape"));
+        assert!(measure(&plan, &mut state)
+            .unwrap_err()
+            .contains("same shape"));
     }
 }

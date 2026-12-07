@@ -12,12 +12,15 @@ pub mod clock;
 pub mod colocalization;
 pub mod granularity;
 pub mod illumination;
+pub mod image_geometry;
 pub mod image_quality;
 pub mod intensity_distribution;
 pub mod metrics;
 mod mt19937;
 mod neighbors_distance;
+pub mod object_skeleton;
 pub mod outline_overlay;
+pub mod overlap;
 #[cfg(feature = "pipeline")]
 pub mod pipeline;
 pub mod segmentation;
@@ -1168,7 +1171,7 @@ fn neighbor_outline(labels: &[u32], shape: &[usize]) -> Vec<bool> {
 /// `labels[i, j]`) -- oracle-verified against real scipy, see
 /// `scripts/reference/generate_neighbors_expand.py` and
 /// `fixtures/neighbors_expand/*.json`.
-fn nearest_label_fill(labels: &[u32], shape: &[usize]) -> Vec<u32> {
+pub(crate) fn nearest_label_fill(labels: &[u32], shape: &[usize]) -> Vec<u32> {
     let rows = shape[0];
     let cols = shape[1];
     let inf = ((rows * rows + cols * cols) as f64) * 1e6 + 1e6;

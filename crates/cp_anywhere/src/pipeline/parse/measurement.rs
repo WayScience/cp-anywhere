@@ -29,6 +29,10 @@ fn measurement_step(
         "wants_excluded_objects": flags.wants_excluded_objects,
         "wants_expand": flags.wants_expand,
         "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null,
     })
 }
 
@@ -39,6 +43,141 @@ pub(super) fn object_intensity(raw: &RawModule<'_>) -> Result<Value, String> {
         "object_intensity",
         &list(images),
         &list(objects),
+        MeasurementFlags::default(),
+    ))
+}
+
+pub(super) fn image_area_occupied(raw: &RawModule<'_>) -> Result<Value, String> {
+    let [mode, image_names, object_names] = raw.exact()?;
+    let (wants_images, wants_objects) = match mode {
+        "Binary Image" => (true, false),
+        "Objects" => (false, true),
+        "Both" => (true, true),
+        _ => return Err(raw.error(format_args!("unsupported mode {mode:?}"))),
+    };
+    let images = if wants_images {
+        list(image_names)
+    } else {
+        Vec::new()
+    };
+    let objects = if wants_objects {
+        list(object_names)
+    } else {
+        Vec::new()
+    };
+    for (active, names) in [(wants_images, &images), (wants_objects, &objects)] {
+        if active && (names.is_empty() || names.iter().collect::<HashSet<_>>().len() != names.len())
+        {
+            return Err(raw.error("requires nonempty, unique names in each selected list"));
+        }
+    }
+    Ok(measurement_step(
+        raw,
+        "image_area_occupied",
+        &images,
+        &objects,
+        MeasurementFlags::default(),
+    ))
+}
+
+pub(super) fn image_overlap(raw: &RawModule<'_>) -> Result<Value, String> {
+    overlap(raw, false)
+}
+
+pub(super) fn object_overlap(raw: &RawModule<'_>) -> Result<Value, String> {
+    overlap(raw, true)
+}
+
+fn overlap(raw: &RawModule<'_>, objects: bool) -> Result<Value, String> {
+    let [truth, test, emd, points, method, distance, penalize] = raw.exact()?;
+    let mut opts = Value::Null;
+    if raw.yes_no("Earth Mover's Distance", emd)? {
+        let decimation = match method {
+            "K Means" => "kmeans",
+            "Skeleton" => "skeleton",
+            _ => {
+                return Err(raw.error(format_args!(
+                    "unsupported Earth Mover's Distance decimation {method:?}"
+                )))
+            }
+        };
+        let positive = |field, value| {
+            raw.int(field, value)?
+                .as_i64()
+                .filter(|&v| (1..=i64::from(i32::MAX)).contains(&v))
+                .ok_or_else(|| raw.error("invalid Earth Mover's Distance settings"))
+        };
+        opts = json!([
+            decimation,
+            positive("Maximum points", points)?,
+            positive("Maximum distance", distance)?,
+            raw.yes_no("Penalize missing", penalize)?
+        ]);
+    }
+    let names = [truth, test];
+    if names.iter().any(|&name| name.is_empty() || name == "None") {
+        return Err(raw.error("requires named ground truth and test inputs"));
+    }
+    let (family, images, objects) = if objects {
+        ("object_overlap", [].as_slice(), names.as_slice())
+    } else {
+        ("image_overlap", names.as_slice(), [].as_slice())
+    };
+    let mut step = measurement_step(raw, family, images, objects, MeasurementFlags::default());
+    step["overlap_emd"] = opts;
+    Ok(step)
+}
+
+pub(super) fn object_skeleton(raw: &RawModule<'_>) -> Result<Value, String> {
+    let [seed, skeleton, output, branch_name, fill, hole, graph, intensity, _, _, _] =
+        raw.exact()?;
+    let branchpoints = raw.yes_no("Branchpoint image", output)?;
+    let graph = raw.yes_no("Export graph", graph)?;
+    if branchpoints && matches!(branch_name, "" | "None") {
+        return Err(raw.error("requires a branchpoint image name"));
+    }
+    if graph && matches!(intensity, "" | "None") {
+        return Err(raw.error("requires a graph intensity image"));
+    }
+    if [seed, skeleton]
+        .iter()
+        .any(|&name| name.is_empty() || name == "None")
+    {
+        return Err(raw.error("requires a named skeleton and seed object set"));
+    }
+    let mut step = measurement_step(
+        raw,
+        "object_skeleton",
+        &[skeleton],
+        &[seed],
+        MeasurementFlags::default(),
+    );
+    if raw.yes_no("Fill holes", fill)? {
+        let value = raw.int("Maximum hole size", hole)?;
+        if !matches!(value.as_u64(), Some(n) if (1..=u64::from(u32::MAX)).contains(&n)) {
+            return Err(raw.error("invalid maximum hole size"));
+        }
+        step["skeleton_max_hole"] = json!(value);
+    }
+    if branchpoints {
+        step["skeleton_branchpoint_name"] = json!(branch_name);
+    }
+    if graph {
+        step["skeleton_graph_intensity"] = json!(intensity);
+    }
+    Ok(step)
+}
+
+pub(super) fn image_skeleton(raw: &RawModule<'_>) -> Result<Value, String> {
+    let [name] = raw.exact()?;
+    if name.is_empty() || name == "None" {
+        return Err(raw.error("requires a skeleton image"));
+    }
+    Ok(measurement_step(
+        raw,
+        "image_skeleton",
+        &[name],
+        &[],
         MeasurementFlags::default(),
     ))
 }

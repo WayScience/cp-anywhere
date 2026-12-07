@@ -58,6 +58,13 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
             "IdentifySecondaryObjects" => ("10", "secondary_steps", segmentation::secondary),
             "IdentifyTertiaryObjects" => ("3", "tertiary_steps", segmentation::tertiary),
             "MeasureImageIntensity" => ("4", "measurement_steps", measurement::image_intensity),
+            "MeasureImageOverlap" => ("5", "measurement_steps", measurement::image_overlap),
+            "MeasureObjectOverlap" => ("2", "measurement_steps", measurement::object_overlap),
+            "MeasureObjectSkeleton" => ("3", "measurement_steps", measurement::object_skeleton),
+            "MeasureImageAreaOccupied" => {
+                ("5", "measurement_steps", measurement::image_area_occupied)
+            }
+            "MeasureImageSkeleton" => ("1", "measurement_steps", measurement::image_skeleton),
             "MeasureObjectIntensity" => ("4", "measurement_steps", measurement::object_intensity),
             "MeasureObjectNeighbors" => ("3", "measurement_steps", measurement::neighbors),
             "MeasureObjectSizeShape" => ("3", "measurement_steps", measurement::size_shape),

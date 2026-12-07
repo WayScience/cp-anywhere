@@ -70,6 +70,8 @@ pub struct PipelineInputs {
     pub object_diagnostics: Vec<(String, Plane)>,
     /// Original acquisition scaling, keyed by input image name.
     pub scaling: BTreeMap<String, f64>,
+    /// Boolean masks keyed by input image name.
+    pub masks: Vec<(String, Plane)>,
 }
 
 impl Plane {
@@ -156,6 +158,7 @@ pub struct RunResult {
     pub secondary: BTreeMap<String, SecondaryObjectsResult>,
     pub tertiary: BTreeMap<String, TertiaryObjectsResult>,
     pub derived_images: BTreeMap<String, Plane>,
+    pub skeleton_graphs: Vec<crate::object_skeleton::Graph>,
     pub object_shapes: BTreeMap<String, Vec<usize>>,
     pub measurements: Option<ResultTable>,
 }
@@ -170,6 +173,9 @@ pub(crate) struct State {
     shapes: BTreeMap<String, Vec<usize>>,
     primary_shapes: BTreeMap<String, Vec<usize>>,
     derived: std::collections::BTreeSet<String>,
+    branchpoint_images: BTreeMap<String, Plane>,
+    skeleton_graphs: Vec<crate::object_skeleton::Graph>,
+    pub(crate) masks: BTreeMap<String, Vec<bool>>,
 }
 
 impl State {

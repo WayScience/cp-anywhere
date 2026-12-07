@@ -650,6 +650,7 @@ pub(super) fn run(
         objects,
         object_diagnostics,
         scaling,
+        masks,
     } = inputs;
     let mut names = BTreeSet::new();
     for (name, plane) in &images {
@@ -670,6 +671,9 @@ pub(super) fn run(
         shapes: Default::default(),
         primary_shapes: Default::default(),
         derived: Default::default(),
+        branchpoint_images: Default::default(),
+        skeleton_graphs: Default::default(),
+        masks: Default::default(),
     };
     if scaling
         .iter()
@@ -701,6 +705,32 @@ pub(super) fn run(
         let labels = input_labels(&name, &plane)?;
         state.object_diagnostics.insert(name, labels);
     }
+    let mut masks_by_name = BTreeMap::new();
+    for (name, plane) in masks {
+        if masks_by_name.contains_key(&name) {
+            return Err(format!("duplicate mask name {name:?}"));
+        }
+        if !matches!(plane.dtype, Dtype::Bool) {
+            return Err(format!("input mask {name:?} must be a boolean plane"));
+        }
+        plane
+            .validate()
+            .map_err(|error| format!("input mask {name:?}: {error}"))?;
+        let expected = state
+            .images
+            .iter()
+            .find(|(key, _)| key == &name)
+            .map(|(_, plane)| plane.shape.clone())
+            .ok_or_else(|| format!("input mask {name:?}: no image with that name"))?;
+        if expected != plane.shape {
+            return Err(format!(
+                "input mask {name:?}: {:?} does not match the image {:?}",
+                plane.shape, expected
+            ));
+        }
+        masks_by_name.insert(name, plane.values.iter().map(|&v| v != 0.0).collect());
+    }
+    state.masks = masks_by_name;
     let mut columns = ImageColumns::new();
     let skipped = run_preprocessing(plan, &mut state, &names, &scaling, &mut columns)?;
     let mut measurements = None;
@@ -710,7 +740,7 @@ pub(super) fn run(
         }
         check_object_dependencies(plan, &state)?;
         run_segmentation(plan, &mut state)?;
-        measurements = measure::measure(plan, &state)?;
+        measurements = measure::measure(plan, &mut state)?;
         super::overlay::run(plan, &mut state)?;
     }
     if !columns.is_empty() {
@@ -731,10 +761,12 @@ pub(super) fn run(
         secondary: state.secondary,
         tertiary: state.tertiary,
         object_shapes: state.shapes,
+        skeleton_graphs: state.skeleton_graphs,
         derived_images: state
             .images
             .into_iter()
             .filter(|(name, _)| state.derived.contains(name))
+            .chain(state.branchpoint_images)
             .collect(),
         measurements,
     })

@@ -15,6 +15,7 @@ pub enum InputRole {
     Image,
     Objects,
     ObjectDiagnostics,
+    Mask,
 }
 
 /// A named row-major plane within a contiguous input buffer.
@@ -86,6 +87,7 @@ pub fn unpack_inputs(
             InputRole::Image => &mut inputs.images,
             InputRole::Objects => &mut inputs.objects,
             InputRole::ObjectDiagnostics => &mut inputs.object_diagnostics,
+            InputRole::Mask => &mut inputs.masks,
         };
         planes.push((
             name,
@@ -221,6 +223,9 @@ impl RunResult {
             "secondary": secondary,
             "tertiary": tertiary,
             "derived_images": derived_images,
+            "skeleton_graphs": self.skeleton_graphs.iter().map(|g| json!({
+                "vertices_csv": g.vertices_csv, "edges_csv": g.edges_csv,
+            })).collect::<Vec<_>>(),
             "object_shapes": self.object_shapes,
             "measurements": measurements,
         })
