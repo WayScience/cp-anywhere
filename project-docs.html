@@ -3264,6 +3264,46 @@ on the same test image). The CLI also accepts a pipeline directly:</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cp-anywhere<span class="w"> </span>--pipeline<span class="w"> </span>my_pipeline.cppipe<span class="w"> </span>--image<span class="w"> </span><span class="nv">DNA</span><span class="o">=</span>dna.tif<span class="w"> </span>--output<span class="w"> </span>result.json
 </pre></div>
 </div>
+<section id="additional-measurement-families">
+<h2>Additional measurement families<a class="headerlink" href="#additional-measurement-families" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Area occupied (<code class="docutils literal notranslate"><span class="pre">MeasureImageAreaOccupied</span></code>, revision 5) reports foreground area, perimeter, and total area for 2D binary images, labeled object sets, or both. Look for <code class="docutils literal notranslate"><span class="pre">AreaOccupied_AreaOccupied_&lt;name&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">AreaOccupied_Perimeter_&lt;name&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">AreaOccupied_TotalArea_&lt;name&gt;</span></code> under <code class="docutils literal notranslate"><span class="pre">measurement.features[&quot;Image&quot;]</span></code>. Object perimeters are rounded separately before summing. 3D and parent-image masks are not supported.</p></li>
+<li><p>Image skeleton (<code class="docutils literal notranslate"><span class="pre">MeasureImageSkeleton</span></code>, revision 1) reports branch pixels and endpoints for a supplied 2D or 3D skeleton. Look for <code class="docutils literal notranslate"><span class="pre">Skeleton_Branches_&lt;name&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">Skeleton_Endpoints_&lt;name&gt;</span></code> under <code class="docutils literal notranslate"><span class="pre">measurement.features[&quot;Image&quot;]</span></code>. This module measures an existing skeleton; it does not create one.</p></li>
+<li><p>Image overlap (<code class="docutils literal notranslate"><span class="pre">MeasureImageOverlap</span></code>, revision 5) compares a binary segmentation with a reference on the same 2D or 3D grid. It reports F1 (<code class="docutils literal notranslate"><span class="pre">Ffactor</span></code>), precision, recall, error rates, and Rand scores. For example, <code class="docutils literal notranslate"><span class="pre">Overlap_Precision_Test</span></code> gives the fraction of foreground test pixels that agree with the reference.</p></li>
+<li><p>Object overlap (<code class="docutils literal notranslate"><span class="pre">MeasureObjectOverlap</span></code>, revision 2) compares two sets of labels on the same 2D grid. It accounts for which objects overlap, not just whether a pixel is foreground. Image-level columns include <code class="docutils literal notranslate"><span class="pre">Overlap_Recall_Truth_Test</span></code> and <code class="docutils literal notranslate"><span class="pre">Overlap_AdjustedRandIndex_Truth_Test</span></code>.</p></li>
+<li><p>Object skeleton (<code class="docutils literal notranslate"><span class="pre">MeasureObjectSkeleton</span></code>, revision 3) gives each seed object four measurements: trunk count, non-trunk branch count, endpoint count, and length outside the dilated seeds. Supply a 2D binary skeleton and same-grid seed labels. For example, <code class="docutils literal notranslate"><span class="pre">measurement.features[&quot;Cells&quot;][&quot;ObjectSkeleton_NumberTrunks_Skel&quot;]</span></code> reports trunks for each cell. The module can fill small holes.</p></li>
+</ul>
+<p>Optional outputs, verified against CellProfiler 4.2.8:</p>
+<ul class="simple">
+<li><p>With <code class="docutils literal notranslate"><span class="pre">Calculate</span> <span class="pre">EMD:</span> <span class="pre">Yes</span></code>, both overlap modules report <code class="docutils literal notranslate"><span class="pre">Overlap_EarthMoversDistance_...</span></code>. The score measures the cost of moving foreground pixels to match the reference. Both K Means and Skeleton can reduce the number of points used for this calculation. K Means clusters the combined foreground when it exceeds <code class="docutils literal notranslate"><span class="pre">Maximum</span> <span class="pre">#</span> <span class="pre">of</span> <span class="pre">points</span></code>. If you enter a value below 100, the module uses 250, as CellProfiler does. If you set <code class="docutils literal notranslate"><span class="pre">Penalize</span> <span class="pre">missing:</span> <span class="pre">Yes</span></code>, each unmatched pixel adds <code class="docutils literal notranslate"><span class="pre">Maximum</span> <span class="pre">distance</span></code> to the score.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">Branchpoint</span> <span class="pre">image?:</span> <span class="pre">Yes</span></code>, MeasureObjectSkeleton renders a named 2D RGB branchpoint image with the pinned color conventions: plain background is black, the seeds’ vicinity is 0.1-weighted gray, farther endpoints are blue, farther branch and trunk pixels are red or green, and endpoints entirely inside a one-pixel-wide dilated seed are white. Retrieve it from <code class="docutils literal notranslate"><span class="pre">run_detailed(...).derived_images</span></code>.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">Export</span> <span class="pre">graph?:</span> <span class="pre">Yes</span></code>, MeasureObjectSkeleton also builds the pinned module’s vertex and edge tables from a caller-supplied 2D intensity image on the skeleton grid. Each <code class="docutils literal notranslate"><span class="pre">run_detailed(...).skeleton_graphs</span></code> entry is a <code class="docutils literal notranslate"><span class="pre">SkeletonGraph</span></code> carrying the two CSV texts; write them to explicit, distinct paths with <code class="docutils literal notranslate"><span class="pre">graph.write(&quot;vertices.csv&quot;,</span> <span class="pre">&quot;edges.csv&quot;)</span></code>. The runner itself never writes files.</p></li>
+</ul>
+<p>These families run through imported pipelines and are checked against CellProfiler 4.2.8 reference values. They do not change what <code class="docutils literal notranslate"><span class="pre">measure()</span></code> returns by default.</p>
+</section>
+<section id="image-quality-and-flagging-in-a-pipeline">
+<h2>Image quality and flagging in a pipeline<a class="headerlink" href="#image-quality-and-flagging-in-a-pipeline" title="Link to this heading">#</a></h2>
+<p>An imported <code class="docutils literal notranslate"><span class="pre">MeasureImageQuality</span></code> step reports focus, saturation, intensity,
+acquisition scale, and global thresholds for 2D and 3D grayscale images.
+It accepts binary images and respects image masks. Like CellProfiler, it
+reports <code class="docutils literal notranslate"><span class="pre">TotalVolume</span></code> instead of <code class="docutils literal notranslate"><span class="pre">TotalArea</span></code> in 3D and omits <code class="docutils literal notranslate"><span class="pre">PowerLogLogSlope</span></code>
+for volumes.</p>
+<p>The module supports all seven global threshold methods, including the two-
+and three-class Otsu variants and the MoG object fraction. The module does not
+offer adaptive or per-object thresholds, Manual, or Measurement. The
+experiment summary API computes the mean, median, and standard deviation of
+each threshold across image sets.</p>
+<p>An imported <code class="docutils literal notranslate"><span class="pre">FlagImage</span></code> step can flag on a whole-image measurement, on the
+average of an object measurement, on per-object bounds, or on CellProfiler
+Analyst rules files, including <code class="docutils literal notranslate"><span class="pre">allow_fuzzy</span></code> name matching and the selected
+rules class. The Classifier source is rejected. <code class="docutils literal notranslate"><span class="pre">Ignore</span> <span class="pre">flag</span> <span class="pre">skips</span> <span class="pre">on</span> <span class="pre">last</span> <span class="pre">cycle?</span></code> drops a skip request on the final image set of a <code class="docutils literal notranslate"><span class="pre">run_batch</span></code> run.</p>
+<p>A flag placed after measurement modules runs once those measurements exist, and
+the runner rejects measurement or image-preparation modules after such a flag.
+Python reads the rules file named in the pipeline from <code class="docutils literal notranslate"><span class="pre">rules_directory</span></code> (by
+default, the folder holding the pipeline) and stores the text in
+<code class="docutils literal notranslate"><span class="pre">pipeline.rules_text</span></code>; the browser passes the same text as run options, because
+it has no filesystem.</p>
+</section>
 </section>
 <section id="database-export">
 <h1>Database export<a class="headerlink" href="#database-export" title="Link to this heading">#</a></h1>

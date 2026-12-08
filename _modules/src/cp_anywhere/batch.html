@@ -423,10 +423,14 @@
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_run_image_set</span><span class="p">(</span>
-    <span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span> <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sources</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+    <span class="n">pipeline</span><span class="p">:</span> <span class="n">Pipeline</span><span class="p">,</span>
+    <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">sources</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+    <span class="n">last_image_set</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ImageSetResult</span><span class="p">:</span>
     <span class="n">field</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">run_detailed</span><span class="p">(</span>
-        <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">load_array</span><span class="p">(</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">load_array</span><span class="p">(</span><span class="n">source</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
+        <span class="n">last_image_set</span><span class="o">=</span><span class="n">last_image_set</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">result</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">measurements</span>
     <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
@@ -504,11 +508,21 @@
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;image IDs must be nonempty strings&quot;</span><span class="p">)</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">image_sets</span><span class="p">:</span>
         <span class="k">return</span>
+    <span class="c1"># The batch is one group: its final set is the last ID in input order,</span>
+    <span class="c1"># which decides &quot;Ignore flag skips on last cycle?&quot;.</span>
+    <span class="n">last_image_id</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">image_sets</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
     <span class="n">translated</span> <span class="o">=</span> <span class="n">pipeline</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">Pipeline</span><span class="p">)</span> <span class="k">else</span> <span class="n">load_pipeline</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">workers</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">image_sets</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
         <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">sources</span> <span class="ow">in</span> <span class="n">image_sets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
             <span class="k">with</span> <span class="n">_image_set_context</span><span class="p">(</span><span class="n">image_id</span><span class="p">):</span>
-                <span class="n">result</span> <span class="o">=</span> <span class="n">_run_image_set</span><span class="p">(</span><span class="n">translated</span><span class="p">,</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
+                <span class="n">result</span> <span class="o">=</span> <span class="n">_run_image_set</span><span class="p">(</span>
+                    <span class="n">translated</span><span class="p">,</span>
+                    <span class="n">image_id</span><span class="p">,</span>
+                    <span class="n">sources</span><span class="p">,</span>
+                    <span class="c1"># &quot;Ignore flag skips on last cycle?&quot; treats the batch as</span>
+                    <span class="c1"># one group, whose final set is the last ID in input order.</span>
+                    <span class="n">last_image_set</span><span class="o">=</span><span class="n">image_id</span> <span class="o">==</span> <span class="n">last_image_id</span><span class="p">,</span>
+                <span class="p">)</span>
             <span class="k">yield</span> <span class="n">result</span>
         <span class="k">return</span>
 
@@ -521,12 +535,18 @@
     <span class="p">)</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">submit</span><span class="p">(</span>
-        <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sources</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+        <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">sources</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span>
+        <span class="n">last_image_set</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Future</span><span class="p">[</span><span class="n">ImageSetResult</span><span class="p">]]:</span>
         <span class="k">with</span> <span class="n">_image_set_context</span><span class="p">(</span><span class="n">image_id</span><span class="p">):</span>
             <span class="c1"># Some mappings (such as MappingProxyType) cannot cross processes.</span>
             <span class="k">return</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
-                <span class="n">_run_image_set</span><span class="p">,</span> <span class="n">translated</span><span class="p">,</span> <span class="n">image_id</span><span class="p">,</span> <span class="nb">dict</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span>
+                <span class="n">_run_image_set</span><span class="p">,</span>
+                <span class="n">translated</span><span class="p">,</span>
+                <span class="n">image_id</span><span class="p">,</span>
+                <span class="nb">dict</span><span class="p">(</span><span class="n">sources</span><span class="p">),</span>
+                <span class="n">last_image_set</span><span class="p">,</span>
             <span class="p">)</span>
 
     <span class="k">try</span><span class="p">:</span>
@@ -534,7 +554,8 @@
         <span class="k">while</span> <span class="n">pending</span><span class="p">:</span>
             <span class="k">yield</span> <span class="n">_result</span><span class="p">(</span><span class="o">*</span><span class="n">pending</span><span class="o">.</span><span class="n">popleft</span><span class="p">())</span>
             <span class="k">if</span> <span class="p">(</span><span class="n">item</span> <span class="o">:=</span> <span class="nb">next</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="kc">None</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">submit</span><span class="p">(</span><span class="o">*</span><span class="n">item</span><span class="p">))</span>
+                <span class="c1"># The final input is the last image set of the one group.</span>
+                <span class="n">pending</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">submit</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">last_image_id</span><span class="p">))</span>
     <span class="k">finally</span><span class="p">:</span>
         <span class="n">executor</span><span class="o">.</span><span class="n">shutdown</span><span class="p">(</span><span class="n">cancel_futures</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
 
