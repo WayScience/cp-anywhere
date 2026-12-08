@@ -58,6 +58,7 @@ from numpy.typing import ArrayLike
 
 from . import _native
 from ._autosegment_cppipe import CppipeSeed, load_seed, write_cppipe
+from ._autosegment_report import render_decision_report
 from .quality import QcProfile, QualityGateResult, assess
 from .segment import (
     SegmentationResult,
@@ -1190,6 +1191,17 @@ class EvaluationRow:
     failures: list[str]
 
 
+@dataclass(frozen=True)
+class _TrialEvidence:
+    pipeline: str
+    phase: str
+    index: int
+    parameters: Mapping[str, Parameter]
+    score: float | None
+    passed: int
+    failures: Mapping[str, list[str]]
+
+
 @dataclass
 class _Trial:
     parameters: Mapping[str, Parameter]
@@ -1290,6 +1302,7 @@ def _run_pipeline_on_sample(  # noqa: PLR0913
     diameters: Mapping[str, float] | None = None,
     primary_results: Mapping[str, SegmentationResult] | None = None,
     fit_reference: bool = False,
+    diagnostics: dict[str, Mapping[str, Mapping[str, float]]] | None = None,
 ) -> tuple[dict[str, SegmentationOutcome], dict[str, list[str]]]:
     """Run one configuration over a sample, timing each image.
 
@@ -1349,6 +1362,8 @@ def _run_pipeline_on_sample(  # noqa: PLR0913
                 failures=problems,
             )
         )
+        if diagnostics is not None:
+            diagnostics[image_id] = outcome.stats
         if problems:
             failures[image_id] = problems
             continue
@@ -1468,7 +1483,9 @@ class _ReferenceSearch:
             )
         return results
 
-    def tune(self, trials: int, seed: int) -> _Trial | None:
+    def tune(
+        self, trials: int, seed: int, evidence: list[_TrialEvidence]
+    ) -> _Trial | None:
         space = _search_space(self.name, self.diameters, self.cppipe)
         nuclei_space = {
             key: value for key, value in space.items() if key.startswith("nuclei_")
@@ -1481,8 +1498,25 @@ class _ReferenceSearch:
         best_f1 = -1.0
         for index in range(trials):
             overrides = _sample_parameters(seed + index, nuclei_space) if index else {}
+            start = len(self.rows)
             primaries = self._primary(overrides)
             if len(primaries) != len(self.sample) or not primaries:
+                failures = {
+                    row.image_id: row.failures
+                    for row in self.rows[start:]
+                    if row.failures
+                }
+                evidence.append(
+                    _TrialEvidence(
+                        self.name,
+                        "nuclei_tuning",
+                        index,
+                        overrides,
+                        None,
+                        len(primaries),
+                        failures,
+                    )
+                )
                 continue
             f1 = float(
                 np.mean(
@@ -1490,6 +1524,11 @@ class _ReferenceSearch:
                         instance_f1(primary.labels, self.reference[i]["nuclei"])
                         for i, primary in primaries.items()
                     ]
+                )
+            )
+            evidence.append(
+                _TrialEvidence(
+                    self.name, "nuclei_tuning", index, overrides, f1, len(primaries), {}
                 )
             )
             if f1 > best_f1:
@@ -1529,7 +1568,19 @@ class _ReferenceSearch:
                 primary_results=best_nuclei,
                 fit_reference=True,
             )
-            if failures:
+            parameters = pipeline.parameters()
+            if failures or not outcomes:
+                evidence.append(
+                    _TrialEvidence(
+                        self.name,
+                        "cells_tuning",
+                        index,
+                        parameters,
+                        None,
+                        len(outcomes),
+                        failures,
+                    )
+                )
                 continue
             dice = float(
                 np.mean(
@@ -1539,9 +1590,20 @@ class _ReferenceSearch:
                     ]
                 )
             )
+            evidence.append(
+                _TrialEvidence(
+                    self.name,
+                    "cells_tuning",
+                    index,
+                    parameters,
+                    dice,
+                    len(outcomes),
+                    {},
+                )
+            )
             if best is None or dice > best.score:
                 best = _Trial(
-                    pipeline.parameters(),
+                    parameters,
                     dice,
                     outcomes,
                     failures,
@@ -1558,6 +1620,7 @@ def _search_pipeline(  # noqa: PLR0913
     seed: int,
     phase: str,
     rows: list[EvaluationRow],
+    evidence: list[_TrialEvidence],
     max_field_seconds: float | None = None,
     diameters: Mapping[str, float] | None = None,
     policy: ObjectPolicy = ObjectPolicy(),
@@ -1587,10 +1650,16 @@ def _search_pipeline(  # noqa: PLR0913
             max_field_seconds=max_field_seconds,
             diameters=diameters,
         )
-        if not outcomes:
+        score = _score_trial(outcomes, diameters) if outcomes else None
+        parameters = pipeline.parameters()
+        evidence.append(
+            _TrialEvidence(
+                name, phase, trial_index, parameters, score, len(outcomes), failures
+            )
+        )
+        if score is None:
             continue
-        score = _score_trial(outcomes, diameters)
-        trial = _Trial(pipeline.parameters(), score, outcomes, failures)
+        trial = _Trial(parameters, score, outcomes, failures)
         if best is None or trial.score > best.score:
             best = trial
     return best
@@ -1659,6 +1728,13 @@ class AutoSegmentResult:
     cppipe: CppipeSeed | None = field(default=None, repr=False)
     size: SizeEvidence = field(default_factory=lambda: SizeEvidence("off"))
     """Where the object size came from and what it was."""
+    acquisition_groups: dict[str, str] = field(default_factory=dict)
+    trial_evidence: list[_TrialEvidence] = field(default_factory=list, repr=False)
+    fit_reference: bool = False
+    held_out_stats: dict[str, Mapping[str, Mapping[str, float]]] = field(
+        default_factory=dict, repr=False
+    )
+    held_out_agreement: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def _diameter_for(
         self,
@@ -1848,8 +1924,18 @@ class AutoSegmentResult:
         Path(path).write_text(json.dumps(self.review.to_dict(), indent=2))
 
     def report(self, path: str | Path) -> None:
-        """A self-contained, offline HTML report."""
-        Path(path).write_text(_render_report(self))
+        """Write a decision report (.md or .txt), or the legacy HTML report."""
+        target = Path(path)
+        if target.suffix.lower() in {".md", ".txt"}:
+            seeded_settings = None
+            if self.cppipe is not None and self.selected_parameters is not None:
+                seeded_settings = ClassicalPipeline(
+                    overrides=self.selected_parameters, cppipe=self.cppipe
+                ).seeded_settings()
+            text = render_decision_report(self, seeded_settings=seeded_settings)
+        else:
+            text = _render_report(self)
+        target.write_text(text, encoding="utf-8")
 
 
 def _escape(text: object) -> str:
@@ -2174,6 +2260,9 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
     }
     size_evidence = SizeEvidence("off")
     reference_scores: dict[str, dict[str, float]] = {}
+    trial_evidence: list[_TrialEvidence] = []
+    held_out_stats: dict[str, Mapping[str, Mapping[str, float]]] = {}
+    held_out_agreement: dict[str, dict[str, float]] = {}
 
     def _result(
         status: str,
@@ -2199,6 +2288,11 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             policy=policy,
             reference_scores=reference_scores,
             cppipe=cppipe,
+            acquisition_groups=dict(acquisition_groups or {}),
+            trial_evidence=trial_evidence,
+            fit_reference=reference is not None,
+            held_out_stats=held_out_stats,
+            held_out_agreement=held_out_agreement,
         )
 
     if len(stage0.accepted) < minimum_accepted:
@@ -2237,7 +2331,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
                 max_field_seconds,
                 cppipe,
             )
-            trial = fit.tune(trials, seed)
+            trial = fit.tune(trials, seed, trial_evidence)
             if trial is not None:
                 candidates[name] = trial
             continue
@@ -2258,6 +2352,7 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             seed=seed,
             phase="tuning",
             rows=evaluations,
+            evidence=trial_evidence,
             max_field_seconds=max_field_seconds,
             diameters=diameters,
             policy=policy,
@@ -2299,9 +2394,20 @@ def auto(  # noqa: C901, PLR0912, PLR0913, PLR0915
             max_field_seconds=max_field_seconds,
             diameters=diameters,
             fit_reference=reference is not None,
+            diagnostics=held_out_stats,
         )
-        if reference is not None and len(held_out) == len(validation_sample):
-            reference_scores["held_out"] = _reference_scores(held_out, reference)
+        if reference is not None:
+            for image_id, outcome in held_out.items():
+                held_out_agreement[image_id] = _reference_scores(
+                    {image_id: outcome}, reference
+                )
+            if len(held_out) == len(validation_sample):
+                reference_scores["held_out"] = {
+                    metric: float(
+                        np.mean([row[metric] for row in held_out_agreement.values()])
+                    )
+                    for metric in ("nuclei_f1", "cells_dice")
+                }
         if not held_out or (
             reference is not None and len(held_out) != len(validation_sample)
         ):

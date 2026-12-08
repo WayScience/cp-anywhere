@@ -83,8 +83,23 @@ result = autosegment.auto(
 )
 result.save("segmentation-config.json")
 masks = result.segment(images)  # Stage 3, works regardless of review_mode
-result.report("report.html")  # Stage 4, self-contained and offline
+result.report("decision.md")  # Markdown; .txt also works without a browser
 ```
+
+The decision report explains which configuration won and how the run ranked
+it. Pass plate IDs in `acquisition_groups` to separate tuning plates from
+held-out plates. The report lists eligible fields, failure reasons, object
+counts, median areas, and coverage for the nuclei and cell channels. It also
+records the settings and scores of the other tuning trials. A score can tell
+you which settings worked better together, but not which one caused the gain.
+Each text report includes a short glossary and cites the workflow and the
+methods used to interpret its scores. Report generation needs no network access.
+
+Start with one configuration across plates. Review the held-out plates before
+using it for production. The search does not rank alternatives on those plates
+or make consensus masks. Existing `.html` exports still work. The text
+formatter is part of the Python `AutoSegmentResult` API; it does not change
+the Rust/WASM search or its output schema.
 
 `result.status` is `"selected"`, `"awaiting_approval"` (selected, but
 `review_mode="required"` withholds final approval), or

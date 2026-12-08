@@ -534,6 +534,76 @@ def test_auto_uses_disjoint_acquisition_groups_for_held_out_evidence() -> None:
     assert all(row.runtime_seconds >= 0 for row in result.evaluations)
 
 
+@pytest.mark.parametrize("suffix", ["md", "txt"])
+def test_decision_report_explains_plate_split_and_channel_evidence(
+    tmp_path: Path, suffix: str
+) -> None:
+    images = {name: _synthetic_field() for name in ("a1", "a2", "b1", "b2")}
+    result = autosegment.auto(
+        images,
+        channels={"nuclei": "DNA", "cells": "AGP"},
+        quality_profile=_lenient_profile(),
+        acquisition_groups={
+            "a1": "plate-a",
+            "a2": "plate-a",
+            "b1": "plate-b",
+            "b2": "plate-b",
+        },
+        trials=2,
+    )
+    report = tmp_path / f"decision.{suffix}"
+    result.report(report)
+    text = report.read_text()
+    assert "<html" not in text
+    assert "Nuclei: DNA" in text
+    assert "Cells: AGP" in text
+    assert "plate-a: 2/2" in text
+    assert "plate-b: 2/2" in text
+    assert "median area" in text
+    assert "best tested on tuning fields" in text
+    assert "nuclei_threshold" in text
+    assert "not an accuracy estimate" in text
+    assert "### Trial 1" in text and "### Trial 2" in text
+    assert "## Approach" in text
+    assert "random seed" in text
+    assert "## Terms in this report" in text
+    assert "Held-out fields:" in text
+    assert "Coverage:" in text
+    assert "Declumping:" in text
+    assert "## Sources" in text
+    assert "CellProfiler 4.2.8 manual" in text
+    assert "Caicedo et al." not in text
+
+
+def test_reference_report_separates_channel_objectives(tmp_path: Path) -> None:
+    images = {name: _synthetic_field() for name in ("train", "held-out")}
+    known = autosegment.ClassicalPipeline().run(
+        images["train"]["DNA"], images["train"]["AGP"]
+    )
+    result = autosegment.auto(
+        images,
+        channels={"nuclei": "DNA", "cells": "AGP"},
+        quality_profile=_lenient_profile(),
+        reference={
+            name: {"nuclei": known.nuclei, "cells": known.cells} for name in images
+        },
+        acquisition_groups={"train": "plate-a", "held-out": "plate-b"},
+        trials=2,
+    )
+    report = tmp_path / "reference.md"
+    result.report(report)
+    text = report.read_text()
+    assert "nuclei tuning" in text and "cells tuning" in text
+    assert "Dice measures foreground overlap, not cell splits or merges" in text
+    assert "Held out (leading configuration): nuclei F1" in text
+    assert "Reference: nuclei F1" in text
+    assert "Intersection over union (IoU):" in text
+    assert "Nucleus F1:" in text
+    assert "Foreground Dice:" in text
+    assert "https://doi.org/10.1002/cyto.a.23863" in text
+    assert "https://doi.org/10.1186/s12880-015-0068-x" in text
+
+
 def test_auto_rejects_candidates_that_exceed_the_runtime_limit() -> None:
     result = autosegment.auto(
         {"a": _synthetic_field(), "b": _synthetic_field()},
