@@ -10,7 +10,8 @@ hand-built counterexamples the tests rely on. Writes:
 - ``fixtures/overlap_and_skeleton/reference.json`` (image overlap, object
   overlap, and object skeleton with hole-filling variants), and
 - ``fixtures/overlap_and_skeleton/skeleton_emd_and_masks.json`` (skeleton
-  decimated EMD, image masks, and the crop error messages).
+  decimated EMD, image masks, and the crop error messages), and
+- ``fixtures/overlap_and_skeleton/kmeans_emd.json`` (above-cap K Means EMD).
 
 Run under the reference environment:
 
@@ -340,6 +341,83 @@ def image_overlap_emd(
     }
 
 
+def generate_kmeans_emd():
+    """Capture clustered EMD with a pinned, single-thread reference."""
+    import sklearn  # noqa: PLC0415
+    from threadpoolctl import threadpool_info, threadpool_limits  # noqa: PLC0415
+
+    if (np.__version__, sklearn.__version__) != ("1.23.5", "1.3.2"):
+        msg = "K Means fixtures require NumPy 1.23.5 and scikit-learn 1.3.2"
+        raise RuntimeError(msg)
+    blas = {
+        (pool.get("architecture"), pool.get("version"))
+        for pool in threadpool_info()
+        if pool["internal_api"] == "openblas"
+    }
+    if not {("armv8", "0.3.20"), ("armv8", "0.3.18")} <= blas:
+        msg = "K Means fixtures require the arm64 OpenBLAS reference wheels"
+        raise RuntimeError(msg)
+    rng = np.random.default_rng(956)
+    cases = []
+    # Include cropped foreground, sparse label IDs, and cases with fewer
+    # distinct locations than centers (overlapping pixels count twice).
+    with threadpool_limits(limits=1), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for i in range(15):
+            points = [100, 140, 250][i % 3]
+            shape = [(11, 12), (17, 19), (26, 21)][i % 3]
+            distance = [9, 5, 20][i % 3]
+            penalty = i % 2 == 0
+            truth = rng.random(shape) < (0.80 if i == 0 else 0.62)
+            test = rng.random(shape) < (0.80 if i == 0 else 0.69)
+            masks = None
+            if i % 5 == 1:
+                masks = [rng.random(shape) < 0.9 for _ in range(2)]
+            labels = [a * (1 + 4 * (rng.random(shape) < 0.4)) for a in (truth, test)]
+            gt, found = Objects(), Objects()
+            gt.segmented, found.segmented = (a.astype(np.uint32) for a in labels)
+            module = MeasureObjectOverlap()
+            module.max_points.value = points
+            module.decimation_method.value = "K Means"
+            module.max_distance.value = distance
+            module.penalize_missing.value = penalty
+            assert module.max_points.value == points < len(gt.ijv) + len(found.ijv)
+            active = (
+                np.ones(shape, dtype=bool) if masks is None else masks[0] & masks[1]
+            )
+            assert points < np.count_nonzero(truth & active) + np.count_nonzero(
+                test & active
+            )
+            truth_mask, test_mask = masks or (None, None)
+            image_columns = image_overlap_emd(
+                truth, test, truth_mask, test_mask, "kmeans", points, distance, penalty
+            )
+            cases.append(
+                {
+                    "truth": labels_to_rows(labels[0]),
+                    "test": labels_to_rows(labels[1]),
+                    "masks": [labels_to_rows(mask) for mask in masks]
+                    if masks
+                    else None,
+                    "max_points": points,
+                    "max_distance": distance,
+                    "penalize": penalty,
+                    "object_emd": int(module.compute_emd(found, gt)),
+                    "image_emd": image_columns["Overlap_EarthMoversDistance_Test"],
+                }
+            )
+    payload = {
+        "cellprofiler_commit": COMMIT,
+        "numpy": np.__version__,
+        "scikit_learn": sklearn.__version__,
+        "openblas": {"architecture": "armv8", "numpy": "0.3.20", "scipy": "0.3.18"},
+        "threads": 1,
+        "cases": cases,
+    }
+    (OUT / "kmeans_emd.json").write_text(json.dumps(payload, indent=2) + "\n")
+
+
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONWARNINGS", "ignore")
     main()
+    generate_kmeans_emd()

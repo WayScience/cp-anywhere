@@ -36,6 +36,11 @@ License: BSD-3-Clause; full notice in `licenses/numpy.txt`.
 The native core translates NumPy's index quicksort ordering to match the pinned
 SciPy maximum-position behavior for tied image intensities.
 
+The Rust overlap code follows scikit-learn 1.3.2's K Means and NumPy's
+partition ordering for empty clusters. It reproduces the arm64 OpenBLAS
+0.3.20 summation order used in the reference run. See
+`crates/cp_anywhere/LICENSE-kmeans` for the licenses and notices.
+
 ## SLEEF
 
 SLEEF 3.9.0 source, revision `906ca7512ee483296780a81a21b9ca715d40dfe1`.

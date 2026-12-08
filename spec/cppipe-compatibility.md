@@ -455,13 +455,13 @@ and `Penalize missing` set, the module also reports
 `Overlap_EarthMoversDistance_<test image>`. The EMD cost is the integer
 floor of the Euclidean distance, capped at `Maximum distance`; it is
 checked exactly against the CellProfiler oracle on generated sweep cases.
-Both point-decimation choices run: K Means decimates when the masked
-foreground exceeds the cap, and Skeleton decimation works at any count.
-The pinned module builds "Maximum # of points" with a floor of 100 and a
-default of 250, and its silent setter keeps 250 for anything smaller;
-this port mirrors that revert. K Means with more foreground than the
-effective cap needs scikit-learn's KMeans and is an explicit gap that
-raises. Image masks intersect both inputs the way CellProfiler's own
+Both point-decimation choices run. K Means clusters the combined masked
+foreground above the cap. At or below the cap it uses the original points.
+Settings below 100 use the CellProfiler default of 250. K Means matches the
+checked fixtures from CellProfiler 4.2.8 with scikit-learn 1.3.2 and
+single-threaded arm64 OpenBLAS. Other BLAS builds or thread counts can
+break numerical ties differently and change the reported distance.
+Image masks intersect both inputs the way CellProfiler's own
 image masks do: supply boolean masks per image name to `run` /
 `run_detailed`; shapes must match, and different-size inputs without a
 mask reproduce CellProfiler's crop-mask error messages.
@@ -472,9 +472,7 @@ The object module uses CellProfiler's dominant matches and can return
 `NaN` for undefined scores. Column names end in the truth and test object
 set names, in that order. It also reports
 `Overlap_EarthMoversDistance_<truth>_<test>` under the same settings,
-with the same decimation behavior as the image module: K Means over the
-effective cap raises (scikit-learn gap), Skeleton decimation runs, and
-"Maximum # of points" below 100 silently reverts to 250. Crop metadata
+with the same point-decimation behavior as the image module. Crop metadata
 from the Crop/Align modules is not carried through the pipeline runner;
 matching CellProfiler's error messages is tested.
 
@@ -505,13 +503,15 @@ the default `measure()` family selector.
 
 ## `MeasureImageQuality` and `FlagImage`
 
-`MeasureImageQuality` revision 6 supports, for 2D grayscale planes: the blur
+`MeasureImageQuality` revision 6 supports 2D and 3D grayscale images, including
+binary images and caller-supplied masks. It reports the blur
 metrics (FocusScore, LocalFocusScore, PowerLogLogSlope, Correlation per
 spatial scale), the saturation metrics (PercentMaximal, PercentMinimal), the
 intensity metrics (TotalArea, TotalIntensity, MeanIntensity, MedianIntensity,
 StdIntensity, MADIntensity, MaxIntensity, MinIntensity), the seven global
 threshold methods with their Otsu variants and the MoG object fraction, and
-the optional acquisition scale. `All loaded images` uses the caller's original
+the optional acquisition scale. Volumes report `TotalVolume` instead of
+`TotalArea` and omit `PowerLogLogSlope`, like CellProfiler. `All loaded images` uses the caller's original
 named image planes. Use `Select...` for a subset or to exclude caller-supplied
 label arrays. Supply the original acquisition scale as metadata, not as a
 pixel multiplier. Missing acquisition scale yields `NaN`.
@@ -524,11 +524,13 @@ Two groups that would write the same column name are rejected, like
 CellProfiler's own validation. `Use all thresholding methods?: Yes` expands
 to CellProfiler's fifteen variants per image.
 
-Adaptive and per-object threshold scopes, and the `Manual` and `Measurement`
-methods, are rejected: this subset runs global thresholds on the prepared
-plane. Boolean planes reject intensity metrics. The three post-run
-experimental summaries (mean, median and standard deviation of each threshold
-across image sets) need image-set history, so they are a named gap here.
+CellProfiler's `MeasureImageQuality` only applies global automatic thresholds.
+Adaptive and per-object scopes, `Manual`, and `Measurement` are not part of
+this module's supported configuration. To reproduce its post-run mean,
+median, and standard deviation for each threshold, pass all per-image values
+to the experiment summary API. See [Batch analysis](../docs/batch.md) for the
+Rust, Python, and WASM entry points. Single-field runs do not emit `Experiment`
+columns.
 
 `FlagImage` revision 5 supports all four sources: whole-image lower and
 upper bounds; the average of one object measurement across all objects;

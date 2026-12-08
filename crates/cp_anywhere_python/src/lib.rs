@@ -9,6 +9,7 @@ mod autosegment_docs;
 #[cfg(feature = "cellpose-model")]
 mod cellpose;
 mod image_quality;
+mod image_quality_summary;
 #[cfg(feature = "instanseg-model")]
 mod instanseg;
 mod outline_overlay;
@@ -1450,6 +1451,10 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     autosegment_docs::register(module)?;
     module.add_function(wrap_pyfunction!(sample_parameters, module)?)?;
     module.add_function(wrap_pyfunction!(image_quality::assess_quality, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        image_quality_summary::summarize_image_quality_thresholds,
+        module
+    )?)?;
     module.add_function(wrap_pyfunction!(identify_primary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(estimate_object_diameter, module)?)?;
     module.add_function(wrap_pyfunction!(identify_secondary_objects, module)?)?;

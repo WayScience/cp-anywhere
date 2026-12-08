@@ -312,6 +312,9 @@ def calculate_illumination_across(
     size_of_smoothing_filter: float = ...,
     rescale_option: str = ...,
 ) -> np.ndarray: ...
+def summarize_image_quality_thresholds(
+    columns: dict[str, list[float]],
+) -> dict[str, float]: ...
 def measure_image_quality(
     pixels: np.ndarray,
     name: str,
@@ -323,4 +326,5 @@ def measure_image_quality(
     intensity: bool = ...,
     thresholds: list[tuple[str, float, bool, bool, bool]] | None = ...,
     all_thresholds: bool = ...,
+    mask: np.ndarray | None = ...,
 ) -> dict[str, float]: ...

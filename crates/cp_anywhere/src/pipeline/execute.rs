@@ -313,21 +313,12 @@ fn run_quality(
         };
         for name in names {
             let plane = require_image(state, "MeasureImageQuality", name)?;
-            // CellProfiler subtracts the median from a boolean image, which NumPy
-            // rejects when the median is itself boolean (an odd pixel count).
-            if group.intensity
-                && matches!(plane.dtype, Dtype::Bool)
-                && plane.shape.iter().product::<usize>() % 2 == 1
-            {
-                return Err(format!(
-                    "MeasureImageQuality cannot measure intensity of boolean image {name:?} \
-                     with an odd pixel count; CellProfiler fails on it too"
-                ));
-            }
+            // CellProfiler turns binary inputs into float64 grayscale views
+            // before measuring them, irrespective of the number of pixels.
             let values = measure(
                 &plane.shape,
                 &plane.converted(),
-                None,
+                state.masks.get(name).map(Vec::as_slice),
                 name,
                 Options {
                     blur_scales: &group.blur_scales,

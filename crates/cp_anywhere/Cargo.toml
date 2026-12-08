@@ -11,6 +11,7 @@ readme = "../../README.md"
 exclude = [
     "benches/",
     "tests/cppipe_parser.rs",
+    "tests/image_quality_summary.rs",
     "tests/outline_overlay.rs",
     "tests/data/",
     "tests/stardist_decode.rs",

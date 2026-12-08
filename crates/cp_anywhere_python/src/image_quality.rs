@@ -55,7 +55,7 @@ pub(crate) fn assess_quality(channels: Vec<Channel<'_>>, profile: &str) -> PyRes
 type ThresholdGroup = (String, f64, bool, bool, bool);
 
 #[pyfunction]
-#[pyo3(signature = (pixels, name, blur_scales, saturation, include_scaling, scaling, float32, intensity=false, thresholds=None, all_thresholds=false))]
+#[pyo3(signature = (pixels, name, blur_scales, saturation, include_scaling, scaling, float32, intensity=false, thresholds=None, all_thresholds=false, mask=None))]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn measure_image_quality(
     pixels: PyReadonlyArrayDyn<'_, f64>,
@@ -68,6 +68,7 @@ pub(crate) fn measure_image_quality(
     intensity: bool,
     thresholds: Option<Vec<ThresholdGroup>>,
     all_thresholds: bool,
+    mask: Option<PyReadonlyArrayDyn<'_, bool>>,
 ) -> PyResult<BTreeMap<String, f64>> {
     let specs = if all_thresholds {
         all_threshold_specs()
@@ -95,10 +96,20 @@ pub(crate) fn measure_image_quality(
     let values = pixels
         .as_slice()
         .map_err(|_| PyValueError::new_err("image must be C-contiguous"))?;
+    let include = mask
+        .as_ref()
+        .map(|mask| {
+            if mask.shape() != pixels.shape() {
+                return Err(PyValueError::new_err("mask shape must match image shape"));
+            }
+            mask.as_slice()
+                .map_err(|_| PyValueError::new_err("mask must be C-contiguous"))
+        })
+        .transpose()?;
     measure(
         pixels.shape(),
         values,
-        None,
+        include,
         name,
         Options {
             blur_scales: &blur_scales,

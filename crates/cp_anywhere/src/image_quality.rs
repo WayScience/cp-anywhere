@@ -1,4 +1,4 @@
-//! 2D CellProfiler 4.2.8 image quality measurements.
+//! Grayscale image quality measurements from CellProfiler 4.2.8.
 //!
 //! Numerical reference: `MeasureImageQuality` at CellProfiler
 //! `2df090ff281cff80943fe679a1c3192fbda9cd6d` and centrosome 1.2.3.
@@ -18,14 +18,15 @@ pub struct Options<'a> {
     pub scaling: Option<f64>,
     /// The prepared pixels represent a float32 CellProfiler image.
     pub float32: bool,
-    /// Measure `TotalArea`, `TotalIntensity`, and the other intensity statistics
-    /// of the included pixels.
+    /// Measure `TotalArea` (or `TotalVolume`), `TotalIntensity`, and the other
+    /// intensity statistics of the included pixels.
     pub intensity: bool,
     /// Global thresholds to calculate, one measurement per entry. Thresholds
     /// always use the pixels cast to float32, as CellProfiler does.
     pub thresholds: &'a [ThresholdSpec],
 }
-/// Measure a prepared, row-major grayscale plane with shape `[height, width]`.
+/// Measure a prepared, row-major grayscale image with shape `[height, width]`
+/// or `[depth, height, width]`. Volumes do not report `PowerLogLogSlope`.
 /// A `true` mask entry includes its pixel. Keys are full `ImageQuality_*`
 /// measurement names. Missing or zero acquisition scales are reported as NaN.
 /// The spectral slope can differ from CellProfiler when fitted bands are
@@ -37,10 +38,17 @@ pub fn measure(
     image_name: &str,
     options: Options<'_>,
 ) -> Result<BTreeMap<String, f64>, String> {
-    let &[height, width] = shape else {
-        return Err("MeasureImageQuality requires a 2D grayscale plane".into());
+    let (depth, height, width) = match *shape {
+        [height, width] => (None, height, width),
+        [depth, height, width] => (Some(depth), height, width),
+        _ => return Err("MeasureImageQuality requires a 2D or 3D grayscale image".into()),
     };
-    if height == 0 || width == 0 || height.checked_mul(width) != Some(pixels.len()) {
+    if shape.contains(&0)
+        || shape
+            .iter()
+            .try_fold(1usize, |n, &axis| n.checked_mul(axis))
+            != Some(pixels.len())
+    {
         return Err(
             "MeasureImageQuality pixel buffer length must match positive dimensions".into(),
         );
@@ -101,6 +109,11 @@ pub fn measure(
     };
     if options.intensity {
         for (metric, value) in intensity(&included, options.float32) {
+            let metric = if depth.is_some() && metric == "TotalArea" {
+                "TotalVolume"
+            } else {
+                metric
+            };
             put(metric, None, value);
         }
     }
@@ -111,22 +124,31 @@ pub fn measure(
     }
     if !options.blur_scales.is_empty() {
         put("FocusScore", None, focus_score(&included, options.float32));
-        put(
-            "PowerLogLogSlope",
-            None,
-            power_log_log_slope(&pixels, &included, mask, height, width, options.float32)?,
-        );
+        if depth.is_none() {
+            // CellProfiler skips its radial power spectrum on volumes.
+            put(
+                "PowerLogLogSlope",
+                None,
+                power_log_log_slope(&pixels, &included, mask, height, width, options.float32)?,
+            );
+        }
         let quantized = quantize(&pixels, &included, options.float32);
         for &scale in options.blur_scales {
             put(
                 "LocalFocusScore",
                 Some(scale),
-                local_focus_score(&pixels, mask, height, width, scale),
+                local_focus_score(&pixels, mask, depth, height, width, scale)?,
             );
             put(
                 "Correlation",
                 Some(scale),
-                correlation(&quantized, mask, width, scale),
+                // centrosome slices axis 1 for Haralick(0, scale), even in 3D.
+                correlation(
+                    &quantized,
+                    mask,
+                    depth.map_or((width, 1), |_| (height, width)),
+                    scale,
+                ),
             );
         }
     }
@@ -294,21 +316,35 @@ fn focus_score(included: &[f64], float32: bool) -> f64 {
 fn local_focus_score(
     pixels: &[f64],
     mask: Option<&[bool]>,
+    depth: Option<usize>,
     height: usize,
     width: usize,
     scale: usize,
-) -> f64 {
+) -> Result<f64, String> {
+    let layers = depth.unwrap_or(1).div_ceil(scale);
     let rows = height.div_ceil(scale);
     let cols = width.div_ceil(scale);
-    let mut sums = vec![0.0; rows * cols];
+    let mut sums = vec![0.0; layers * rows * cols];
     let mut counts = vec![0; sums.len()];
-    let grid = (0..height).flat_map(|r| {
+    let grid = (0..pixels.len()).map(|i| {
+        let z = i / (height * width);
+        let r = (i / width) % height;
+        let c = i % width;
         // Distribute cells evenly rather than leaving a narrow final cell.
         let row = (r as f64 * rows as f64 / height as f64) as usize;
-        (0..width).map(move |c| row * cols + (c as f64 * cols as f64 / width as f64) as usize)
+        let column = (c as f64 * cols as f64 / width as f64) as usize;
+        // CellProfiler uses layers (not rows * cols) as its depth stride.
+        let layer = depth.map_or(0, |d| (z as f64 * layers as f64 / d as f64) as usize);
+        layer * layers + row * cols + column
     });
     for (i, (label, &value)) in grid.clone().zip(pixels).enumerate() {
         if mask.is_none_or(|m| m[i]) {
+            if label >= sums.len() {
+                return Err(
+                    "MeasureImageQuality local focus grid exceeds CellProfiler's label range"
+                        .into(),
+                );
+            }
             sums[label] += value;
             counts[label] += 1;
         }
@@ -334,11 +370,11 @@ fn local_focus_score(
         })
         .collect();
     let median = median(&mut local_var.clone(), 2.0, f64::total_cmp).unwrap_or(f64::NAN);
-    if median.is_finite() && median > 0.0 {
+    Ok(if median.is_finite() && median > 0.0 {
         variance(&local_var, mean(&local_var)) / median
     } else {
         0.0
-    }
+    })
 }
 
 fn mean(values: &[f64]) -> f64 {
@@ -403,17 +439,24 @@ fn quantize(pixels: &[f64], included: &[f64], float32: bool) -> Vec<u8> {
         .collect()
 }
 
-fn correlation(quantized: &[u8], mask: Option<&[bool]>, width: usize, scale: usize) -> f64 {
-    if scale >= width {
+fn correlation(
+    quantized: &[u8],
+    mask: Option<&[bool]>,
+    (axis_len, stride): (usize, usize),
+    scale: usize,
+) -> f64 {
+    if scale >= axis_len {
         return 0.0;
     }
     let mut histogram = [[0usize; LEVELS]; LEVELS];
     let mut pairs = 0;
-    for (r, row) in quantized.chunks_exact(width).enumerate() {
-        for c in 0..width - scale {
-            let i = r * width + c;
-            if mask.is_none_or(|m| m[i] && m[i + scale]) {
-                histogram[row[c] as usize][row[c + scale] as usize] += 1;
+    let offset = scale * stride;
+    let block = axis_len * stride;
+    for (base, row) in quantized.chunks_exact(block).enumerate() {
+        for i in 0..block - offset {
+            let pos = base * block + i;
+            if mask.is_none_or(|m| m[pos] && m[pos + offset]) {
+                histogram[row[i] as usize][row[i + offset] as usize] += 1;
                 pairs += 1;
             }
         }

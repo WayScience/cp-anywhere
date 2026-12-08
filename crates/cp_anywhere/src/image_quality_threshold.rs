@@ -559,6 +559,13 @@ fn three_class_values(mut data: Vec<f64>, weighted_variance: bool) -> (f64, f64)
 // ---------------------------------------------------------------------------
 // Otsu through centrosome.threshold.get_otsu_threshold
 
+// Round the log to float32, as in NumPy's image transform. The target's
+// float32 log can differ by one ULP (notably on wasm32), moving a threshold
+// even when the selected pixel is identical.
+fn log_f32(value: f32) -> f32 {
+    libm::log(f64::from(value)) as f32
+}
+
 fn stretch(values: &[f32]) -> Vec<f64> {
     let image: Vec<f64> = values.iter().map(|&v| f64::from(v)).collect();
     let (min, max) = (min64(&image), max64(&image));
@@ -584,7 +591,7 @@ fn otsu_method(cropped: &[f32], spec: &ThresholdSpec) -> f64 {
     let noise_min = noise_min as f32;
     let logged: Vec<f32> = image
         .iter()
-        .map(|&v| if v < noise_min { noise_min } else { v }.ln())
+        .map(|&v| log_f32(if v < noise_min { noise_min } else { v }))
         .collect();
     let (log_min, log_max) = (min32(&logged), max32(&logged));
     let data = stretch(&logged);
@@ -675,7 +682,7 @@ fn ridler_calvard(mut cropped: Vec<f32>) -> f64 {
             *v = floor;
         }
     });
-    let logged: Vec<f32> = cropped.iter().map(|v| v.ln()).collect();
+    let logged: Vec<f32> = cropped.iter().copied().map(log_f32).collect();
     let (min_val, max_val) = (min32(&logged), max32(&logged));
     let image: Vec<f32> = logged
         .iter()
@@ -757,8 +764,9 @@ fn kapur(cropped: &[f32]) -> Result<f64, String> {
         .map(|&v| {
             let r = rng.next_gauss();
             let clipped = v.clamp(delta, 1.0);
-            let shifted = f64::from((clipped + delta).log2());
-            let plain = f64::from(clipped.log2());
+            // Keep NumPy's float32 rounding before mixing with float64 noise.
+            let shifted = f64::from(libm::log2(f64::from(clipped + delta)) as f32);
+            let plain = f64::from(libm::log2(f64::from(clipped)) as f32);
             let mut result = (shifted * r + (1.0 - r) * plain).exp2();
             result = result.clamp(0.0, 1.0);
             result.log2()

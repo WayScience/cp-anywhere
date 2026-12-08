@@ -14,9 +14,7 @@ ORACLE = (
     / "fixtures/overlap_and_skeleton/skeleton_emd_and_masks.json"
 )
 CASES = json.loads(ORACLE.read_text())
-# CellProfiler keeps the default of 250 for any "Maximum # of points" below 100.
-MIN_POINTS = 100
-DEFAULT_POINTS = 250
+KMEANS_CASES = json.loads(ORACLE.with_name("kmeans_emd.json").read_text())["cases"]
 
 
 @pytest.mark.parametrize("case", CASES["emd"], ids=range(len(CASES["emd"])))
@@ -48,8 +46,58 @@ def test_skeleton_decimation_emd(case: dict) -> None:
     assert columns["Overlap_EarthMoversDistance_GT_ID"] == case["emd"]
 
 
+def _rows(rows: list[str], dtype: type) -> np.ndarray:
+    return np.array([list(row) for row in rows], dtype=np.uint32).astype(dtype)
+
+
+@pytest.mark.parametrize("case", KMEANS_CASES)
+def test_kmeans_object_overlap_above_cap(case: dict) -> None:
+    truth = _rows(case["truth"], np.uint32)
+    test = _rows(case["test"], np.uint32)
+    assert np.count_nonzero(truth) + np.count_nonzero(test) > case["max_points"]
+    columns = _native.measure_object_overlap(
+        truth,
+        test,
+        "Truth",
+        "Test",
+        ("kmeans", case["max_points"], case["max_distance"], case["penalize"]),
+    )
+    assert columns["Overlap_EarthMoversDistance_Truth_Test"] == case["object_emd"]
+
+
+@pytest.mark.parametrize("case", KMEANS_CASES)
+def test_kmeans_image_overlap_above_cap(tmp_path: Path, case: dict) -> None:
+    masks = (
+        dict(
+            zip(
+                ("Truth", "Test"),
+                (_rows(rows, bool) for rows in case["masks"]),
+                strict=True,
+            )
+        )
+        if case["masks"] is not None
+        else {}
+    )
+    run_image_overlap(
+        tmp_path,
+        {
+            **case,
+            "truth": _rows(case["truth"], bool),
+            "test": _rows(case["test"], bool),
+            "truth_mask": masks.get("Truth"),
+            "test_mask": masks.get("Test"),
+            "decimation": "kmeans",
+            "metrics": {"Overlap_EarthMoversDistance_Test": case["image_emd"]},
+        },
+    )
+
+
 @pytest.mark.parametrize("case", CASES["masked"], ids=range(len(CASES["masked"])))
 def test_image_overlap_masks(tmp_path: Path, case: dict) -> None:
+    run_image_overlap(tmp_path, case)
+
+
+def run_image_overlap(tmp_path: Path, case: dict) -> None:
     path = tmp_path / "overlap.cppipe"
     path.write_text(
         f"""CellProfiler Pipeline: http://www.cellprofiler.org
@@ -69,33 +117,12 @@ MeasureImageOverlap:[variable_revision_number:5|enabled:True]
     )
     truth = np.array(case["truth"], dtype=bool)
     test = np.array(case["test"], dtype=bool)
-    truth_mask = np.array(case["truth_mask"], dtype=bool).ravel()
-    test_mask = np.array(case["test_mask"], dtype=bool).ravel()
-    # "Maximum # of points" silently reverts to 250 below its minval of 100.
-    effective_points = (
-        DEFAULT_POINTS if case["max_points"] < MIN_POINTS else case["max_points"]
-    )
-    needs_sklearn = (
-        case["decimation"] == "kmeans"
-        and int((truth.ravel() & truth_mask).sum())
-        + int((test.ravel() & test_mask).sum())
-        > effective_points
-    )
-    if needs_sklearn:  # scikit-learn's KMeans decimation is an explicit gap.
-        with pytest.raises(CppipeError, match="K Means"):
-            load_pipeline(path).run(
-                {"Truth": truth, "Test": test},
-                masks={
-                    "Truth": np.array(case["truth_mask"]),
-                    "Test": np.array(case["test_mask"]),
-                },
-            )
-        return
     _, _, result = load_pipeline(path).run(
         {"Truth": truth, "Test": test},
         masks={
-            "Truth": np.array(case["truth_mask"]),
-            "Test": np.array(case["test_mask"]),
+            name: np.array(case[key], dtype=bool)
+            for name, key in (("Truth", "truth_mask"), ("Test", "test_mask"))
+            if case[key] is not None
         },
     )
     assert result is not None

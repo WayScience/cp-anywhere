@@ -29,6 +29,24 @@ Each result contains the same primary and derived objects as `Pipeline.run`. If 
 
 For more control, call `Pipeline.run` for a single field or compose the individual functions. This helper does not match files, infer plate layout, schedule cluster jobs, retry failures, or execute pipeline export steps. Keep shared illumination estimation outside the batch: estimate each map once with `calculate_illumination_across`, then supply that saved map under the name expected by the pipeline's correction step. See the [pipeline import limits](../spec/cppipe-compatibility.md).
 
+## Experiment image quality
+
+Pass the `run_batch(...)` iterator to `cp_anywhere.summarize_batch_image_quality(...)`
+to summarize `MeasureImageQuality` thresholds for one experiment. The function
+consumes the iterator and returns a separate dictionary of CellProfiler experiment
+columns, such as `ImageQuality_ThresholdMeanOtsu_DNA_2W`. It does not add these
+columns to individual fields. A skipped field contributes thresholds it measured
+before the skip.
+
+If you already have per-image threshold columns, pass them to
+`cp_anywhere.summarize_image_quality_thresholds`. The Rust equivalent is
+`cp_anywhere::image_quality_summary::summarize_thresholds`.
+In JavaScript, pass column names, a `Uint32Array` of series lengths, and the
+concatenated `Float64Array` of thresholds to `summarizeImageQualityThresholds`.
+It returns a JSON string. All three APIs ignore nonfinite values and use the
+population standard deviation. For a column with no finite values, Python and
+Rust return NaN; the WASM JSON uses `{"nonfinite":"NaN"}`.
+
 ## Batch parity across runtimes
 
 For full supported pipeline execution on a single field, see the [cross-runtime `.cppipe` guide](cppipe.md). The batch check below tests scheduling separately on a smaller operation graph.

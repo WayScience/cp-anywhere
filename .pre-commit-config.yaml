@@ -26,7 +26,8 @@ repos:
               .*\.lock |
               .*\.csv |
               .*\.cff |
-              .*\.ipynb
+              .*\.ipynb |
+              fixtures/cppipe/flag_image/fuzzy\.json  # Intentionally mutated names
           )$
 -   repo: https://github.com/executablebooks/mdformat
     rev: 1.0.0

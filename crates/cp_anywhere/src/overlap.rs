@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 mod decimate;
 mod emd;
+mod kmeans;
 
 pub use emd::{Decimation, Options as EmdOptions};
 

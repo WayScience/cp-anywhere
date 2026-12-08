@@ -1,7 +1,7 @@
 //! Exact EMD-Hat transport value (Pele & Werman, as vendored in
 //! centrosome 1.2.3) over decimated representative points.
 
-use super::decimate;
+use super::{decimate, kmeans};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Decimation {
@@ -98,36 +98,17 @@ pub(super) fn image_points(overlap: &super::ImageOverlap, opts: &Options) -> Res
             0.0
         });
     }
-    let foreground = |labels: &[u32], mask: &[bool]| -> Vec<(usize, usize)> {
-        labels
-            .iter()
-            .enumerate()
-            .filter(|&(p, &c)| c != 0 && mask[p])
-            .map(|(p, _)| (p / overlap.width, p % overlap.width))
-            .collect()
-    };
     let test_mask = mask_of(&overlap.test_labels, &overlap.mask);
     let truth_mask = mask_of(&overlap.truth_labels, &overlap.mask);
     match opts.decimation {
-        Decimation::KMeans => {
-            let test_points = foreground(&overlap.test_labels, &overlap.mask);
-            let truth_points = foreground(&overlap.truth_labels, &overlap.mask);
-            if test_points.len() + truth_points.len() > opts.max_points {
-                return Err(
-                    "Earth Mover's Distance with K Means decimation is an explicit gap:                      scikit-learn's KMeans is not ported. Use Skeleton decimation or                      raise Maximum points."
-                        .into(),
-                );
-            }
-            let ones = |points: &[(usize, usize)]| vec![1i64; points.len()];
-            value(
-                &ones(&test_points),
-                &test_points,
-                &ones(&truth_points),
-                &truth_points,
-                opts.max_distance,
-                opts.penalize_missing,
-            )
-        }
+        Decimation::KMeans => kmeans_emd(
+            &shape,
+            &overlap.test_labels,
+            &overlap.truth_labels,
+            &test_mask,
+            &truth_mask,
+            opts,
+        ),
         Decimation::Skeleton => {
             let test_points =
                 decimate::skeleton_points(&shape, &overlap.test_labels, opts.max_points)?;
@@ -161,10 +142,6 @@ pub(super) fn object_points(
     test: &[u32],
     opts: &Options,
 ) -> Result<f64, String> {
-    let [height, width] = shape else {
-        unreachable!()
-    };
-    let _ = (height, width);
     let empty = |labels: &[u32]| labels.iter().all(|&c| c == 0);
     if empty(truth) || empty(test) {
         let other = if empty(test) {
@@ -178,48 +155,75 @@ pub(super) fn object_points(
             0.0
         });
     }
-    let foreground = |labels: &[u32]| -> Vec<(usize, usize)> {
-        labels
-            .iter()
-            .enumerate()
-            .filter(|&(_, &c)| c != 0)
-            .map(|(p, _)| (p / width, p % width))
-            .collect()
-    };
+    let mask = |labels: &[u32]| -> Vec<bool> { labels.iter().map(|&c| c != 0).collect() };
+    let test_mask = mask(test);
+    let truth_mask = mask(truth);
     match opts.decimation {
-        Decimation::KMeans => {
-            let test_points = foreground(test);
-            let truth_points = foreground(truth);
-            if test_points.len() + truth_points.len() > opts.max_points {
-                return Err(
-                    "Earth Mover's Distance with K Means decimation is an explicit gap:                      scikit-learn's KMeans is not ported. Use Skeleton decimation or                      raise Maximum points."
-                        .into(),
-                );
-            }
-            let ones = |points: &[(usize, usize)]| vec![1i64; points.len()];
-            value(
-                &ones(&test_points),
-                &test_points,
-                &ones(&truth_points),
-                &truth_points,
-                opts.max_distance,
-                opts.penalize_missing,
-            )
-        }
+        Decimation::KMeans => kmeans_emd(shape, test, truth, &test_mask, &truth_mask, opts),
         Decimation::Skeleton => {
             let test_points = decimate::skeleton_points(shape, test, opts.max_points)?;
             let truth_points = decimate::skeleton_points(shape, truth, opts.max_points)?;
-            let all = |labels: &[u32]| -> Vec<bool> { labels.iter().map(|&c| c != 0).collect() };
             value(
-                &decimate::weights(shape, &test_points, &all(test)),
+                &decimate::weights(shape, &test_points, &test_mask),
                 &test_points,
-                &decimate::weights(shape, &truth_points, &all(truth)),
+                &decimate::weights(shape, &truth_points, &truth_mask),
                 &truth_points,
                 opts.max_distance,
                 opts.penalize_missing,
             )
         }
     }
+}
+
+/// K-Means-decimated EMD: pool the two sides' ijv arrays (test first, then
+/// truth, exactly like `get_kmeans_points`), seed NumPy's RandomState, and
+/// weight both sides against the shared cluster centers.
+fn kmeans_emd(
+    shape: &[usize],
+    src: &[u32],
+    dest: &[u32],
+    src_mask: &[bool],
+    dest_mask: &[bool],
+    opts: &Options,
+) -> Result<f64, String> {
+    let width = shape[1];
+    let foreground = |labels: &[u32], mask: &[bool]| -> Vec<[u32; 3]> {
+        labels
+            .iter()
+            .zip(mask)
+            .enumerate()
+            .filter_map(|(i, (&label, &on))| {
+                on.then_some([(i / width) as u32, (i % width) as u32, label])
+            })
+            .collect()
+    };
+    let mut rows = foreground(src, src_mask);
+    let dest_rows = foreground(dest, dest_mask);
+    if rows.len() + dest_rows.len() <= opts.max_points {
+        let points = |rows: &[[u32; 3]]| -> Vec<(usize, usize)> {
+            rows.iter()
+                .map(|r| (r[0] as usize, r[1] as usize))
+                .collect()
+        };
+        return value(
+            &vec![1; rows.len()],
+            &points(&rows),
+            &vec![1; dest_rows.len()],
+            &points(&dest_rows),
+            opts.max_distance,
+            opts.penalize_missing,
+        );
+    }
+    rows.extend(dest_rows);
+    let points = kmeans::representatives(&rows, opts.max_points);
+    value(
+        &decimate::weights(shape, &points, src_mask),
+        &points,
+        &decimate::weights(shape, &points, dest_mask),
+        &points,
+        opts.max_distance,
+        opts.penalize_missing,
+    )
 }
 
 /// Successive-shortest-path min-cost flow over the complete bipartite

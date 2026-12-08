@@ -278,10 +278,10 @@ impl<'a> Matcher<'a> {
         Self { a, b, b2j }
     }
 
-    fn longest(&self, alo: usize, ahi: usize, blo: usize, bhi: usize) -> (usize, usize, usize) {
-        let (mut best_i, mut best_j, mut best_size) = (alo, blo, 0);
+    fn longest(&self, a_start: usize, ahi: usize, blo: usize, bhi: usize) -> (usize, usize, usize) {
+        let (mut best_i, mut best_j, mut best_size) = (a_start, blo, 0);
         let mut j2len: HashMap<usize, usize> = HashMap::new();
-        for i in alo..ahi {
+        for i in a_start..ahi {
             let mut new_j2len = HashMap::new();
             if let Some(indices) = self.b2j.get(&self.a[i]) {
                 for &j in indices {
@@ -304,7 +304,7 @@ impl<'a> Matcher<'a> {
             }
             j2len = new_j2len;
         }
-        while best_i > alo && best_j > blo && self.a[best_i - 1] == self.b[best_j - 1] {
+        while best_i > a_start && best_j > blo && self.a[best_i - 1] == self.b[best_j - 1] {
             (best_i, best_j, best_size) = (best_i - 1, best_j - 1, best_size + 1);
         }
         while best_i + best_size < ahi
@@ -319,14 +319,14 @@ impl<'a> Matcher<'a> {
     fn matches(&self) -> usize {
         let mut total = 0;
         let mut queue = vec![(0, self.a.len(), 0, self.b.len())];
-        while let Some((alo, ahi, blo, bhi)) = queue.pop() {
-            let (i, j, k) = self.longest(alo, ahi, blo, bhi);
+        while let Some((a_start, ahi, blo, bhi)) = queue.pop() {
+            let (i, j, k) = self.longest(a_start, ahi, blo, bhi);
             if k == 0 {
                 continue;
             }
             total += k;
-            if alo < i && blo < j {
-                queue.push((alo, i, blo, j));
+            if a_start < i && blo < j {
+                queue.push((a_start, i, blo, j));
             }
             if i + k < ahi && j + k < bhi {
                 queue.push((i + k, ahi, j + k, bhi));

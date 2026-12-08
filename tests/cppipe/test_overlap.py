@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cp_anywhere import CppipeError, load_pipeline
+from cp_anywhere import load_pipeline
 
 TRUTH = np.array([[1, 1, 0, 0], [1, 0, 2, 2], [0, 0, 2, 0]])
 TEST = np.array([[3, 4, 0, 0], [3, 4, 4, 4], [0, 0, 0, 5]])
@@ -112,12 +112,13 @@ def test_overlap_reference(tmp_path: Path, case: dict) -> None:
         )
 
 
-def test_kmeans_decimation_beyond_the_cap_is_rejected(tmp_path: Path) -> None:
+def test_identical_objects_have_zero_kmeans_emd_above_the_cap(tmp_path: Path) -> None:
     path = tmp_path / "overlap.cppipe"
     path.write_text(pipeline("MeasureObjectOverlap", 2, emd="Yes"), encoding="utf-8")
     truth = np.zeros((30, 30), dtype=np.uint32)
     truth[2:5, 2:26] = 1
     truth[6:9, 2:26] = 2
     truth[10:13, 2:26] = 3
-    with pytest.raises(CppipeError, match="K Means"):
-        load_pipeline(path).run({}, objects={"Truth": truth, "Test": truth})
+    _, _, result = load_pipeline(path).run({}, objects={"Truth": truth, "Test": truth})
+    assert result is not None
+    assert result.features["Image"]["Overlap_EarthMoversDistance_Truth_Test"] == 0

@@ -1,0 +1,381 @@
+{
+  "cellprofiler_commit": "2df090ff281cff80943fe679a1c3192fbda9cd6d",
+  "cases": {
+    "real_images": {
+      "columns": {
+        "ImageQuality_ThresholdOtsu_DNA_3FW": [
+          0.021484375992811548,
+          0.01074218797594562,
+          0.04296875206746372,
+          0.03222656456702136
+        ],
+        "ImageQuality_ThresholdOtsu_DNA_3BW": [
+          0.074218745541123,
+          0.03710937269988095,
+          0.1484374913649681,
+          0.11132812030773452
+        ],
+        "ImageQuality_ThresholdOtsu_DNA_3FS": [
+          0.031249999702397765,
+          0.01562499982143866,
+          0.0624999995238364,
+          0.046875000394038836
+        ],
+        "ImageQuality_ThresholdOtsu_DNA_3BS": [
+          0.074218745541123,
+          0.03710937269988095,
+          0.1484374913649681,
+          0.11132812030773452
+        ],
+        "ImageQuality_ThresholdOtsu_DNA_2W": [
+          0.03416573363155804,
+          0.017082866783242057,
+          0.06833146739326387,
+          0.05124860136619541
+        ],
+        "ImageQuality_ThresholdOtsu_DNA_2S": [
+          0.04784159776840264,
+          0.02392079883864046,
+          0.09568319571904874,
+          0.07176239793926305
+        ],
+        "ImageQuality_ThresholdMoG_DNA_5": [
+          0.1903632391051065,
+          0.09519380062634343,
+          0.38072647818832456,
+          0.28554482290226435
+        ],
+        "ImageQuality_ThresholdMoG_DNA_25": [
+          0.18839907265197758,
+          0.09336727530342157,
+          0.3714598734228798,
+          0.2790742574304225
+        ],
+        "ImageQuality_ThresholdMoG_DNA_75": [
+          0.18120291087290694,
+          0.0282286023224947,
+          0.3762402288388918,
+          0.27992783802145343
+        ],
+        "ImageQuality_ThresholdMoG_DNA_95": [
+          0.18938088223551397,
+          0.09492207788855161,
+          0.3809391762393547,
+          0.2848896057911711
+        ],
+        "ImageQuality_ThresholdBackground_DNA": [
+          0.10054911387631973,
+          0.05027455693815987,
+          0.20109822775263947,
+          0.15082367081447962
+        ],
+        "ImageQuality_ThresholdRobustBackground_DNA": [
+          0.16182556003332138,
+          0.08091278001666069,
+          0.32365112006664276,
+          0.24273833632469177
+        ],
+        "ImageQuality_ThresholdRidlerCalvard_DNA": [
+          0.033925630125479764,
+          0.016962815030431583,
+          0.06785126038019272,
+          0.05088844610062064
+        ],
+        "ImageQuality_ThresholdKapur_DNA": [
+          0.018699407423164144,
+          0.010916927299157457,
+          0.031486563150291316,
+          0.028387301252179198
+        ],
+        "ImageQuality_ThresholdMCT_DNA": [
+          0.1085171568627451,
+          0.05425857843137255,
+          0.2170343137254902,
+          0.16277573529411765
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_3FW": [
+          0.08750000020882283,
+          0.04375000116936928,
+          0.17500000189924284,
+          0.13125000266646972
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_3BW": [
+          0.2125000044746591,
+          0.10624999422689743,
+          0.424999989284743,
+          0.318750012426993
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_3FS": [
+          0.1374999985557481,
+          0.06875000163341055,
+          0.2750000001217533,
+          0.2062500015315648
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_3BS": [
+          0.2624999682108082,
+          0.13125000611133195,
+          0.524999944031251,
+          0.3937499593759237
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_2W": [
+          0.13110110272455552,
+          0.0655505535396301,
+          0.2622022082507148,
+          0.19665165761268308
+        ],
+        "ImageQuality_ThresholdOtsu_Actin_2S": [
+          0.19364915712241076,
+          0.09682458260635149,
+          0.3872983307544394,
+          0.2904737408916428
+        ],
+        "ImageQuality_ThresholdMoG_Actin_5": [
+          0.35479104738906053,
+          0.11641525164462731,
+          0.6409909768927385,
+          0.48167629994759337
+        ],
+        "ImageQuality_ThresholdMoG_Actin_25": [
+          0.35691451087515047,
+          0.11459395311718061,
+          0.6410028553114947,
+          0.4817334180196082
+        ],
+        "ImageQuality_ThresholdMoG_Actin_75": [
+          0.22965060652185293,
+          0.09691499773763818,
+          0.21663660736081025,
+          0.13312893864544204
+        ],
+        "ImageQuality_ThresholdMoG_Actin_95": [
+          0.22958000634820958,
+          0.09557949233693175,
+          0.21672804363048837,
+          0.13313585960969657
+        ],
+        "ImageQuality_ThresholdBackground_Actin": [
+          0.3505090501462847,
+          0.17525452507314235,
+          0.7010181002925694,
+          0.5257635761507496
+        ],
+        "ImageQuality_ThresholdRobustBackground_Actin": [
+          0.41130363941192627,
+          0.20565181970596313,
+          0.8226072788238525,
+          0.6169555187225342
+        ],
+        "ImageQuality_ThresholdRidlerCalvard_Actin": [
+          0.1303961960732863,
+          0.06519809791246332,
+          0.260792392643292,
+          0.19559427430016849
+        ],
+        "ImageQuality_ThresholdKapur_Actin": [
+          0.0951248484507684,
+          0.04397323943413576,
+          0.22285842756347496,
+          0.14554289359117473
+        ],
+        "ImageQuality_ThresholdMCT_Actin": [
+          0.21176470625488197,
+          0.10588235312744099,
+          0.42352941250976395,
+          0.31764706031364554
+        ]
+      },
+      "experiment": {
+        "ImageQuality_ThresholdMeanBackground_Actin": 0.43813631291568655,
+        "ImageQuality_ThresholdMeanBackground_DNA": 0.1256863923453997,
+        "ImageQuality_ThresholdMeanKapur_Actin": 0.12687485225988848,
+        "ImageQuality_ThresholdMeanKapur_DNA": 0.02237254978119803,
+        "ImageQuality_ThresholdMeanMCT_Actin": 0.2647058830514331,
+        "ImageQuality_ThresholdMeanMCT_DNA": 0.13564644607843138,
+        "ImageQuality_ThresholdMeanMoG_Actin_25": 0.3985611843308585,
+        "ImageQuality_ThresholdMeanMoG_Actin_5": 0.3984683939685049,
+        "ImageQuality_ThresholdMeanMoG_Actin_75": 0.16908278756643585,
+        "ImageQuality_ThresholdMeanMoG_Actin_95": 0.16875585048133157,
+        "ImageQuality_ThresholdMeanMoG_DNA_25": 0.23307511970217537,
+        "ImageQuality_ThresholdMeanMoG_DNA_5": 0.2379570852055097,
+        "ImageQuality_ThresholdMeanMoG_DNA_75": 0.2163998950139367,
+        "ImageQuality_ThresholdMeanMoG_DNA_95": 0.23753293553864785,
+        "ImageQuality_ThresholdMeanOtsu_Actin_2S": 0.2420614528437111,
+        "ImageQuality_ThresholdMeanOtsu_Actin_2W": 0.16387638053189588,
+        "ImageQuality_ThresholdMeanOtsu_Actin_3BS": 0.3281249694323287,
+        "ImageQuality_ThresholdMeanOtsu_Actin_3BW": 0.26562500010332313,
+        "ImageQuality_ThresholdMeanOtsu_Actin_3FS": 0.17187500046061918,
+        "ImageQuality_ThresholdMeanOtsu_Actin_3FW": 0.10937500148597615,
+        "ImageQuality_ThresholdMeanOtsu_DNA_2S": 0.05980199756633872,
+        "ImageQuality_ThresholdMeanOtsu_DNA_2W": 0.04270716729356484,
+        "ImageQuality_ThresholdMeanOtsu_DNA_3BS": 0.09277343247842665,
+        "ImageQuality_ThresholdMeanOtsu_DNA_3BW": 0.09277343247842665,
+        "ImageQuality_ThresholdMeanOtsu_DNA_3FS": 0.03906249986042792,
+        "ImageQuality_ThresholdMeanOtsu_DNA_3FW": 0.026855470150810565,
+        "ImageQuality_ThresholdMeanRidlerCalvard_Actin": 0.16299524023230252,
+        "ImageQuality_ThresholdMeanRidlerCalvard_DNA": 0.042407037909181176,
+        "ImageQuality_ThresholdMeanRobustBackground_Actin": 0.514129564166069,
+        "ImageQuality_ThresholdMeanRobustBackground_DNA": 0.20228194911032915,
+        "ImageQuality_ThresholdMedianBackground_Actin": 0.4381363131485172,
+        "ImageQuality_ThresholdMedianBackground_DNA": 0.1256863923453997,
+        "ImageQuality_ThresholdMedianKapur_Actin": 0.12033387102097157,
+        "ImageQuality_ThresholdMedianKapur_DNA": 0.02354335433767167,
+        "ImageQuality_ThresholdMedianMCT_Actin": 0.26470588328426375,
+        "ImageQuality_ThresholdMedianMCT_DNA": 0.13564644607843138,
+        "ImageQuality_ThresholdMedianMoG_Actin_25": 0.4193239644473793,
+        "ImageQuality_ThresholdMedianMoG_Actin_5": 0.418233673668327,
+        "ImageQuality_ThresholdMedianMoG_Actin_75": 0.17488277300312616,
+        "ImageQuality_ThresholdMedianMoG_Actin_95": 0.17493195162009245,
+        "ImageQuality_ThresholdMedianMoG_DNA_25": 0.23373666504120005,
+        "ImageQuality_ThresholdMedianMoG_DNA_5": 0.23795403100368542,
+        "ImageQuality_ThresholdMedianMoG_DNA_75": 0.23056537444718017,
+        "ImageQuality_ThresholdMedianMoG_DNA_95": 0.23713524401334254,
+        "ImageQuality_ThresholdMedianOtsu_Actin_2S": 0.24206144900702678,
+        "ImageQuality_ThresholdMedianOtsu_Actin_2W": 0.1638763801686193,
+        "ImageQuality_ThresholdMedianOtsu_Actin_3BS": 0.328124963793366,
+        "ImageQuality_ThresholdMedianOtsu_Actin_3BW": 0.26562500845082604,
+        "ImageQuality_ThresholdMedianOtsu_Actin_3FS": 0.17187500004365647,
+        "ImageQuality_ThresholdMedianOtsu_Actin_3FW": 0.10937500143764628,
+        "ImageQuality_ThresholdMedianOtsu_DNA_2S": 0.05980199785383285,
+        "ImageQuality_ThresholdMedianOtsu_DNA_2W": 0.04270716749887672,
+        "ImageQuality_ThresholdMedianOtsu_DNA_3BS": 0.09277343292442876,
+        "ImageQuality_ThresholdMedianOtsu_DNA_3BW": 0.09277343292442876,
+        "ImageQuality_ThresholdMedianOtsu_DNA_3FS": 0.039062500048218304,
+        "ImageQuality_ThresholdMedianOtsu_DNA_3FW": 0.026855470279916454,
+        "ImageQuality_ThresholdMedianRidlerCalvard_Actin": 0.1629952351867274,
+        "ImageQuality_ThresholdMedianRidlerCalvard_DNA": 0.0424070381130502,
+        "ImageQuality_ThresholdMedianRobustBackground_Actin": 0.5141295790672302,
+        "ImageQuality_ThresholdMedianRobustBackground_DNA": 0.20228194817900658,
+        "ImageQuality_ThresholdStdBackground_Actin": 0.19594051581811883,
+        "ImageQuality_ThresholdStdBackground_DNA": 0.05620866342620458,
+        "ImageQuality_ThresholdStdKapur_Actin": 0.06603423855507841,
+        "ImageQuality_ThresholdStdKapur_DNA": 0.008123511189490316,
+        "ImageQuality_ThresholdStdMCT_Actin": 0.11838006970942277,
+        "ImageQuality_ThresholdStdMCT_DNA": 0.06066293486752647,
+        "ImageQuality_ThresholdStdMoG_Actin_25": 0.19239764687863767,
+        "ImageQuality_ThresholdStdMoG_Actin_5": 0.19183485380963822,
+        "ImageQuality_ThresholdStdMoG_Actin_75": 0.05574651471405898,
+        "ImageQuality_ThresholdStdMoG_Actin_95": 0.0561793387141374,
+        "ImageQuality_ThresholdStdMoG_DNA_25": 0.10341722740996802,
+        "ImageQuality_ThresholdStdMoG_DNA_5": 0.10641219615513701,
+        "ImageQuality_ThresholdStdMoG_DNA_75": 0.1286778875194099,
+        "ImageQuality_ThresholdStdMoG_DNA_95": 0.10661200805528329,
+        "ImageQuality_ThresholdStdOtsu_Actin_2S": 0.10825317454079808,
+        "ImageQuality_ThresholdStdOtsu_Actin_2W": 0.07328774500790454,
+        "ImageQuality_ThresholdStdOtsu_Actin_3BS": 0.14674193921336162,
+        "ImageQuality_ThresholdStdOtsu_Actin_3BW": 0.11879111053612562,
+        "ImageQuality_ThresholdStdOtsu_Actin_3FS": 0.07686483655223644,
+        "ImageQuality_ThresholdStdOtsu_Actin_3FW": 0.048913987527388215,
+        "ImageQuality_ThresholdStdOtsu_DNA_2S": 0.02674426641084839,
+        "ImageQuality_ThresholdStdOtsu_DNA_2W": 0.019099225882626247,
+        "ImageQuality_ThresholdStdOtsu_DNA_3BS": 0.04148954040037764,
+        "ImageQuality_ThresholdStdOtsu_DNA_3BW": 0.04148954040037764,
+        "ImageQuality_ThresholdStdOtsu_DNA_3FS": 0.0174692810517261,
+        "ImageQuality_ThresholdStdOtsu_DNA_3FW": 0.01201013139243597,
+        "ImageQuality_ThresholdStdRidlerCalvard_Actin": 0.07289368760027264,
+        "ImageQuality_ThresholdStdRidlerCalvard_DNA": 0.018965003941214066,
+        "ImageQuality_ThresholdStdRobustBackground_Actin": 0.2299257309435354,
+        "ImageQuality_ThresholdStdRobustBackground_DNA": 0.09046323776636983
+      }
+    },
+    "nonfinite": {
+      "columns": {
+        "ImageQuality_ThresholdOtsu_Orig_DNA_3BS": [
+          0.25,
+          {
+            "nonfinite": "NaN"
+          },
+          0.875,
+          {
+            "nonfinite": "+Infinity"
+          },
+          0.125,
+          {
+            "nonfinite": "-Infinity"
+          },
+          0.5
+        ],
+        "ImageQuality_ThresholdOtsu_Orig_DNA_2W": [
+          {
+            "nonfinite": "NaN"
+          },
+          0.75,
+          {
+            "nonfinite": "+Infinity"
+          },
+          {
+            "nonfinite": "-Infinity"
+          },
+          0.125,
+          {
+            "nonfinite": "NaN"
+          },
+          0.25
+        ],
+        "ImageQuality_ThresholdMoG_Orig_DNA_28": [
+          {
+            "nonfinite": "NaN"
+          },
+          0.25,
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "-Infinity"
+          },
+          {
+            "nonfinite": "+Infinity"
+          },
+          {
+            "nonfinite": "NaN"
+          }
+        ],
+        "ImageQuality_ThresholdBackground_Orig_DNA": [
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "+Infinity"
+          },
+          {
+            "nonfinite": "-Infinity"
+          },
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "NaN"
+          },
+          {
+            "nonfinite": "NaN"
+          }
+        ]
+      },
+      "experiment": {
+        "ImageQuality_ThresholdMeanBackground_Orig_DNA": {
+          "nonfinite": "NaN"
+        },
+        "ImageQuality_ThresholdMeanMoG_Orig_DNA_28": 0.25,
+        "ImageQuality_ThresholdMeanOtsu_Orig_DNA_2W": 0.375,
+        "ImageQuality_ThresholdMeanOtsu_Orig_DNA_3BS": 0.4375,
+        "ImageQuality_ThresholdMedianBackground_Orig_DNA": {
+          "nonfinite": "NaN"
+        },
+        "ImageQuality_ThresholdMedianMoG_Orig_DNA_28": 0.25,
+        "ImageQuality_ThresholdMedianOtsu_Orig_DNA_2W": 0.25,
+        "ImageQuality_ThresholdMedianOtsu_Orig_DNA_3BS": 0.375,
+        "ImageQuality_ThresholdStdBackground_Orig_DNA": {
+          "nonfinite": "NaN"
+        },
+        "ImageQuality_ThresholdStdMoG_Orig_DNA_28": 0.0,
+        "ImageQuality_ThresholdStdOtsu_Orig_DNA_2W": 0.27003086243366087,
+        "ImageQuality_ThresholdStdOtsu_Orig_DNA_3BS": 0.28641098093474
+      }
+    }
+  }
+}

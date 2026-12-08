@@ -131,9 +131,10 @@ fn agrees_with_cellprofiler_saturation_and_loader_scaling() {
 }
 
 #[test]
-fn rejects_inconsistent_plane_or_mask_sizes() {
+fn rejects_inconsistent_image_or_mask_sizes() {
     let opts = Options::default();
-    assert!(measure(&[2, 2, 1], &[0.0; 4], None, "DNA", opts).is_err());
+    assert!(measure(&[2, 2, 1, 1], &[0.0; 4], None, "DNA", opts).is_err());
+    assert!(measure(&[2, 2, 1], &[0.0; 3], None, "DNA", opts).is_err());
     assert!(measure(&[2, 0], &[], None, "DNA", opts).is_err());
     assert!(measure(&[usize::MAX, 2], &[], None, "DNA", opts).is_err());
     assert!(measure(&[2, 2], &[0.0; 3], None, "DNA", opts).is_err());

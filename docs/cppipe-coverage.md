@@ -59,7 +59,7 @@ cp-anywhere --pipeline my_pipeline.cppipe --image DNA=dna.tif --output result.js
 
 Optional outputs, verified against CellProfiler 4.2.8:
 
-- With `Calculate EMD: Yes`, both overlap modules also report `Overlap_EarthMoversDistance_...`, an integer-ground-truth transport cost in the units of `Maximum distance`. With `Penalize missing: Yes`, unmatched foreground is penalized at that distance. Both the K Means and Skeleton point-selection methods run; values below the pinned module's "Maximum # of points" floor (100) silently revert to 250, exactly like CellProfiler's own settings. K Means with more foreground than the cap needs scikit-learn's KMeans and raises; Skeleton decimation scales to any count.
+- With `Calculate EMD: Yes`, both overlap modules report `Overlap_EarthMoversDistance_...`. The score measures the cost of moving foreground pixels to match the reference. Both K Means and Skeleton can reduce the number of points used for this calculation. K Means clusters the combined foreground when it exceeds `Maximum # of points`. If you enter a value below 100, the module uses 250, as CellProfiler does. If you set `Penalize missing: Yes`, each unmatched pixel adds `Maximum distance` to the score.
 - With `Branchpoint image?: Yes`, MeasureObjectSkeleton renders a named 2D RGB branchpoint image with the pinned color conventions: plain background is black, the seeds' vicinity is 0.1-weighted gray, farther endpoints are blue, farther branch and trunk pixels are red or green, and endpoints entirely inside a one-pixel-wide dilated seed are white. Retrieve it from `run_detailed(...).derived_images`.
 - With `Export graph?: Yes`, MeasureObjectSkeleton also builds the pinned module's vertex and edge tables from a caller-supplied 2D intensity image on the skeleton grid. Each `run_detailed(...).skeleton_graphs` entry is a `SkeletonGraph` carrying the two CSV texts; write them to explicit, distinct paths with `graph.write("vertices.csv", "edges.csv")`. The runner itself never writes files.
 
@@ -67,15 +67,17 @@ These families run through imported pipelines and are checked against CellProfil
 
 ## Image quality and flagging in a pipeline
 
-An imported `MeasureImageQuality` step can also report intensity metrics
-(TotalArea, TotalIntensity, Mean, Median, Std, MAD, Max, Min) and global
-thresholds (Otsu with its two- and three-class variants, MoG, Background,
-RobustBackground, RidlerCalvard, Kapur, MCT), beside the blur, saturation,
-and scaling metrics. Column names follow CellProfiler, including the Otsu
-variant suffixes (`2W`, `3BS`, and so on) and the MoG object fraction. The
-adaptive and per-object threshold scopes, and the Manual and Measurement
-methods, are rejected. The post-run per-image-set threshold summaries are a
-named gap: a single-field run has no image-set history.
+An imported `MeasureImageQuality` step reports focus, saturation, intensity,
+acquisition scale, and global thresholds for 2D and 3D grayscale images.
+It accepts binary images and respects image masks. Like CellProfiler, it
+reports `TotalVolume` instead of `TotalArea` in 3D and omits `PowerLogLogSlope`
+for volumes.
+
+The module supports all seven global threshold methods, including the two-
+and three-class Otsu variants and the MoG object fraction. The module does not
+offer adaptive or per-object thresholds, Manual, or Measurement. The
+experiment summary API computes the mean, median, and standard deviation of
+each threshold across image sets.
 
 An imported `FlagImage` step can flag on a whole-image measurement, on the
 average of an object measurement, on per-object bounds, or on CellProfiler

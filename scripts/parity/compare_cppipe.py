@@ -119,6 +119,8 @@ class Case:
     scaling: dict[str, float] | None = None
     objects: dict[str, np.ndarray] | None = None
     object_diagnostics: dict[str, np.ndarray] | None = None
+    image_oracle: dict[str, float] | None = None
+    masks: dict[str, np.ndarray] | None = None
 
     def payload(self) -> dict:
         """Pack unnormalized C-order planes in descriptor order."""
@@ -128,6 +130,7 @@ class Case:
                 ("image", self.images),
                 ("objects", self.objects or {}),
                 ("object_diagnostics", self.object_diagnostics or {}),
+                ("mask", self.masks or {}),
             )
             for name, plane in inputs.items()
         ]
@@ -263,14 +266,43 @@ def _fixture_cases() -> list[Case]:
         for name in (EXPORT, "export_to_database/select_objects_never_overwrite")
     )
     cases.append(_overlay_case())
-    cases.extend(_quality_cases())
+    quality = _quality_cases()
+    cases.extend(case for case in quality if not case.name.startswith("variant/"))
     _guard_inventory(FIXTURES, {case.name for case in cases})
     return cases
 
 
 def _quality_cases() -> list[Case]:
     path = FIXTURES / "image_quality/quality_flag"
+    volume = path.with_name("quality_volume")
+    oracle = json.loads(_read(volume.with_suffix(".json")))
+    thresholds = json.loads(_read(path.with_name("quality_thresholds.json")))
+    pixels = np.load(volume.with_suffix(".DNA.npy"))
+    mask = np.load(volume.with_suffix(".mask.npy"))
     return [
+        *(
+            Case(
+                "image_quality/quality_volume"
+                if label == "unmasked"
+                else f"variant/quality_volume/{label}",
+                _read(volume.with_suffix(".cppipe")),
+                {"DNA": data},
+                scaling={"DNA": 4095},
+                masks=None if include is None else {"DNA": include},
+                image_oracle=oracle[label],
+            )
+            for label, data, include in (
+                ("unmasked", pixels, None),
+                ("masked", pixels, mask),
+                ("empty_mask", pixels, mask & False),
+                ("binary", np.load(volume.with_suffix(".binary.npy")), None),
+                (
+                    "kapur",
+                    np.load(volume.with_suffix(".kapur.npy")),
+                    np.load(volume.with_suffix(".kapur_mask.npy")),
+                ),
+            )
+        ),
         Case(
             "image_quality/quality_flag",
             _read(path.with_suffix(".cppipe")),
@@ -296,6 +328,7 @@ def _quality_cases() -> list[Case]:
                     )
                     for name in ("DNA", "Actin")
                 },
+                image_oracle=thresholds[label],
             )
             for label in ("explicit", "all")
         ),
@@ -872,6 +905,53 @@ MeasureObjectSkeleton:[variable_revision_number:3|enabled:True]
     )
 
 
+def _kmeans_overlap_cases() -> list[Case]:
+    oracle = ROOT / "fixtures/overlap_and_skeleton/kmeans_emd.json"
+    cases = json.loads(_read(oracle))["cases"]
+    result = []
+    # This runner packs images and labels but does not carry image masks.
+    for index in (0, 2, 7):
+        case = cases[index]
+        if case["masks"] is not None:
+            msg = f"K Means parity case {index} requires image masks"
+            raise ValueError(msg)
+        labels = {
+            name: np.array([list(row) for row in case[name.lower()]], dtype=np.uint32)
+            for name in ("Truth", "Test")
+        }
+        penalty = "Yes" if case["penalize"] else "No"
+        settings = f"""    Calculate EMD:Yes
+    Maximum points:{case["max_points"]}
+    Decimation:K Means
+    Maximum distance:{case["max_distance"]}
+    Penalize missing:{penalty}
+"""
+        result.append(
+            Case(
+                f"variant/kmeans_overlap/{index}",
+                f"""CellProfiler Pipeline: http://www.cellprofiler.org
+Version:5
+ModuleCount:2
+
+MeasureImageOverlap:[variable_revision_number:5|enabled:True]
+    Ground truth image:Truth
+    Test image:Test
+{settings}
+MeasureObjectOverlap:[variable_revision_number:2|enabled:True]
+    Ground truth objects:Truth
+    Test objects:Test
+{settings}""",
+                {name: plane > 0 for name, plane in labels.items()},
+                objects=labels,
+                image_oracle={
+                    "Overlap_EarthMoversDistance_Test": case["image_emd"],
+                    "Overlap_EarthMoversDistance_Truth_Test": case["object_emd"],
+                },
+            )
+        )
+    return result
+
+
 def _cases() -> list[Case]:
     cases = _fixture_cases() + _standalone_cases()
     neighbor = ROOT / "fixtures/neighbors_distance/primary_mixed"
@@ -904,6 +984,8 @@ def _cases() -> list[Case]:
     cases.extend(_raw_tertiary_cases(lookup))
     cases.extend(_explicit_object_cases(lookup["manual"]))
     cases.extend((_geometry_case(), _overlap_and_skeleton_case()))
+    cases.extend(_kmeans_overlap_cases())
+    cases.extend(case for case in _quality_cases() if case.name.startswith("variant/"))
     cases.extend(_dtype_cases(lookup["otsu_simple"]))
     cases.extend(_revision_cases(lookup))
     cases.extend(_rejected_settings(lookup))
@@ -968,6 +1050,7 @@ def _python_result(case: Case, directory: Path) -> dict:
             scaling=case.scaling,
             objects=case.objects,
             object_diagnostics=case.object_diagnostics,
+            masks=case.masks,
         )
     except CppipeError as error:
         if case.run_error is None:
@@ -978,6 +1061,17 @@ def _python_result(case: Case, directory: Path) -> dict:
     if case.run_error:
         msg = f"{case.name}: Python unexpectedly ran"
         raise ValueError(msg)
+    if case.image_oracle is not None:
+        columns = result.measurements.features["Image"] if result.measurements else {}
+        for key, value in case.image_oracle.items():
+            actual = columns.get(key)
+            if not isinstance(
+                actual, (float, int, np.floating, np.integer)
+            ) or not np.isclose(actual, value, rtol=1e-9, atol=1e-10):
+                msg = (
+                    f"{case.name}: {key}: got {columns.get(key)}, CellProfiler {value}"
+                )
+                raise ValueError(msg)
     return {
         "plan": plan,
         "result": _serialize_run(case, pipeline, result),

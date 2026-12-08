@@ -2685,6 +2685,7 @@ class Pipeline:
         images: Mapping[str, np.ndarray],
         scaling: Mapping[str, float],
         last_image_set: bool = False,
+        masks: Mapping[str, np.ndarray] | None = None,
     ) -> tuple[dict[str, np.ndarray], dict[str, float | int], bool]:
         if any(
             name not in images or not isfinite(value) or value <= 0
@@ -2712,7 +2713,9 @@ class Pipeline:
         for module in order:
             if module == "MeasureImageQuality":
                 columns.update(
-                    _quality_columns(next(quality), images, all_images, scaling)
+                    _quality_columns(
+                        next(quality), images, all_images, scaling, masks or {}
+                    )
                 )
             elif module == "FlagImage":
                 step = next(flags)
@@ -2807,7 +2810,7 @@ class Pipeline:
             objects or {}, object_diagnostics or {}
         )
         all_images, columns, skipped = self._prepare_with_quality(
-            images, scaling or {}, last_image_set
+            images, scaling or {}, last_image_set, masks
         )
         prepared_masks: dict[str, np.ndarray] = {}
         if not skipped:
@@ -3534,6 +3537,7 @@ def _quality_columns(
     loaded: Mapping[str, np.ndarray],
     images: Mapping[str, np.ndarray],
     scaling: Mapping[str, float],
+    masks: Mapping[str, np.ndarray],
 ) -> dict[str, float]:
     columns = {}
     for group in step.groups:
@@ -3568,6 +3572,11 @@ def _quality_columns(
                         ]
                         or None,
                         group.all_thresholds,
+                        mask=(
+                            np.ascontiguousarray(np.asarray(masks[name]) != 0)
+                            if name in masks
+                            else None
+                        ),
                     )
                 )
             except ValueError as error:
