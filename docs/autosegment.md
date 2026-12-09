@@ -83,23 +83,35 @@ result = autosegment.auto(
 )
 result.save("segmentation-config.json")
 masks = result.segment(images)  # Stage 3, works regardless of review_mode
-result.report("decision.md")  # Markdown; .txt also works without a browser
+result.report("review.md", images=images)  # pictures first; .txt works too
 ```
 
-The decision report explains which configuration won and how the run ranked
-it. Pass plate IDs in `acquisition_groups` to separate tuning plates from
-held-out plates. The report lists eligible fields, failure reasons, object
-counts, median areas, and coverage for the nuclei and cell channels. It also
-records the settings and scores of the other tuning trials. A score can tell
-you which settings worked better together, but not which one caused the gain.
-Each text report includes a short glossary and cites the workflow and the
-methods used to interpret its scores. Report generation needs no network access.
+The Markdown report leads with a short recommendation, then overlay pictures
+in a `review_overlays` folder beside the file. Pass the same `images` you gave
+to `auto`. Each picture shows the raw crop, then the same crop under the
+recommended settings, the baseline, an alternative, and the lowest-scoring
+trial. Rows are the nuclei and cell channels. Fields cover each plate: typical
+ones first, then the sparsest and most crowded, and any that failed a check.
+Use `fields=[...]` to choose your own and `max_fields` to change the count.
 
-Start with one configuration across plates. Review the held-out plates before
-using it for production. The search does not rank alternatives on those plates
-or make consensus masks. Existing `.html` exports still work. The text
-formatter is part of the Python `AutoSegmentResult` API; it does not change
-the Rust/WASM search or its output schema.
+Each field has checkboxes: Good enough, Routine QC, or Revisit segmentation,
+plus the issues you saw per channel. Tick them in any Markdown editor, then
+call `autosegment.summarize_field_review("review.md")` to count the decisions
+and issues by plate.
+
+The appendix keeps the decision log: how the ranking works, trial settings and
+scores, failure reasons, a glossary, and citations. The score ranks settings.
+It does not show that the masks are correct, and without reference masks it is
+a plausibility score. Use the pictures to decide whether the remaining errors
+are small enough for your single-cell QC. A text report has no pictures, and
+pictures are written only for `.md` reports. Report generation needs no network
+access.
+
+Start with one configuration across plates and review the held-out plates
+before production use. The search does not rank alternatives on held-out
+plates or make consensus masks. Existing `.html` exports still work. The
+report is part of the Python `AutoSegmentResult` API. It does not change the
+Rust/WASM search or its output schema.
 
 `result.status` is `"selected"`, `"awaiting_approval"` (selected, but
 `review_mode="required"` withholds final approval), or

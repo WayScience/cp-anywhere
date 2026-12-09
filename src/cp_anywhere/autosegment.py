@@ -58,7 +58,12 @@ from numpy.typing import ArrayLike
 
 from . import _native
 from ._autosegment_cppipe import CppipeSeed, load_seed, write_cppipe
-from ._autosegment_report import render_decision_report
+from ._autosegment_gallery import (
+    choose_configs,
+    choose_fields,
+    write_gallery,
+)
+from ._autosegment_report import render_decision_report, summarize_field_review
 from .quality import QcProfile, QualityGateResult, assess
 from .segment import (
     SegmentationResult,
@@ -73,6 +78,8 @@ from .segmentation_metrics import foreground_dice, instance_f1
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    from ._autosegment_gallery import ReviewGallery
 
 __all__ = [
     "AutoSegmentResult",
@@ -91,6 +98,7 @@ __all__ = [
     "capability_ladder",
     "export_cppipe",
     "search_classical",
+    "summarize_field_review",
 ]
 
 
@@ -1774,17 +1782,27 @@ class AutoSegmentResult:
         """
         if self.selected_pipeline_name is None or self.selected_parameters is None:
             raise ValueError("no pipeline was selected; status is review_required")
-        pipeline = _make_pipeline(
-            self.selected_pipeline_name,
-            self.selected_parameters,
-            self.policy,
-            self.cppipe,
+        diameters = {
+            image_id: self._diameter_for(image_id, pixel_size_um) for image_id in images
+        }
+        return self._segment_with(
+            self.selected_pipeline_name, self.selected_parameters, images, diameters
         )
+
+    def _segment_with(
+        self,
+        name: str,
+        parameters: Mapping[str, Parameter],
+        images: Mapping[str, Mapping[str, object]],
+        diameters: Mapping[str, float | None],
+    ) -> dict[str, SegmentationOutcome]:
+        """Run any tested configuration with this result's channels and policy."""
+        pipeline = _make_pipeline(name, parameters, self.policy, self.cppipe)
         results = {}
         for image_id, channels in images.items():
             nuclei_image = channels[self.channels["nuclei"]]
             cell_image = channels[self.channels["cells"]]
-            diameter = self._diameter_for(image_id, pixel_size_um)
+            diameter = diameters[image_id]
             image_pipeline = (
                 replace(pipeline, typical_diameter_px=diameter)
                 if diameter and isinstance(pipeline, ClassicalPipeline)
@@ -1923,19 +1941,87 @@ class AutoSegmentResult:
         """``review.json``: review mode, status, decisions, audit trail."""
         Path(path).write_text(json.dumps(self.review.to_dict(), indent=2))
 
-    def report(self, path: str | Path) -> None:
-        """Write a decision report (.md or .txt), or the legacy HTML report."""
+    def report(
+        self,
+        path: str | Path,
+        images: Mapping[str, Mapping[str, object]] | None = None,
+        *,
+        pixel_size_um: float | Mapping[str, float] | None = None,
+        fields: Sequence[str] | None = None,
+        max_fields: int = 6,
+    ) -> None:
+        """Write a review report (.md or .txt), or the legacy HTML report.
+
+        A ``.md`` report leads with overlay pictures when you pass the same
+        ``images`` you gave to :func:`auto`. The pictures go in a
+        ``<name>_overlays`` folder beside the report. They show the raw crop,
+        then the recommended settings, the baseline, an alternative and the
+        lowest-scoring trial on the same fields. ``fields`` picks fields by
+        ID. Otherwise up to ``max_fields`` are chosen: those that failed a
+        check, then typical, most-crowded and sparsest fields for each plate.
+        A ``.txt`` report has no pictures. Give ``pixel_size_um`` when the
+        search stored the object size in micrometers.
+        """
         target = Path(path)
-        if target.suffix.lower() in {".md", ".txt"}:
-            seeded_settings = None
-            if self.cppipe is not None and self.selected_parameters is not None:
-                seeded_settings = ClassicalPipeline(
-                    overrides=self.selected_parameters, cppipe=self.cppipe
-                ).seeded_settings()
-            text = render_decision_report(self, seeded_settings=seeded_settings)
-        else:
-            text = _render_report(self)
+        if target.suffix.lower() not in {".md", ".txt"}:
+            target.write_text(_render_report(self), encoding="utf-8")
+            return
+        seeded_settings = None
+        if self.cppipe is not None and self.selected_parameters is not None:
+            seeded_settings = ClassicalPipeline(
+                overrides=self.selected_parameters, cppipe=self.cppipe
+            ).seeded_settings()
+        note = (
+            "Overlays were not written. To see the segmentations beside the raw "
+            "images, write a `.md` report and pass `images=` (the mapping you gave "
+            "to `auto`)."
+        )
+        gallery = None
+        if images is not None and target.suffix.lower() == ".md":
+            gallery = self._review_gallery(
+                target, images, pixel_size_um, fields, max_fields
+            )
+            note = "No configuration was selected, so there is nothing to draw."
+        elif images is not None:
+            note = "Overlays are written only for `.md` reports."
+        text = render_decision_report(
+            self, seeded_settings=seeded_settings, gallery=gallery, overlay_note=note
+        )
         target.write_text(text, encoding="utf-8")
+
+    def _review_gallery(
+        self,
+        target: Path,
+        images: Mapping[str, Mapping[str, object]],
+        pixel_size_um: float | Mapping[str, float] | None,
+        fields: Sequence[str] | None,
+        max_fields: int,
+    ) -> ReviewGallery | None:
+        configs = choose_configs(self)
+        if not configs:
+            return None
+        chosen = choose_fields(self, fields, max_fields)
+        missing = [c.image_id for c in chosen if c.image_id not in images]
+        if missing:
+            raise ValueError(f"images has no entry for field {missing[0]!r}")
+        diameters = {
+            c.image_id: self._diameter_for(c.image_id, pixel_size_um) for c in chosen
+        }
+        outcomes: dict[str, dict[str, SegmentationOutcome | str]] = {}
+        for config in configs:
+            outcomes[config.label] = {}
+            for choice in chosen:
+                one = {choice.image_id: images[choice.image_id]}
+                try:
+                    outcomes[config.label][choice.image_id] = self._segment_with(
+                        config.pipeline, config.parameters, one, diameters
+                    )[choice.image_id]
+                except Exception as error:
+                    outcomes[config.label][choice.image_id] = (
+                        f"{type(error).__name__}: {error}"
+                    )
+        directory = target.with_name(f"{target.stem}_overlays")
+        return write_gallery(self, images, configs, chosen, outcomes, directory)
 
 
 def _escape(text: object) -> str:

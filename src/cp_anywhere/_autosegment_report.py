@@ -4,13 +4,25 @@ from __future__ import annotations
 
 import json
 import re
-from collections import defaultdict
-from typing import TYPE_CHECKING
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import quote
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from ._autosegment_gallery import ReviewGallery
     from .autosegment import AutoSegmentResult, _Trial, _TrialEvidence
+
+_DECISIONS = ("Good enough", "Routine QC", "Revisit segmentation")
+_ISSUES = {
+    "nuclei": ("missed", "split", "merged"),
+    "cells": ("missed", "split", "merged", "boundary off"),
+}
+_FIELD_MARK = re.compile(r"^<!-- field: (\{.*\}) -->$")
+_ROLE_LINE = re.compile(r"^- (Nuclei|Cells) \(.*?\): (\[.*)$")
+_CHECKED = re.compile(r"\[[xX]\]\s*([^|]+)")
 
 
 def _text(value: object) -> str:
@@ -317,15 +329,224 @@ def _trials(result: AutoSegmentResult) -> list[str]:
     return lines
 
 
+def _boxes(options: tuple[str, ...]) -> str:
+    return " | ".join(f"[ ] {option}" for option in options)
+
+
+def _demote(lines: list[str]) -> list[str]:
+    """Move every heading one level down so the pictures can lead."""
+    return [f"#{line}" if line.startswith("#") else line for line in lines]
+
+
+def _recommendation(result: AutoSegmentResult) -> list[str]:
+    lines = ["## Recommendation", ""]
+    name = result.selected_pipeline_name
+    if name is None:
+        return [
+            *lines,
+            f"- No configuration was selected (status: {result.status}). "
+            "The appendix gives the reasons.",
+        ]
+    selected = dict(result.selected_parameters or {})
+    trial = next(
+        (
+            t
+            for t in result.trial_evidence
+            if t.pipeline == name
+            and t.score is not None
+            and dict(t.parameters) == selected
+        ),
+        None,
+    )
+    where = f", trial {trial.index + 1}" if trial else ""
+    basis = (
+        "the best agreement with the supplied reference masks among the tested "
+        "configurations. Agreement is not accuracy"
+        if result.fit_reference
+        else "the highest plausibility score among the tested configurations. "
+        "The score is not accuracy"
+    )
+    lines.append(
+        f"- Start with one fixed configuration: **{_text(name)}**{where}. "
+        f"It had {basis}."
+    )
+    chosen = result.candidates[name]
+    held_rows = [r for r in result.evaluations if r.phase == "held_out"]
+    held_ok = sum(not row.failures for row in held_rows)
+    held = (
+        f"{held_ok}/{len(result.validation_ids)} held-out fields"
+        if result.validation_ids
+        else "no held-out fields"
+    )
+    screened = len(result.stage0.rejected) + len(result.stage0.review)
+    lines.append(
+        f"- It passed the segmentation checks on {len(chosen.outcomes)}/"
+        f"{len(result.tuning_ids)} tuning fields and {held}. "
+        f"{screened} fields did not pass the image-quality screen."
+    )
+    lines.append(
+        "- Scores rank settings; they do not show that the masks are correct. "
+        "Use the pictures to decide whether the remaining errors are small enough "
+        "for your single-cell QC."
+    )
+    return lines
+
+
+def _field_mark(image_id: str, group: str, split: str) -> str:
+    payload = json.dumps({"id": image_id, "group": group, "split": split})
+    # Keep the JSON valid, but never let it contain a Markdown comment end.
+    return "<!-- field: " + payload.replace("--", "-\\u002d") + " -->"
+
+
+def _review(
+    result: AutoSegmentResult, gallery: ReviewGallery | None, overlay_note: str
+) -> list[str]:
+    lines = ["## Review the segmentations", ""]
+    if gallery is None:
+        return [*lines, overlay_note]
+    labels = ", ".join(config.label for config in gallery.configs)
+    lines.extend(
+        [
+            "Each picture shows one field cropped at full resolution where the most "
+            "nuclei sit: the raw image, then the same crop under each "
+            f"configuration ({labels}). Rows are the nuclei and cells channels. "
+            "Look for missed nuclei, splits, merges, and cell outlines that miss "
+            "the signal. Fields cover each plate: typical, most and fewest nuclei, "
+            "and any that failed a check.",
+            "",
+            "| Column | Pipeline | Trial | Score | How it differs from Recommended |",
+            "| --- | --- | ---: | ---: | --- |",
+        ]
+    )
+    for config in gallery.configs:
+        trial = "-" if config.trial is None else str(config.trial)
+        lines.append(
+            f"| {_text(config.label)} | {_text(config.pipeline)} | {trial} | "
+            f"{config.score:.4g} | {_text(config.differs) or '-'} |"
+        )
+    lines.append("")
+    folder = quote(gallery.folder)
+    for field in gallery.fields:
+        stats = (
+            f"{field.nuclei_count:.0f} nuclei, median area {field.median_area:.0f} "
+            f"px², cell coverage {field.coverage:.0%} under the recommended settings."
+            if field.nuclei_count is not None
+            and field.median_area is not None
+            and field.coverage is not None
+            else "The recommended settings could not be run on this field."
+        )
+        lines.extend(
+            [
+                _field_mark(field.image_id, field.group, field.split),
+                f"### {_text(field.group)} · {_text(field.image_id)} "
+                f"({field.split}; {field.reason})",
+                "",
+                f"![{_text(field.image_id)}: raw, then {_text(labels)}]"
+                f"({folder}/{quote(field.file_name)})",
+                "",
+                stats,
+                *(f"- Could not segment: {_text(error)}" for error in field.errors),
+                "",
+                f"- Decision: {_boxes(_DECISIONS)}",
+                *(
+                    f"- {role.capitalize()} ({_text(result.channels[role])}): "
+                    f"{_boxes(options)}"
+                    for role, options in _ISSUES.items()
+                ),
+                "",
+            ]
+        )
+    return lines
+
+
+def _checked(line: str) -> list[str]:
+    return [match.strip().lower() for match in _CHECKED.findall(line)]
+
+
+def summarize_field_review(path: str | Path) -> dict[str, Any]:
+    """Count the boxes a reviewer checked in a Markdown report, by plate.
+
+    Returns ``{"fields": {id: {...}}, "by_plate": {plate: {...}}}``. Each field
+    has its plate, split, decision (or ``None`` if unmarked), and the checked
+    issues for the nuclei and cells channels. Each plate lists how many fields
+    it has, the decisions made, and how often each issue was marked.
+
+    Raises:
+        ValueError: If a field has more than one decision checked.
+    """
+    fields: dict[str, dict[str, Any]] = {}
+    current: dict[str, Any] | None = None
+    field_id = ""
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        mark = _FIELD_MARK.match(line)
+        role = _ROLE_LINE.match(line)
+        if mark:
+            meta = json.loads(mark.group(1))
+            field_id = meta["id"]
+            current = {
+                "plate": meta["group"],
+                "split": meta["split"],
+                "decision": None,
+                "issues": {"nuclei": [], "cells": []},
+            }
+            fields[field_id] = current
+        elif current is not None and line.startswith("- Decision:"):
+            checked = _checked(line)
+            if len(checked) > 1:
+                msg = f"field {field_id!r}: more than one decision is checked"
+                raise ValueError(msg)
+            current["decision"] = checked[0] if checked else None
+        elif current is not None and role:
+            current["issues"][role.group(1).lower()] = _checked(line)
+    by_plate: dict[str, dict[str, Any]] = {}
+    for row in fields.values():
+        plate = by_plate.setdefault(
+            row["plate"],
+            {
+                "fields": 0,
+                "decisions": Counter(
+                    {d.lower(): 0 for d in (*_DECISIONS, "not reviewed")}
+                ),
+                "issues": Counter(),
+            },
+        )
+        plate["fields"] += 1
+        plate["decisions"][row["decision"] or "not reviewed"] += 1
+        for kind, found in row["issues"].items():
+            plate["issues"].update(f"{kind} {issue}" for issue in found)
+    for plate in by_plate.values():
+        plate["decisions"] = dict(plate["decisions"])
+        plate["issues"] = dict(plate["issues"])
+    return {"fields": fields, "by_plate": by_plate}
+
+
 def render_decision_report(
     result: AutoSegmentResult,
     *,
     seeded_settings: tuple[Mapping[str, object], Mapping[str, object]] | None,
+    gallery: ReviewGallery | None = None,
+    overlay_note: str = "",
 ) -> str:
+    """Lead with the pictures; keep how the decision was made in an appendix."""
+    lines = [
+        "# cp-anywhere AutoSegment review",
+        "",
+        *_recommendation(result),
+        "",
+        *_review(result, gallery, overlay_note),
+        "## Appendix: how the decision was made",
+        "",
+        *_demote(_appendix(result, seeded_settings)),
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _appendix(
+    result: AutoSegmentResult,
+    seeded_settings: tuple[Mapping[str, object], Mapping[str, object]] | None,
+) -> list[str]:
     """Explain the existing selection without changing the ranking or masks."""
     lines = [
-        "# cp-anywhere AutoSegment decision report",
-        "",
         *_decision(result),
         "",
         *_approach(result),
@@ -396,4 +617,4 @@ def render_decision_report(
         f"- {_text(json.dumps(decision))}" for decision in result.review.decisions
     )
     lines.extend(["", *_sources(fit_reference=result.fit_reference)])
-    return "\n".join(lines) + "\n"
+    return lines
