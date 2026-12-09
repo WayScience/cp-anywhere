@@ -3495,22 +3495,32 @@ selection.</p>
 <span class="p">)</span>
 <span class="n">result</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="s2">&quot;segmentation-config.json&quot;</span><span class="p">)</span>
 <span class="n">masks</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">images</span><span class="p">)</span>  <span class="c1"># Stage 3, works regardless of review_mode</span>
-<span class="n">result</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="s2">&quot;decision.md&quot;</span><span class="p">)</span>  <span class="c1"># Markdown; .txt also works without a browser</span>
+<span class="n">result</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="s2">&quot;review.md&quot;</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="n">images</span><span class="p">)</span>  <span class="c1"># pictures first; .txt works too</span>
 </pre></div>
 </div>
-<p>The decision report explains which configuration won and how the run ranked
-it. Pass plate IDs in <code class="docutils literal notranslate"><span class="pre">acquisition_groups</span></code> to separate tuning plates from
-held-out plates. The report lists eligible fields, failure reasons, object
-counts, median areas, and coverage for the nuclei and cell channels. It also
-records the settings and scores of the other tuning trials. A score can tell
-you which settings worked better together, but not which one caused the gain.
-Each text report includes a short glossary and cites the workflow and the
-methods used to interpret its scores. Report generation needs no network access.</p>
-<p>Start with one configuration across plates. Review the held-out plates before
-using it for production. The search does not rank alternatives on those plates
-or make consensus masks. Existing <code class="docutils literal notranslate"><span class="pre">.html</span></code> exports still work. The text
-formatter is part of the Python <code class="docutils literal notranslate"><span class="pre">AutoSegmentResult</span></code> API; it does not change
-the Rust/WASM search or its output schema.</p>
+<p>The Markdown report leads with a short recommendation, then overlay pictures
+in a <code class="docutils literal notranslate"><span class="pre">review_overlays</span></code> folder beside the file. Pass the same <code class="docutils literal notranslate"><span class="pre">images</span></code> you gave
+to <code class="docutils literal notranslate"><span class="pre">auto</span></code>. Each picture shows the raw crop, then the same crop under the
+recommended settings, the baseline, an alternative, and the lowest-scoring
+trial. Rows are the nuclei and cell channels. Fields cover each plate: typical
+ones first, then the sparsest and most crowded, and any that failed a check.
+Use <code class="docutils literal notranslate"><span class="pre">fields=[...]</span></code> to choose your own and <code class="docutils literal notranslate"><span class="pre">max_fields</span></code> to change the count.</p>
+<p>Each field has checkboxes: Good enough, Routine QC, or Revisit segmentation,
+plus the issues you saw per channel. Tick them in any Markdown editor, then
+call <code class="docutils literal notranslate"><span class="pre">autosegment.summarize_field_review(&quot;review.md&quot;)</span></code> to count the decisions
+and issues by plate.</p>
+<p>The appendix keeps the decision log: how the ranking works, trial settings and
+scores, failure reasons, a glossary, and citations. The score ranks settings.
+It does not show that the masks are correct, and without reference masks it is
+a plausibility score. Use the pictures to decide whether the remaining errors
+are small enough for your single-cell QC. A text report has no pictures, and
+pictures are written only for <code class="docutils literal notranslate"><span class="pre">.md</span></code> reports. Report generation needs no network
+access.</p>
+<p>Start with one configuration across plates and review the held-out plates
+before production use. The search does not rank alternatives on held-out
+plates or make consensus masks. Existing <code class="docutils literal notranslate"><span class="pre">.html</span></code> exports still work. The
+report is part of the Python <code class="docutils literal notranslate"><span class="pre">AutoSegmentResult</span></code> API. It does not change the
+Rust/WASM search or its output schema.</p>
 <p><code class="docutils literal notranslate"><span class="pre">result.status</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;selected&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;awaiting_approval&quot;</span></code> (selected, but
 <code class="docutils literal notranslate"><span class="pre">review_mode=&quot;required&quot;</span></code> withholds final approval), or
 <code class="docutils literal notranslate"><span class="pre">&quot;review_required&quot;</span></code> (too few accepted images, no candidate pipeline

@@ -1,0 +1,1080 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>src.cp_anywhere._autosegment_report &#8212; cp-anywhere  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=05d2301c" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../../../_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="../../../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/src/cp_anywhere/_autosegment_report';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../../../_static/searchtools.js"></script>
+    <script src="../../../_static/language_data.js"></script>
+    <script src="../../../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class=" navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">cp-anywhere</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class=" navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../cell-profiling-anywhere.html">
+    Cell Profiling Anywhere
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../browser-demo.html">
+    Cell profiling in your browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../python-api.html">
+    Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../project-docs.html">
+    Project documentation
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/wayscience/cp-anywhere" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../cell-profiling-anywhere.html">
+    Cell Profiling Anywhere
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../browser-demo.html">
+    Cell profiling in your browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../python-api.html">
+    Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../project-docs.html">
+    Project documentation
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/wayscience/cp-anywhere" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">src.cp_anywhere._autosegment_report</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for src.cp_anywhere._autosegment_report</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Text reports for the Python AutoSegment search workflow.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections</span><span class="w"> </span><span class="kn">import</span> <span class="n">Counter</span><span class="p">,</span> <span class="n">defaultdict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._autosegment_gallery</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReviewGallery</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.autosegment</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoSegmentResult</span><span class="p">,</span> <span class="n">_Trial</span><span class="p">,</span> <span class="n">_TrialEvidence</span>
+
+<span class="n">_DECISIONS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;Good enough&quot;</span><span class="p">,</span> <span class="s2">&quot;Routine QC&quot;</span><span class="p">,</span> <span class="s2">&quot;Revisit segmentation&quot;</span><span class="p">)</span>
+<span class="n">_ISSUES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;nuclei&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;missed&quot;</span><span class="p">,</span> <span class="s2">&quot;split&quot;</span><span class="p">,</span> <span class="s2">&quot;merged&quot;</span><span class="p">),</span>
+    <span class="s2">&quot;cells&quot;</span><span class="p">:</span> <span class="p">(</span><span class="s2">&quot;missed&quot;</span><span class="p">,</span> <span class="s2">&quot;split&quot;</span><span class="p">,</span> <span class="s2">&quot;merged&quot;</span><span class="p">,</span> <span class="s2">&quot;boundary off&quot;</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">_FIELD_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^&lt;!-- field: (\{.*\}) --&gt;$&quot;</span><span class="p">)</span>
+<span class="n">_ROLE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^- (Nuclei|Cells) \(.*?\): (\[.*)$&quot;</span><span class="p">)</span>
+<span class="n">_CHECKED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\[[xX]\]\s*([^|]+)&quot;</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_text</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Keep input labels on one line and prevent Markdown HTML injection.&quot;&quot;&quot;</span>
+    <span class="n">line</span> <span class="o">=</span> <span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">())</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;([</span><span class="se">\\</span><span class="s2">`*_\[\]&lt;&gt;|&amp;])&quot;</span><span class="p">,</span> <span class="sa">r</span><span class="s2">&quot;</span><span class="se">\\</span><span class="s2">\1&quot;</span><span class="p">,</span> <span class="n">line</span><span class="p">)</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;&lt;&quot;</span><span class="p">,</span> <span class="s2">&quot;&amp;lt;&quot;</span><span class="p">)</span>
+        <span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;&gt;&quot;</span><span class="p">,</span> <span class="s2">&quot;&amp;gt;&quot;</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_settings</span><span class="p">(</span><span class="n">settings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;- `</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">`: `</span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2">`&quot;</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">settings</span><span class="o">.</span><span class="n">items</span><span class="p">())]</span> <span class="ow">or</span> <span class="p">[</span>
+        <span class="s2">&quot;- No overrides.&quot;</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decision</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;## Decision&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;- Status: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">selected_pipeline_name</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- Selected: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">. One configuration for all fields.&quot;</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">&quot;- This was the best tested on tuning fields, not a proven all-plate &quot;</span>
+            <span class="s2">&quot;optimum.&quot;</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">&quot;- No configuration selected. Do not apply this run to all plates.&quot;</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="p">:</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="s2">&quot;- The leading configuration did not clear the held-out check.&quot;</span>
+            <span class="p">)</span>
+        <span class="k">elif</span> <span class="n">result</span><span class="o">.</span><span class="n">evaluations</span><span class="p">:</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;- No trial produced eligible tuning evidence.&quot;</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;- Too few fields passed image quality to start the search.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">fit_reference</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="s2">&quot;- Ranking: tune nuclei first by mean one-to-one F1 (IoU ≥ 0.5). &quot;</span>
+                <span class="s2">&quot;Keep those nuclei fixed while tuning cells by mean foreground Dice. &quot;</span>
+                <span class="s2">&quot;Between pipelines, nuclei F1 ranks first and cell Dice breaks ties.&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Dice measures foreground overlap, not cell splits or merges. &quot;</span>
+                <span class="s2">&quot;Reference agreement is not an accuracy estimate unless the &quot;</span>
+                <span class="s2">&quot;reference is a suitable ground truth.&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Reference fitting skips the blind segmentation checks.&quot;</span><span class="p">,</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="s2">&quot;- Ranking: mean nucleus count, discounted for implausible sizes &quot;</span>
+                <span class="s2">&quot;when size is known, times a factor favoring cell coverage near &quot;</span>
+                <span class="s2">&quot;50%. This is a plausibility score, not an accuracy estimate.&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Only passing tuning fields count toward the score. A higher &quot;</span>
+                <span class="s2">&quot;score on fewer fields does not mean fewer plate-wide problems.&quot;</span><span class="p">,</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="s2">&quot;- Ties keep the first tested settings. Held-out fields check the &quot;</span>
+            <span class="s2">&quot;leading configuration; they do not rank the alternatives.&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;- No consensus masks or per-plate retuning were used.&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_field_lines</span><span class="p">(</span>
+    <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">stats</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+    <span class="n">failures</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">agreement</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">status</span> <span class="o">=</span> <span class="s2">&quot;; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">_text</span><span class="p">,</span> <span class="n">failures</span><span class="p">))</span> <span class="k">if</span> <span class="n">failures</span> <span class="k">else</span> <span class="s2">&quot;completed&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">image_id</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">role</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;nuclei&quot;</span><span class="p">,</span> <span class="s2">&quot;cells&quot;</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">stats</span><span class="p">:</span>
+            <span class="n">data</span> <span class="o">=</span> <span class="n">stats</span><span class="p">[</span><span class="n">role</span><span class="p">]</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s2">&quot;object_count&quot;</span><span class="p">]</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;    - </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">count</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> objects; &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;median area </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;median_area&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> px²; &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;coverage </span><span class="si">{</span><span class="n">data</span><span class="p">[</span><span class="s1">&#39;coverage_fraction&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.1%</span><span class="si">}</span><span class="s2">.&quot;</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="n">agreement</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;    - Reference: nuclei F1 </span><span class="si">{</span><span class="n">agreement</span><span class="p">[</span><span class="s1">&#39;nuclei_f1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;cell Dice </span><span class="si">{</span><span class="n">agreement</span><span class="p">[</span><span class="s1">&#39;cells_dice&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_approach</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;## Approach&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;AutoSegment checks image quality first. It compares configurations on &quot;</span>
+        <span class="s2">&quot;the tuning fields, then checks the leading configuration on any &quot;</span>
+        <span class="s2">&quot;held-out fields.[1]&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;The trial budget limits the search. The random seed fixes the sequence &quot;</span>
+        <span class="s2">&quot;of sampled configurations so you can run the search again.[1]&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;## Terms in this report&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Field: one microscope view. A plate can contribute several fields.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Tuning fields: images used to choose a configuration.[1]&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Held-out fields: images set aside until after selection. Supply plate IDs &quot;</span>
+        <span class="s2">&quot;as acquisition groups to keep fields from the same plate together.[1]&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Coverage: the percentage of image pixels assigned to an object. &quot;</span>
+        <span class="s2">&quot;Median area is the middle object area, in square pixels.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Threshold: an intensity cutoff for separating objects from background. &quot;</span>
+        <span class="s2">&quot;A threshold floor sets the lowest permitted cutoff.[2]&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;- Declumping: separating touching objects that look like one region. &quot;</span>
+        <span class="s2">&quot;Watershed can mark boundaries between regions grown from starting points.[2]&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">fit_reference</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="s2">&quot;- Reference labels: masks supplied for comparison. They can come &quot;</span>
+                <span class="s2">&quot;from another pipeline rather than from hand annotation.[1]&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Intersection over union (IoU): shared area divided by total area &quot;</span>
+                <span class="s2">&quot;covered by either object.[3]&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Nucleus F1: twice the number of one-to-one matches divided by the &quot;</span>
+                <span class="s2">&quot;total nuclei in both sets. AutoSegment uses IoU ≥ 0.5.[1][3]&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- Foreground Dice: twice the shared foreground area divided by the &quot;</span>
+                <span class="s2">&quot;sum of both foreground areas. It ignores object IDs.[4]&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;- F1 and Dice range from 0 to 1. Higher means more agreement.[3][4]&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;The papers describe the metrics, not AutoSegment&#39;s search. &quot;</span>
+                <span class="s2">&quot;Caicedo et al. evaluate several IoU cutoffs. &quot;</span>
+                <span class="s2">&quot;AutoSegment uses one.[1][3]&quot;</span><span class="p">,</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">&quot;- Plausibility score: a ranking based on nuclei counts, cell coverage, &quot;</span>
+            <span class="s2">&quot;and nucleus size when available. It does not use reference masks.[1]&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sources</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">fit_reference</span><span class="p">:</span> <span class="nb">bool</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;## Sources&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;[1] [cp-anywhere AutoSegment: workflow and scoring]&quot;</span>
+        <span class="s2">&quot;(https://raw.githubusercontent.com/WayScience/cp-anywhere/&quot;</span>
+        <span class="s2">&quot;da86424d5085411a316946bc0b2c5627a56084d7/docs/autosegment.md)&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;[2] [CellProfiler 4.2.8 manual: Object Processing]&quot;</span>
+        <span class="s2">&quot;(https://cellprofiler-manual.s3.amazonaws.com/CellProfiler-4.2.8/&quot;</span>
+        <span class="s2">&quot;modules/objectprocessing.html)&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">fit_reference</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;[3] [Caicedo et al. (2019), Evaluation of Deep Learning Strategies &quot;</span>
+                <span class="s2">&quot;for Nucleus Segmentation in Fluorescence Images]&quot;</span>
+                <span class="s2">&quot;(https://doi.org/10.1002/cyto.a.23863)&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;[4] [Taha and Hanbury (2015), Metrics for evaluating 3D medical &quot;</span>
+                <span class="s2">&quot;image segmentation](https://doi.org/10.1186/s12880-015-0068-x)&quot;</span><span class="p">,</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ranking</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;## How the alternatives ranked&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">]</span>
+    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span>
+            <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reference_scores</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;nuclei_f1&quot;</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span>
+            <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">score</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">ranked</span><span class="p">:</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;nuclei F1 </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">reference_scores</span><span class="p">[</span><span class="s1">&#39;nuclei_f1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;cell Dice </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">score</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="k">if</span> <span class="n">trial</span><span class="o">.</span><span class="n">reference_scores</span>
+            <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;plausibility score </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">score</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">score</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">trial</span><span class="o">.</span><span class="n">outcomes</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">tuning_ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="s2">&quot;eligible tuning fields.&quot;</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span>
+        <span class="p">{</span><span class="n">trial</span><span class="o">.</span><span class="n">pipeline</span> <span class="k">for</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">trial_evidence</span><span class="p">}</span> <span class="o">-</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span>
+    <span class="p">):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: no eligible configuration.&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ranked</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;No candidate scores to rank.&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">split</span><span class="p">,</span> <span class="n">scores</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">reference_scores</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">label</span> <span class="o">=</span> <span class="n">split</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">,</span> <span class="s2">&quot; &quot;</span><span class="p">)</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> (leading configuration): nuclei F1 </span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;nuclei_f1&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">; &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;cell Dice </span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;cells_dice&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">.&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_tuning_field</span><span class="p">(</span><span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">selected</span><span class="p">:</span> <span class="n">_Trial</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">outcome</span> <span class="o">=</span> <span class="n">selected</span><span class="o">.</span><span class="n">outcomes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">image_id</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_field_lines</span><span class="p">(</span>
+        <span class="n">image_id</span><span class="p">,</span>
+        <span class="n">outcome</span><span class="o">.</span><span class="n">stats</span> <span class="k">if</span> <span class="n">outcome</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{},</span>
+        <span class="n">selected</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">image_id</span><span class="p">,</span> <span class="p">[]),</span>
+        <span class="p">{},</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_holdout</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">held_out</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">row</span><span class="o">.</span><span class="n">image_id</span><span class="p">:</span> <span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">evaluations</span> <span class="k">if</span> <span class="n">row</span><span class="o">.</span><span class="n">phase</span> <span class="o">==</span> <span class="s2">&quot;held_out&quot;</span>
+    <span class="p">}</span>
+    <span class="n">selected</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;## Evidence by acquisition and channel&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Groups are caller-supplied; ungrouped fields are listed individually.&quot;</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">acquisition_groups</span>
+        <span class="k">else</span> <span class="s2">&quot;No acquisition groups supplied. The split is by field, not by plate.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">tuning</span><span class="p">,</span> <span class="n">ids</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">tuning_ids</span><span class="p">),</span>
+        <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">validation_ids</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="n">split</span> <span class="o">=</span> <span class="s2">&quot;Tuning&quot;</span> <span class="k">if</span> <span class="n">tuning</span> <span class="k">else</span> <span class="s2">&quot;Held out&quot;</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="sa">f</span><span class="s2">&quot;### </span><span class="si">{</span><span class="n">split</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">])</span>
+        <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">image_id</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">:</span>
+            <span class="n">groups</span><span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">acquisition_groups</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">image_id</span><span class="p">,</span> <span class="n">image_id</span><span class="p">)]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">image_id</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">groups</span><span class="p">:</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;- No fields in this split.&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">members</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+            <span class="k">if</span> <span class="n">tuning</span> <span class="ow">and</span> <span class="n">selected</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">count</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">image_id</span> <span class="ow">in</span> <span class="n">selected</span><span class="o">.</span><span class="n">outcomes</span> <span class="k">for</span> <span class="n">image_id</span> <span class="ow">in</span> <span class="n">members</span><span class="p">)</span>
+                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">group</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">)</span><span class="si">}</span><span class="s2"> eligible.&quot;</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">image_id</span> <span class="ow">in</span> <span class="n">members</span><span class="p">:</span>
+                    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_tuning_field</span><span class="p">(</span><span class="n">image_id</span><span class="p">,</span> <span class="n">selected</span><span class="p">))</span>
+            <span class="k">elif</span> <span class="ow">not</span> <span class="n">tuning</span> <span class="ow">and</span> <span class="n">held_out</span><span class="p">:</span>
+                <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">held_out</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">members</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">held_out</span><span class="p">]</span>
+                <span class="n">count</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">failures</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span>
+                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">group</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">)</span><span class="si">}</span><span class="s2"> eligible.&quot;</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+                    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                        <span class="n">_field_lines</span><span class="p">(</span>
+                            <span class="n">row</span><span class="o">.</span><span class="n">image_id</span><span class="p">,</span>
+                            <span class="n">result</span><span class="o">.</span><span class="n">held_out_stats</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">image_id</span><span class="p">,</span> <span class="p">{}),</span>
+                            <span class="n">row</span><span class="o">.</span><span class="n">failures</span><span class="p">,</span>
+                            <span class="n">result</span><span class="o">.</span><span class="n">held_out_agreement</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">image_id</span><span class="p">,</span> <span class="p">{}),</span>
+                        <span class="p">)</span>
+                    <span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">group</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">)</span><span class="si">}</span><span class="s2"> fields; not scored.&quot;</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_trials</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;## Trial history&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Settings were tested together. To attribute a gain to one setting, &quot;</span>
+        <span class="s2">&quot;compare one change at a time.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="n">_TrialEvidence</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">trial_evidence</span><span class="p">:</span>
+        <span class="n">groups</span><span class="p">[</span><span class="n">trial</span><span class="o">.</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">trial</span><span class="o">.</span><span class="n">phase</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">trial</span><span class="p">)</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">phase</span><span class="p">),</span> <span class="n">trials</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">phase_label</span> <span class="o">=</span> <span class="n">phase</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">,</span> <span class="s2">&quot; &quot;</span><span class="p">)</span>
+        <span class="n">eligible</span> <span class="o">=</span> <span class="p">[</span><span class="n">trial</span> <span class="k">for</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">trials</span> <span class="k">if</span> <span class="n">trial</span><span class="o">.</span><span class="n">score</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">eligible</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">trial</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">trial</span><span class="o">.</span><span class="n">score</span> <span class="ow">or</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">trial</span> <span class="ow">in</span> <span class="n">trials</span><span class="p">:</span>
+            <span class="n">score</span> <span class="o">=</span> <span class="s2">&quot;not ranked&quot;</span> <span class="k">if</span> <span class="n">trial</span><span class="o">.</span><span class="n">score</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;score </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">score</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">count</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">passed</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">tuning_ids</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">decision</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="s2">&quot; — best in this stage for this pipeline&quot;</span> <span class="k">if</span> <span class="n">trial</span> <span class="ow">is</span> <span class="n">best</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+            <span class="p">)</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                <span class="p">[</span>
+                    <span class="sa">f</span><span class="s2">&quot;### Trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">phase_label</span><span class="si">}{</span><span class="n">decision</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                    <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2"> eligible fields; </span><span class="si">{</span><span class="n">score</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+                <span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">image_id</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="s1">&#39;; &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">_text</span><span class="p">,</span><span class="w"> </span><span class="n">failures</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">failures</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">trial</span><span class="o">.</span><span class="n">failures</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+            <span class="p">)</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_settings</span><span class="p">(</span><span class="n">trial</span><span class="o">.</span><span class="n">parameters</span><span class="p">))</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">groups</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;No trials recorded.&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_boxes</span><span class="p">(</span><span class="n">options</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">&quot; | &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;[ ] </span><span class="si">{</span><span class="n">option</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">option</span> <span class="ow">in</span> <span class="n">options</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_demote</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Move every heading one level down so the pictures can lead.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;#</span><span class="si">{</span><span class="n">line</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;#&quot;</span><span class="p">)</span> <span class="k">else</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_recommendation</span><span class="p">(</span><span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;## Recommendation&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">]</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">selected_pipeline_name</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span>
+            <span class="o">*</span><span class="n">lines</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- No configuration was selected (status: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">). &quot;</span>
+            <span class="s2">&quot;The appendix gives the reasons.&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="n">selected</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">or</span> <span class="p">{})</span>
+    <span class="n">trial</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="n">t</span>
+            <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">trial_evidence</span>
+            <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">pipeline</span> <span class="o">==</span> <span class="n">name</span>
+            <span class="ow">and</span> <span class="n">t</span><span class="o">.</span><span class="n">score</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="nb">dict</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">parameters</span><span class="p">)</span> <span class="o">==</span> <span class="n">selected</span>
+        <span class="p">),</span>
+        <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;, trial </span><span class="si">{</span><span class="n">trial</span><span class="o">.</span><span class="n">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">trial</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">basis</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;the best agreement with the supplied reference masks among the tested &quot;</span>
+        <span class="s2">&quot;configurations. Agreement is not accuracy&quot;</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">fit_reference</span>
+        <span class="k">else</span> <span class="s2">&quot;the highest plausibility score among the tested configurations. &quot;</span>
+        <span class="s2">&quot;The score is not accuracy&quot;</span>
+    <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;- Start with one fixed configuration: **</span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2">**</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">. &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;It had </span><span class="si">{</span><span class="n">basis</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">candidates</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+    <span class="n">held_rows</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">evaluations</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">phase</span> <span class="o">==</span> <span class="s2">&quot;held_out&quot;</span><span class="p">]</span>
+    <span class="n">held_ok</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="ow">not</span> <span class="n">row</span><span class="o">.</span><span class="n">failures</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">held_rows</span><span class="p">)</span>
+    <span class="n">held</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">held_ok</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">validation_ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> held-out fields&quot;</span>
+        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">validation_ids</span>
+        <span class="k">else</span> <span class="s2">&quot;no held-out fields&quot;</span>
+    <span class="p">)</span>
+    <span class="n">screened</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stage0</span><span class="o">.</span><span class="n">rejected</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">stage0</span><span class="o">.</span><span class="n">review</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;- It passed the segmentation checks on </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">chosen</span><span class="o">.</span><span class="n">outcomes</span><span class="p">)</span><span class="si">}</span><span class="s2">/&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">tuning_ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> tuning fields and </span><span class="si">{</span><span class="n">held</span><span class="si">}</span><span class="s2">. &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">screened</span><span class="si">}</span><span class="s2"> fields did not pass the image-quality screen.&quot;</span>
+    <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="s2">&quot;- Scores rank settings; they do not show that the masks are correct. &quot;</span>
+        <span class="s2">&quot;Use the pictures to decide whether the remaining errors are small enough &quot;</span>
+        <span class="s2">&quot;for your single-cell QC.&quot;</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_field_mark</span><span class="p">(</span><span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">group</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">split</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">payload</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span><span class="s2">&quot;id&quot;</span><span class="p">:</span> <span class="n">image_id</span><span class="p">,</span> <span class="s2">&quot;group&quot;</span><span class="p">:</span> <span class="n">group</span><span class="p">,</span> <span class="s2">&quot;split&quot;</span><span class="p">:</span> <span class="n">split</span><span class="p">})</span>
+    <span class="c1"># Keep the JSON valid, but never let it contain a Markdown comment end.</span>
+    <span class="k">return</span> <span class="s2">&quot;&lt;!-- field: &quot;</span> <span class="o">+</span> <span class="n">payload</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;--&quot;</span><span class="p">,</span> <span class="s2">&quot;-</span><span class="se">\\</span><span class="s2">u002d&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot; --&gt;&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_review</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">,</span> <span class="n">gallery</span><span class="p">:</span> <span class="n">ReviewGallery</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">overlay_note</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;## Review the segmentations&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">gallery</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">lines</span><span class="p">,</span> <span class="n">overlay_note</span><span class="p">]</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">label</span> <span class="k">for</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">gallery</span><span class="o">.</span><span class="n">configs</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="s2">&quot;Each picture shows one field cropped at full resolution where the most &quot;</span>
+            <span class="s2">&quot;nuclei sit: the raw image, then the same crop under each &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;configuration (</span><span class="si">{</span><span class="n">labels</span><span class="si">}</span><span class="s2">). Rows are the nuclei and cells channels. &quot;</span>
+            <span class="s2">&quot;Look for missed nuclei, splits, merges, and cell outlines that miss &quot;</span>
+            <span class="s2">&quot;the signal. Fields cover each plate: typical, most and fewest nuclei, &quot;</span>
+            <span class="s2">&quot;and any that failed a check.&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;| Column | Pipeline | Trial | Score | How it differs from Recommended |&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;| --- | --- | ---: | ---: | --- |&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">config</span> <span class="ow">in</span> <span class="n">gallery</span><span class="o">.</span><span class="n">configs</span><span class="p">:</span>
+        <span class="n">trial</span> <span class="o">=</span> <span class="s2">&quot;-&quot;</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">trial</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">trial</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;| </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">label</span><span class="p">)</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">pipeline</span><span class="p">)</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">trial</span><span class="si">}</span><span class="s2"> | &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">score</span><span class="si">:</span><span class="s2">.4g</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">config</span><span class="o">.</span><span class="n">differs</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">&#39;-&#39;</span><span class="si">}</span><span class="s2"> |&quot;</span>
+        <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">quote</span><span class="p">(</span><span class="n">gallery</span><span class="o">.</span><span class="n">folder</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">gallery</span><span class="o">.</span><span class="n">fields</span><span class="p">:</span>
+        <span class="n">stats</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">nuclei_count</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> nuclei, median area </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">median_area</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;px², cell coverage </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">coverage</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2"> under the recommended settings.&quot;</span>
+            <span class="k">if</span> <span class="n">field</span><span class="o">.</span><span class="n">nuclei_count</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">field</span><span class="o">.</span><span class="n">median_area</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="ow">and</span> <span class="n">field</span><span class="o">.</span><span class="n">coverage</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="s2">&quot;The recommended settings could not be run on this field.&quot;</span>
+        <span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">[</span>
+                <span class="n">_field_mark</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">image_id</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">,</span> <span class="n">field</span><span class="o">.</span><span class="n">split</span><span class="p">),</span>
+                <span class="sa">f</span><span class="s2">&quot;### </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">group</span><span class="p">)</span><span class="si">}</span><span class="s2"> · </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">image_id</span><span class="p">)</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">split</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">field</span><span class="o">.</span><span class="n">reason</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;![</span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">image_id</span><span class="p">)</span><span class="si">}</span><span class="s2">: raw, then </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">labels</span><span class="p">)</span><span class="si">}</span><span class="s2">]&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">quote</span><span class="p">(</span><span class="n">field</span><span class="o">.</span><span class="n">file_name</span><span class="p">)</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="n">stats</span><span class="p">,</span>
+                <span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;- Could not segment: </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">error</span> <span class="ow">in</span> <span class="n">field</span><span class="o">.</span><span class="n">errors</span><span class="p">),</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="sa">f</span><span class="s2">&quot;- Decision: </span><span class="si">{</span><span class="n">_boxes</span><span class="p">(</span><span class="n">_DECISIONS</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="o">*</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">role</span><span class="o">.</span><span class="n">capitalize</span><span class="p">()</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">channels</span><span class="p">[</span><span class="n">role</span><span class="p">])</span><span class="si">}</span><span class="s2">): &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_boxes</span><span class="p">(</span><span class="n">options</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="k">for</span> <span class="n">role</span><span class="p">,</span> <span class="n">options</span> <span class="ow">in</span> <span class="n">_ISSUES</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">),</span>
+                <span class="s2">&quot;&quot;</span><span class="p">,</span>
+            <span class="p">]</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_checked</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_CHECKED</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">line</span><span class="p">)]</span>
+
+
+<div class="viewcode-block" id="summarize_field_review">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.summarize_field_review">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">summarize_field_review</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Count the boxes a reviewer checked in a Markdown report, by plate.</span>
+
+<span class="sd">    Returns ``{&quot;fields&quot;: {id: {...}}, &quot;by_plate&quot;: {plate: {...}}}``. Each field</span>
+<span class="sd">    has its plate, split, decision (or ``None`` if unmarked), and the checked</span>
+<span class="sd">    issues for the nuclei and cells channels. Each plate lists how many fields</span>
+<span class="sd">    it has, the decisions made, and how often each issue was marked.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If a field has more than one decision checked.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">fields</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">current</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">field_id</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+        <span class="n">mark</span> <span class="o">=</span> <span class="n">_FIELD_MARK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="n">role</span> <span class="o">=</span> <span class="n">_ROLE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">mark</span><span class="p">:</span>
+            <span class="n">meta</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">mark</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+            <span class="n">field_id</span> <span class="o">=</span> <span class="n">meta</span><span class="p">[</span><span class="s2">&quot;id&quot;</span><span class="p">]</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;plate&quot;</span><span class="p">:</span> <span class="n">meta</span><span class="p">[</span><span class="s2">&quot;group&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;split&quot;</span><span class="p">:</span> <span class="n">meta</span><span class="p">[</span><span class="s2">&quot;split&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;decision&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="s2">&quot;issues&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;nuclei&quot;</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">&quot;cells&quot;</span><span class="p">:</span> <span class="p">[]},</span>
+            <span class="p">}</span>
+            <span class="n">fields</span><span class="p">[</span><span class="n">field_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">current</span>
+        <span class="k">elif</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;- Decision:&quot;</span><span class="p">):</span>
+            <span class="n">checked</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">checked</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">msg</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;field </span><span class="si">{</span><span class="n">field_id</span><span class="si">!r}</span><span class="s2">: more than one decision is checked&quot;</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+            <span class="n">current</span><span class="p">[</span><span class="s2">&quot;decision&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">checked</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">checked</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">elif</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">role</span><span class="p">:</span>
+            <span class="n">current</span><span class="p">[</span><span class="s2">&quot;issues&quot;</span><span class="p">][</span><span class="n">role</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span> <span class="o">=</span> <span class="n">_checked</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+    <span class="n">by_plate</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">fields</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">plate</span> <span class="o">=</span> <span class="n">by_plate</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;plate&quot;</span><span class="p">],</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;fields&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
+                <span class="s2">&quot;decisions&quot;</span><span class="p">:</span> <span class="n">Counter</span><span class="p">(</span>
+                    <span class="p">{</span><span class="n">d</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span> <span class="mi">0</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">_DECISIONS</span><span class="p">,</span> <span class="s2">&quot;not reviewed&quot;</span><span class="p">)}</span>
+                <span class="p">),</span>
+                <span class="s2">&quot;issues&quot;</span><span class="p">:</span> <span class="n">Counter</span><span class="p">(),</span>
+            <span class="p">},</span>
+        <span class="p">)</span>
+        <span class="n">plate</span><span class="p">[</span><span class="s2">&quot;fields&quot;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">plate</span><span class="p">[</span><span class="s2">&quot;decisions&quot;</span><span class="p">][</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;decision&quot;</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">&quot;not reviewed&quot;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;issues&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">plate</span><span class="p">[</span><span class="s2">&quot;issues&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">issue</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">issue</span> <span class="ow">in</span> <span class="n">found</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">plate</span> <span class="ow">in</span> <span class="n">by_plate</span><span class="o">.</span><span class="n">values</span><span class="p">():</span>
+        <span class="n">plate</span><span class="p">[</span><span class="s2">&quot;decisions&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">plate</span><span class="p">[</span><span class="s2">&quot;decisions&quot;</span><span class="p">])</span>
+        <span class="n">plate</span><span class="p">[</span><span class="s2">&quot;issues&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">plate</span><span class="p">[</span><span class="s2">&quot;issues&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;fields&quot;</span><span class="p">:</span> <span class="n">fields</span><span class="p">,</span> <span class="s2">&quot;by_plate&quot;</span><span class="p">:</span> <span class="n">by_plate</span><span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">render_decision_report</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">seeded_settings</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">gallery</span><span class="p">:</span> <span class="n">ReviewGallery</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">overlay_note</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lead with the pictures; keep how the decision was made in an appendix.&quot;&quot;&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;# cp-anywhere AutoSegment review&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">_recommendation</span><span class="p">(</span><span class="n">result</span><span class="p">),</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">_review</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">gallery</span><span class="p">,</span> <span class="n">overlay_note</span><span class="p">),</span>
+        <span class="s2">&quot;## Appendix: how the decision was made&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">_demote</span><span class="p">(</span><span class="n">_appendix</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">seeded_settings</span><span class="p">)),</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_appendix</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="n">AutoSegmentResult</span><span class="p">,</span>
+    <span class="n">seeded_settings</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Explain the existing selection without changing the ranking or masks.&quot;&quot;&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="o">*</span><span class="n">_decision</span><span class="p">(</span><span class="n">result</span><span class="p">),</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">_approach</span><span class="p">(</span><span class="n">result</span><span class="p">),</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="o">*</span><span class="n">_ranking</span><span class="p">(</span><span class="n">result</span><span class="p">),</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="s2">&quot;## Selected configuration&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- Nuclei: </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;nuclei&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;not supplied&#39;</span><span class="p">))</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- Cells: </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">channels</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;cells&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;not supplied&#39;</span><span class="p">))</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;- Cytoplasm uses the nuclei and cell masks; it is not fitted separately.&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- Nucleus size source: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">size</span><span class="o">.</span><span class="n">source</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- Exclude border nuclei: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">nuclei_exclude_border</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;- Discard edge cells: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">cells_discard_edge</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">seeded_settings</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">_settings</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">selected_parameters</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">settings</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
+                <span class="p">(</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">,</span> <span class="s2">&quot;Cells&quot;</span><span class="p">),</span> <span class="n">seeded_settings</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span>
+            <span class="p">):</span>
+                <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+                    <span class="p">[</span>
+                        <span class="sa">f</span><span class="s2">&quot;### </span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">: effective CellProfiler settings&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                        <span class="o">*</span><span class="n">_settings</span><span class="p">(</span><span class="n">settings</span><span class="p">),</span>
+                        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                    <span class="p">]</span>
+                <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;## Image quality before segmentation&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">])</span>
+    <span class="n">gate</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">stage0</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;Profile: </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">profile_name</span><span class="p">)</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">profile_version</span><span class="p">)</span><span class="si">}</span><span class="s2">). &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;Accepted: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">accepted</span><span class="p">)</span><span class="si">}</span><span class="s2">; rejected: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">rejected</span><span class="p">)</span><span class="si">}</span><span class="s2">; &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;review: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">gate</span><span class="o">.</span><span class="n">review</span><span class="p">)</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">report</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">stage0</span><span class="o">.</span><span class="n">reports</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">image_id</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">status</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">])</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">reason</span><span class="o">.</span><span class="n">detail</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">reason</span> <span class="ow">in</span> <span class="n">report</span><span class="o">.</span><span class="n">reasons</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;  - </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s2">.6g</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">metrics</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+        <span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;  - Failed criterion: </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">key</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">failed</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">report</span><span class="o">.</span><span class="n">criteria_failed</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+            <span class="k">if</span> <span class="n">failed</span>
+        <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="o">*</span><span class="n">_holdout</span><span class="p">(</span><span class="n">result</span><span class="p">),</span> <span class="s2">&quot;## Next step&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">])</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="s2">&quot;Review overlays on held-out plates, including dim and crowded fields. &quot;</span>
+        <span class="s2">&quot;Check missed nuclei, splits, merges, and cell boundaries. Compare plate &quot;</span>
+        <span class="s2">&quot;failure rates before adopting one configuration. Consider consensus only &quot;</span>
+        <span class="s2">&quot;if the single-method baseline leaves systematic errors.&quot;</span>
+    <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="o">*</span><span class="n">_trials</span><span class="p">(</span><span class="n">result</span><span class="p">),</span> <span class="s2">&quot;## Reproducibility&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">])</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;cp-anywhere </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">cp_anywhere_version</span><span class="si">}</span><span class="s2">; search seed </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">seed</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Human review: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">review</span><span class="o">.</span><span class="n">review_mode</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">review</span><span class="o">.</span><span class="n">status</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">decision</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">for</span> <span class="n">decision</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">review</span><span class="o">.</span><span class="n">decisions</span>
+    <span class="p">)</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="o">*</span><span class="n">_sources</span><span class="p">(</span><span class="n">fit_reference</span><span class="o">=</span><span class="n">result</span><span class="o">.</span><span class="n">fit_reference</span><span class="p">)])</span>
+    <span class="k">return</span> <span class="n">lines</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Dave Bunten.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>
