@@ -3975,6 +3975,302 @@ neither. A seed outside the 64-bit range comes back as <code class="docutils lit
 <p>The npm package is about seven times larger with the pretrained pipelines
 (about 4.5 MB packed, 15 MB unpacked) because it includes the ONNX runtime.</p>
 </section>
+<section id="compare-whole-cell-methods-on-fixed-nuclei">
+<h2>Compare whole-cell methods on fixed nuclei<a class="headerlink" href="#compare-whole-cell-methods-on-fixed-nuclei" title="Link to this heading">#</a></h2>
+<p>The search’s blind score is weak for whole cells. With the nuclei fixed, its
+count term stops changing, so it mostly rewards cell coverage near 50 percent
+of the field. That says nothing about whether an outline follows the cell
+stain. <code class="docutils literal notranslate"><span class="pre">compare_cell_methods</span></code> is an opt-in step that ranks whole-cell methods
+on the same nuclei, so only the cell step changes.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">comparison</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">compare_cell_methods</span><span class="p">(</span>
+    <span class="n">images</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="n">reference</span>
+<span class="p">)</span>  <span class="c1"># reference is optional</span>
+<span class="n">comparison</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="s2">&quot;cells.md&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">comparison</span><span class="o">.</span><span class="n">recommendation</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>Nuclei are segmented once per field. Each method runs on them with and
+without the log transform, so you can see what each one adds. Pass
+<code class="docutils literal notranslate"><span class="pre">settings=[{...}]</span></code> to add candidates with other <code class="docutils literal notranslate"><span class="pre">cells_*</span></code> values.</p></li>
+<li><p>To hold known nuclei fixed, such as manual masks or output from another
+tool, pass <code class="docutils literal notranslate"><span class="pre">nuclei={field:</span> <span class="pre">labels}</span></code>. They are used as given, so no border or
+size rule edits them. The Rust and WASM request takes the same labels as
+<code class="docutils literal notranslate"><span class="pre">fixed_nuclei</span></code>, one plane per field.</p></li>
+<li><p>The border rule is <code class="docutils literal notranslate"><span class="pre">ObjectPolicy</span></code>, set before the search. It is not
+searched. Cells cut off by the image border are left out of every check.</p></li>
+<li><p>The baseline is where the search started, not the winner. A candidate is
+never adopted on its own.</p></li>
+<li><p>Cells are split into isolated and touching, from the fixed nuclei (another
+nucleus within <code class="docutils literal notranslate"><span class="pre">crowded_spacing</span></code> nuclear diameters, default 3), so every
+candidate is judged on the same cells. A gain in one class with a loss in
+the other is marked <code class="docutils literal notranslate"><span class="pre">review</span></code>. A class with fewer than 20 cells is not
+judged.</p></li>
+<li><p>Without reference masks, the checks use the cell-stain image. Signal is
+every pixel above Otsu’s threshold of the log image. The proposed score is
+the mean of three parts, each from 0 to 1: one minus spill (mask area with
+no stain), the share of the outer edge on a steep gradient, and the in-cell
+gradient relative to the image mean. Missed signal (stain just outside the
+mask) is reported but not scored.</p></li>
+<li><p>With reference masks, it adds foreground Dice, one-to-one F1, and counts of
+split and merged reference cells for each class. A candidate that scores
+better but adds splits or merges is marked <code class="docutils literal notranslate"><span class="pre">review</span></code>. It also reports how
+well the current score and the proposed score rank the candidates compared
+with reference F1.</p></li>
+</ul>
+<p>The checks run in the shared Rust core. Python calls them through
+<code class="docutils literal notranslate"><span class="pre">_native.cell_field_checks</span></code>, <code class="docutils literal notranslate"><span class="pre">cell_reference_matches</span></code> and
+<code class="docutils literal notranslate"><span class="pre">assemble_cell_comparison</span></code>. WASM exposes <code class="docutils literal notranslate"><span class="pre">cellFieldChecks</span></code>,
+<code class="docutils literal notranslate"><span class="pre">cellReferenceMatches</span></code>, <code class="docutils literal notranslate"><span class="pre">assembleCellComparison</span></code> and <code class="docutils literal notranslate"><span class="pre">compareCellCandidates</span></code>,
+and Rust has the same functions in <code class="docutils literal notranslate"><span class="pre">cp_anywhere::autosegment::cell_compare</span></code>.
+<code class="docutils literal notranslate"><span class="pre">compareCellCandidates</span></code> and <code class="docutils literal notranslate"><span class="pre">compare_cell_candidates</span></code> segment nuclei once, run
+each candidate, and compare, so Rust and WASM callers need no Python. The
+Markdown report is written by the Python wrapper.</p>
+<section id="how-well-the-proposed-score-works">
+<h3>How well the proposed score works<a class="headerlink" href="#how-well-the-proposed-score-works" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">scripts/validation/cell_score_benchmark.py</span></code> scores 47 candidates (the method
+grid plus 40 random settings) on each dataset and compares rankings with the
+reference. <code class="docutils literal notranslate"><span class="pre">scripts/validation/build_cell_benchmark.py</span></code> builds BBBC007, BBBC020 and the
+TissueNet subset from their public archives. The weights are fixed and equal.
+They were not fitted to the reference masks. Dropping the missed-signal part
+was chosen after looking at the first four datasets below. TissueNet was added
+afterward, so it is a held-out check.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Dataset</p></th>
+<th class="head"><p>Reference</p></th>
+<th class="head text-right"><p>F1 rank: current</p></th>
+<th class="head text-right"><p>F1 rank: proposed</p></th>
+<th class="head text-right"><p>Pick gain: current</p></th>
+<th class="head text-right"><p>Pick gain: proposed</p></th>
+<th class="head text-right"><p>Best possible</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>RxRx19a, 16 sites</p></td>
+<td><p>CellProfiler pipeline output</p></td>
+<td class="text-right"><p>0.22</p></td>
+<td class="text-right"><p>0.76</p></td>
+<td class="text-right"><p>+0.13</p></td>
+<td class="text-right"><p>+0.30</p></td>
+<td class="text-right"><p>+0.34</p></td>
+</tr>
+<tr class="row-odd"><td><p>RxRx19a plate 25, 24 sites</p></td>
+<td><p>CellProfiler pipeline output</p></td>
+<td class="text-right"><p>0.15</p></td>
+<td class="text-right"><p>0.71</p></td>
+<td class="text-right"><p>+0.09</p></td>
+<td class="text-right"><p>+0.26</p></td>
+<td class="text-right"><p>+0.31</p></td>
+</tr>
+<tr class="row-even"><td><p>BBBC007, 10 fields</p></td>
+<td><p>hand-drawn outlines</p></td>
+<td class="text-right"><p>0.61</p></td>
+<td class="text-right"><p>0.47</p></td>
+<td class="text-right"><p>+0.10</p></td>
+<td class="text-right"><p>+0.03</p></td>
+<td class="text-right"><p>+0.17</p></td>
+</tr>
+<tr class="row-odd"><td><p>BBBC020, 20 fields</p></td>
+<td><p>hand-drawn outlines</p></td>
+<td class="text-right"><p>0.90</p></td>
+<td class="text-right"><p>0.90</p></td>
+<td class="text-right"><p>+0.10</p></td>
+<td class="text-right"><p>+0.10</p></td>
+<td class="text-right"><p>+0.13</p></td>
+</tr>
+<tr class="row-even"><td><p>TissueNet, 8 fields (held out)</p></td>
+<td><p>Cellpose masks, hand-corrected</p></td>
+<td class="text-right"><p>0.25</p></td>
+<td class="text-right"><p>0.52</p></td>
+<td class="text-right"><p>+0.01</p></td>
+<td class="text-right"><p>+0.01</p></td>
+<td class="text-right"><p>+0.02</p></td>
+</tr>
+<tr class="row-odd"><td><p>HeLaCytoNuc test, 268 fields</p></td>
+<td><p>manual masks</p></td>
+<td class="text-right"><p>0.80</p></td>
+<td class="text-right"><p>0.81</p></td>
+<td class="text-right"><p>-0.00</p></td>
+<td class="text-right"><p>+0.02</p></td>
+<td class="text-right"><p>+0.06</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Rank is the Spearman correlation with reference F1. Pick gain is the mean F1
+change over the baseline when a score picks among the baseline and six random
+candidates.</p>
+<p>TissueNet is a poor fit for whole-cell methods that grow out from nuclei. Many
+reference cells have no nucleus in the plane, and the methods find about 40
+percent as many nuclei as there are reference cells, so every candidate scores
+below 0.08 F1. The F1 ranks there rest on small differences. Rank by
+foreground Dice is clearer: 0.68 for the proposed score, and -0.62 for the
+current score, which prefers the candidates that cover less of the reference.
+The nuclear size is set to 12 px in the dataset manifest, because Otsu’s size
+estimate merges clumped nuclei.</p>
+<p>The proposed score does much better on the dense RxRx19a data and no better on
+the two sets with hand-drawn outlines. The RxRx19a references are pipeline
+output, not hand-corrected masks, so that result shows agreement with that
+pipeline. On BBBC007 the proposed score picks a worse candidate more often
+than the current score (23 percent of draws against 11 percent). So the new
+score stays opt-in, and the baseline-first verdicts decide what to review.
+Before you promote it, check it on a hand-reviewed set of isolated, touching
+and dim cells from plates the search did not see.</p>
+</section>
+<section id="helacytonuc-human-masks-staged">
+<h3>HeLaCytoNuc: human masks, staged<a class="headerlink" href="#helacytonuc-human-masks-staged" title="Link to this heading">#</a></h3>
+<p>HeLaCytoNuc (DOI 10.14278/rodare.3001, CC BY 4.0) has HeLa cells with DAPI
+nuclei and phalloidin, 268 test fields of 520 by 696 pixels. Its test split is
+the only one with manual masks. The published train and validation masks come
+from CellProfiler, so they are not human labels and are not used here. The
+test split is used only to score. Nothing in AutoSegment was fitted to it.
+<code class="docutils literal notranslate"><span class="pre">scripts/validation/build_cell_benchmark.py</span> <span class="pre">helacytonuc</span></code> builds it from the
+archives, and <code class="docutils literal notranslate"><span class="pre">scripts/validation/check_cell_masks.py</span></code> repeats the checks below.</p>
+<p>What the files mean, checked on all 268 fields:</p>
+<ul class="simple">
+<li><p><strong>Channels.</strong> Red is the cytoplasm stain, blue is the nuclei, and green is
+empty. Each stain is brighter under its own mask than under the other one.</p></li>
+<li><p><strong>Cytoplasm masks include the nucleus.</strong> 99 percent of nuclear pixels sit
+inside a cell mask, so they are whole-cell masks. Cytoplasm without the
+nucleus is a separate step.</p></li>
+<li><p><strong>Alignment.</strong> The masks fit the images. Manual masks are off by one pixel
+up or down in about 40 percent of the fields and the average shift is 0.15
+pixel, which is hand-drawing noise, not a shift. CellProfiler’s masks fit in
+every field where it found cells.</p></li>
+<li><p><strong>Pairing.</strong> Manual nucleus and cell labels are numbered separately, so they
+must be matched by overlap. 13 percent of manual cells (2,705 of
+20,408) have no annotated nucleus, 724 hold more than one, and 206 nuclei
+sit outside every cell. CellProfiler cells are secondary
+objects of its own nuclei, so each has exactly one nucleus with the same
+label. CellProfiler found 16,171 nuclei where the manual masks have 18,954,
+and it found none in two fields.</p></li>
+<li><p><strong>A data defect.</strong> Masks are 8-bit, so labels wrap in fields with more than
+255 objects. Fields 2495, 2497 and 2608 had one label on several far-apart
+objects. The builder splits them by connectivity. An object whose label
+wrapped to a multiple of 256 is missing and cannot be recovered.</p></li>
+</ul>
+<p>The stages are scored apart, as F1 at IoU 0.5 with a 95 percent interval over
+fields (<code class="docutils literal notranslate"><span class="pre">scripts/validation/cell_stage_benchmark.py</span></code>):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Stage</p></th>
+<th class="head text-right"><p>AutoSegment</p></th>
+<th class="head text-right"><p>CellProfiler</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Nuclei against manual nuclei</p></td>
+<td class="text-right"><p>0.858 (0.842-0.872)</p></td>
+<td class="text-right"><p>0.911 (0.889-0.930)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Cells from the manual nuclei, baseline</p></td>
+<td class="text-right"><p>0.691</p></td>
+<td class="text-right"><p></p></td>
+</tr>
+<tr class="row-even"><td><p>Cells from the manual nuclei, best candidate (<code class="docutils literal notranslate"><span class="pre">propagation,</span> <span class="pre">log</span></code>)</p></td>
+<td class="text-right"><p>0.783 (0.770-0.796)</p></td>
+<td class="text-right"><p>0.812 (0.788-0.834), its own nuclei</p></td>
+</tr>
+<tr class="row-odd"><td><p>End to end, baseline</p></td>
+<td class="text-right"><p>0.640</p></td>
+<td class="text-right"><p></p></td>
+</tr>
+<tr class="row-even"><td><p>End to end, best candidate (<code class="docutils literal notranslate"><span class="pre">propagation,</span> <span class="pre">log</span></code>)</p></td>
+<td class="text-right"><p>0.732 (0.715-0.748)</p></td>
+<td class="text-right"><p>0.812</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>The log transform adds about 0.09 F1 to every method, more than the choice
+of method does. The baseline is <code class="docutils literal notranslate"><span class="pre">propagation</span></code> without it.</p></li>
+<li><p>With the manual nuclei, no candidate reaches CellProfiler’s own result. A cap
+also applies: no method that grows cells from nuclei can find the 13
+percent of cells that have none. Scored only on cells that have a nucleus,
+the best candidate gets 0.837.</p></li>
+<li><p>Given CellProfiler’s nuclei, <code class="docutils literal notranslate"><span class="pre">propagation,</span> <span class="pre">log</span></code> matches CellProfiler’s cells
+with F1 0.872 and Dice 0.974. The foreground nearly matches. The borders
+between touching cells are what differ.</p></li>
+</ul>
+<p>Choosing a candidate without a reference, against 47 candidates:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Reference and nuclei</p></th>
+<th class="head text-right"><p>F1 rank: current</p></th>
+<th class="head text-right"><p>F1 rank: proposed</p></th>
+<th class="head text-right"><p>Pick gain: current</p></th>
+<th class="head text-right"><p>Pick gain: proposed</p></th>
+<th class="head text-right"><p>Harm: current</p></th>
+<th class="head text-right"><p>Harm: proposed</p></th>
+<th class="head text-right"><p>Best possible</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Manual cells, AutoSegment nuclei</p></td>
+<td class="text-right"><p>0.80</p></td>
+<td class="text-right"><p>0.81</p></td>
+<td class="text-right"><p>-0.003</p></td>
+<td class="text-right"><p>+0.023</p></td>
+<td class="text-right"><p>0.51</p></td>
+<td class="text-right"><p>0.27</p></td>
+<td class="text-right"><p>+0.056</p></td>
+</tr>
+<tr class="row-odd"><td><p>Manual cells, manual nuclei</p></td>
+<td class="text-right"><p>0.78</p></td>
+<td class="text-right"><p>0.86</p></td>
+<td class="text-right"><p>-0.011</p></td>
+<td class="text-right"><p>+0.023</p></td>
+<td class="text-right"><p>0.49</p></td>
+<td class="text-right"><p>0.25</p></td>
+<td class="text-right"><p>+0.053</p></td>
+</tr>
+<tr class="row-even"><td><p>CellProfiler cells, AutoSegment nuclei</p></td>
+<td class="text-right"><p>0.79</p></td>
+<td class="text-right"><p>0.80</p></td>
+<td class="text-right"><p>+0.011</p></td>
+<td class="text-right"><p>+0.042</p></td>
+<td class="text-right"><p>0.51</p></td>
+<td class="text-right"><p>0.27</p></td>
+<td class="text-right"><p>+0.081</p></td>
+</tr>
+<tr class="row-odd"><td><p>CellProfiler cells, CellProfiler nuclei</p></td>
+<td class="text-right"><p>0.80</p></td>
+<td class="text-right"><p>0.76</p></td>
+<td class="text-right"><p>+0.010</p></td>
+<td class="text-right"><p>+0.033</p></td>
+<td class="text-right"><p>0.49</p></td>
+<td class="text-right"><p>0.32</p></td>
+<td class="text-right"><p>+0.084</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Harm is the share of draws, from the baseline and six random candidates, where
+the pick loses more than 0.02 F1.</p>
+<ul class="simple">
+<li><p>The proposed score picks better than the current one in all four settings.
+The current score picks no better than the baseline on the manual masks and
+loses more than 0.02 F1 in half the draws. The proposed score still loses in
+a quarter to a third of them.</p></li>
+<li><p>Ranking agreement with F1 is about the same for both scores. By foreground
+Dice the current score ranks better (0.92 against 0.82).</p></li>
+<li><p>On the seven grid candidates, the proposed score’s rank agreement with F1 is
+0.89 against 0.49 for the current score.</p></li>
+<li><p>Every candidate the step marks <code class="docutils literal notranslate"><span class="pre">worse</span></code> was worse on the reference, with a
+mean F1 loss of 0.35. It never marks one <code class="docutils literal notranslate"><span class="pre">better</span></code>. The best candidate,
+<code class="docutils literal notranslate"><span class="pre">propagation,</span> <span class="pre">log</span></code>, comes out as <code class="docutils literal notranslate"><span class="pre">review</span></code>, because it raises the count of
+merged reference cells in the isolated class from 1,274 to 3,028 while its
+F1 rises. In a sample of fields, 57 percent of the merged reference cells
+had no annotated nucleus, against 15 percent of all cells. So the merge
+check partly counts cells that nucleus-seeded methods cannot separate. The
+step still keeps the baseline and sends you to the overlays, as designed.</p></li>
+</ul>
+<p>CellProfiler’s masks are one tool’s output on these images. Agreement with
+them shows how close AutoSegment is to that pipeline, not that either is right.</p>
+</section>
+</section>
 <section id="what-this-module-intentionally-does-not-do-yet">
 <h2>What this module intentionally does not do yet<a class="headerlink" href="#what-this-module-intentionally-does-not-do-yet" title="Link to this heading">#</a></h2>
 <ul class="simple">

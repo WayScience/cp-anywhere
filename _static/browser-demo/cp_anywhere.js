@@ -355,6 +355,32 @@ export function applyIllumination(pixels, _function, rows, cols, config_json) {
 }
 
 /**
+ * Pool per-field checks, judge each candidate, and recommend. JSON in and out.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function assembleCellComparison(request_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.assembleCellComparison(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Automatically screen, tune, and run segmentation pipelines. Pass the
  * pinned ONNX bytes for any pretrained pipeline in the request.
  * @param {string} request_json
@@ -460,6 +486,123 @@ export function capabilityLadder(request_json) {
         const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
         const len0 = WASM_VECTOR_LEN;
         const ret = wasm.capabilityLadder(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * `cellFieldChecks(cells, nuclei, image, rows, cols, reachPx, spacing)`: the
+ * per-cell checks for one field as JSON. Label planes and the finite image are
+ * flattened row-major. Missing values are `null`.
+ * @param {Uint32Array | number[]} cells
+ * @param {Uint32Array | number[]} nuclei
+ * @param {Float64Array | number[]} image
+ * @param {number} rows
+ * @param {number} cols
+ * @param {number} reach_px
+ * @param {number} spacing
+ * @returns {string}
+ */
+export function cellFieldChecks(cells, nuclei, image, rows, cols, reach_px, spacing) {
+    let deferred9_0;
+    let deferred9_1;
+    try {
+        const val4 = +rows;
+        const val5 = +cols;
+        const val6 = +reach_px;
+        const val7 = +spacing;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArray32ToWasm0(cells, wasm.__wbindgen_malloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(nuclei, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(image, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.cellFieldChecks(ptr0, len0, ptr1, len1, ptr2, len2, val4, val5, val6, val7);
+        var ptr8 = ret[0];
+        var len8 = ret[1];
+        if (ret[3]) {
+            ptr8 = 0; len8 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred9_0 = ptr8;
+        deferred9_1 = len8;
+        return getStringFromWasm0(ptr8, len8);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred9_0, deferred9_1, 1);
+    }
+}
+
+/**
+ * `cellReferenceMatches(predicted, reference, rows, cols)`: how each reference
+ * cell fared, as JSON.
+ * @param {Uint32Array | number[]} predicted
+ * @param {Uint32Array | number[]} reference
+ * @param {number} rows
+ * @param {number} cols
+ * @returns {string}
+ */
+export function cellReferenceMatches(predicted, reference, rows, cols) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const val3 = +rows;
+        const val4 = +cols;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray32ToWasm0(predicted, wasm.__wbindgen_malloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray32ToWasm0(reference, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.cellReferenceMatches(ptr0, len0, ptr1, len1, val3, val4);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
+ * Segment, check and compare whole-cell candidates. JSON in and out.
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function compareCellCandidates(request_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.compareCellCandidates(ptr0, len0);
         var ptr2 = ret[0];
         var len2 = ret[1];
         if (ret[3]) {

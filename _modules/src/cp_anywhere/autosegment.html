@@ -443,6 +443,7 @@
     <span class="n">write_gallery</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._autosegment_report</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_decision_report</span><span class="p">,</span> <span class="n">summarize_field_review</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._cell_comparison</span><span class="w"> </span><span class="kn">import</span> <span class="n">CellComparison</span><span class="p">,</span> <span class="n">compare</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.quality</span><span class="w"> </span><span class="kn">import</span> <span class="n">QcProfile</span><span class="p">,</span> <span class="n">QualityGateResult</span><span class="p">,</span> <span class="n">assess</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.segment</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">SegmentationResult</span><span class="p">,</span>
@@ -462,6 +463,7 @@
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
     <span class="s2">&quot;AutoSegmentResult&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;CellComparison&quot;</span><span class="p">,</span>
     <span class="s2">&quot;CellposePipeline&quot;</span><span class="p">,</span>
     <span class="s2">&quot;ClassicalPipeline&quot;</span><span class="p">,</span>
     <span class="s2">&quot;EvaluationRow&quot;</span><span class="p">,</span>
@@ -475,6 +477,7 @@
     <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
     <span class="s2">&quot;auto_classical&quot;</span><span class="p">,</span>
     <span class="s2">&quot;capability_ladder&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;compare_cell_methods&quot;</span><span class="p">,</span>
     <span class="s2">&quot;export_cppipe&quot;</span><span class="p">,</span>
     <span class="s2">&quot;search_classical&quot;</span><span class="p">,</span>
     <span class="s2">&quot;summarize_field_review&quot;</span><span class="p">,</span>
@@ -2103,6 +2106,63 @@
     <span class="k">return</span> <span class="n">best</span>
 
 
+<div class="viewcode-block" id="compare_cell_methods">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.compare_cell_methods">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_cell_methods</span><span class="p">(</span>  <span class="c1"># noqa: PLR0913</span>
+    <span class="n">pipeline</span><span class="p">:</span> <span class="n">ClassicalPipeline</span><span class="p">,</span>
+    <span class="n">images</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">channels</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="n">diameters</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">methods</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">log_transforms</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="n">baseline</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">crowded_spacing</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
+    <span class="n">settings</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">nuclei</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CellComparison</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Opt-in: compare whole-cell methods on the same nuclei, then judge them.</span>
+
+<span class="sd">    Nuclei are segmented once per field with ``pipeline`` and held fixed, unless</span>
+<span class="sd">    ``nuclei`` gives known labels per field, which are then used as given. Each</span>
+<span class="sd">    whole-cell method runs on those nuclei, with and without the log transform,</span>
+<span class="sd">    so you can see how much each contributes. The pipeline&#39;s ``policy`` is the</span>
+<span class="sd">    explicit border rule for every candidate. The result ranks the candidates</span>
+<span class="sd">    with the search&#39;s current score and with boundary checks that treat</span>
+<span class="sd">    isolated and touching cells separately. With ``reference`` (cell labels</span>
+<span class="sd">    per field, as ``{field: {&quot;cells&quot;: labels}}``) it also reports Dice, F1,</span>
+<span class="sd">    splits and merges.</span>
+
+<span class="sd">    ``baseline`` is the ``(method, log_transform)`` to keep unless the evidence</span>
+<span class="sd">    is clear. By default it is the pipeline&#39;s own setting. A candidate is never</span>
+<span class="sd">    adopted on its own: a gain in one class of cells with a loss in the other</span>
+<span class="sd">    is marked ``review``, and classes with too few cells are not judged. The</span>
+<span class="sd">    checks are unvalidated, so confirm them against hand-reviewed fields.</span>
+<span class="sd">    ``crowded_spacing`` sets how close two nuclei must be, in median nuclear</span>
+<span class="sd">    diameters, for their cells to count as touching in the checks. ``settings``</span>
+<span class="sd">    adds candidates beyond the method grid: each is a dict of the pipeline&#39;s</span>
+<span class="sd">    ``cells_*`` overrides, such as ``{&quot;cells_method&quot;: &quot;propagation&quot;,</span>
+<span class="sd">    &quot;cells_regularization_factor&quot;: 0.1}``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">image_id</span><span class="p">:</span> <span class="n">d</span> <span class="k">for</span> <span class="n">image_id</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="p">(</span><span class="n">diameters</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">d</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">compare</span><span class="p">(</span>
+        <span class="n">pipeline</span><span class="p">,</span>
+        <span class="n">images</span><span class="p">,</span>
+        <span class="n">channels</span><span class="o">=</span><span class="n">channels</span><span class="p">,</span>
+        <span class="n">methods</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">methods</span> <span class="ow">or</span> <span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">CLASSICAL_PARAMETER_SPACE</span><span class="p">[</span><span class="s2">&quot;cells_method&quot;</span><span class="p">])),</span>
+        <span class="n">log_transforms</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">log_transforms</span><span class="p">),</span>
+        <span class="n">baseline</span><span class="o">=</span><span class="n">baseline</span><span class="p">,</span>
+        <span class="n">diameters</span><span class="o">=</span><span class="n">diameters</span><span class="p">,</span>
+        <span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span>
+        <span class="n">crowded_spacing</span><span class="o">=</span><span class="n">crowded_spacing</span><span class="p">,</span>
+        <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
+        <span class="n">nuclei</span><span class="o">=</span><span class="n">nuclei</span><span class="p">,</span>
+        <span class="n">score_current</span><span class="o">=</span><span class="k">lambda</span> <span class="n">outcomes</span><span class="p">:</span> <span class="n">_score_trial</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">known</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">),</span>
+    <span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="ReviewState">
 <a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ReviewState">[docs]</a>
 <span class="nd">@dataclass</span>
@@ -2248,6 +2308,59 @@
             <span class="p">)</span>
             <span class="n">results</span><span class="p">[</span><span class="n">image_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">image_pipeline</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">nuclei_image</span><span class="p">,</span> <span class="n">cell_image</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">results</span>
+
+<div class="viewcode-block" id="AutoSegmentResult.compare_cell_methods">
+<a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.AutoSegmentResult.compare_cell_methods">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">compare_cell_methods</span><span class="p">(</span>  <span class="c1"># noqa: PLR0913</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">images</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]],</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">pixel_size_um</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">reference</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">methods</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">log_transforms</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+        <span class="n">crowded_spacing</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">3.0</span><span class="p">,</span>
+        <span class="n">settings</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+        <span class="n">nuclei</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ArrayLike</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">CellComparison</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Opt-in: compare whole-cell methods on this result&#39;s fixed nuclei.</span>
+
+<span class="sd">        The nuclei and the other cell settings come from the selected</span>
+<span class="sd">        configuration. The baseline is where the search started: the seed</span>
+<span class="sd">        pipeline&#39;s method, or ``propagation`` without the log transform.</span>
+<span class="sd">        See :func:`compare_cell_methods`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;only the classical pipelines have a whole-cell step&quot;</span><span class="p">)</span>
+        <span class="n">pipeline</span> <span class="o">=</span> <span class="n">_make_pipeline</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">selected_parameters</span> <span class="ow">or</span> <span class="p">{},</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">ClassicalPipeline</span><span class="p">)</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="p">[</span><span class="s2">&quot;method&quot;</span><span class="p">]),</span>
+                <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;log_transform&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="p">(</span><span class="s2">&quot;propagation&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">compare_cell_methods</span><span class="p">(</span>
+            <span class="n">pipeline</span><span class="p">,</span>
+            <span class="n">images</span><span class="p">,</span>
+            <span class="n">channels</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span>
+            <span class="n">diameters</span><span class="o">=</span><span class="p">{</span><span class="n">i</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_diameter_for</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">pixel_size_um</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">images</span><span class="p">},</span>
+            <span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span>
+            <span class="n">methods</span><span class="o">=</span><span class="n">methods</span><span class="p">,</span>
+            <span class="n">log_transforms</span><span class="o">=</span><span class="n">log_transforms</span><span class="p">,</span>
+            <span class="n">baseline</span><span class="o">=</span><span class="n">start</span><span class="p">,</span>
+            <span class="n">crowded_spacing</span><span class="o">=</span><span class="n">crowded_spacing</span><span class="p">,</span>
+            <span class="n">settings</span><span class="o">=</span><span class="n">settings</span><span class="p">,</span>
+            <span class="n">nuclei</span><span class="o">=</span><span class="n">nuclei</span><span class="p">,</span>
+        <span class="p">)</span></div>
+
 
 <div class="viewcode-block" id="AutoSegmentResult.capability_ladder">
 <a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.AutoSegmentResult.capability_ladder">[docs]</a>
