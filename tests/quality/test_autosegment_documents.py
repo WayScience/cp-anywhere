@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, ClassVar
@@ -19,7 +20,11 @@ import pytest
 
 import cp_anywhere as cp
 from cp_anywhere import _native, autosegment, quality
-from tests.quality.test_auto_classical_parity import case
+
+# Sibling test helpers are imported by path. The node checks run this file
+# outside pytest, and the CellProfiler checkout ships its own `tests` package.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_auto_classical_parity import case
 
 FIXTURE = (
     Path(__file__).resolve().parents[2]

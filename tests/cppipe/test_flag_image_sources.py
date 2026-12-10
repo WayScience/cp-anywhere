@@ -10,10 +10,10 @@ import json
 import math
 from functools import cache
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pytest
-from typing_extensions import cast
 
 from cp_anywhere import run_batch
 from cp_anywhere.cppipe import CppipeError, Pipeline, load_pipeline

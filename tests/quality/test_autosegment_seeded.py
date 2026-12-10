@@ -9,14 +9,19 @@ back into the pipeline, and the ``segmentation-config.json`` block.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from cp_anywhere import _native, autosegment
-from tests.quality.test_auto_classical_parity import case, images_from_request
-from tests.quality.test_autosegment_documents import config_for, write_text
+
+# Sibling test helpers are imported by path. The node checks run this file
+# outside pytest, and the CellProfiler checkout ships its own `tests` package.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_auto_classical_parity import case, images_from_request
+from test_autosegment_documents import config_for, write_text
 
 SEEDED = ("seeded", "seeded_reference", "seeded_shrink")
 

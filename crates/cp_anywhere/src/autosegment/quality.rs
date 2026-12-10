@@ -55,17 +55,17 @@ pub struct QualityCriterion {
     /// (its source, object, and rules settings). The quality gate only
     /// thresholds image columns, so the extras are accepted and ignored;
     /// criteria with a non-image source are skipped by the caller.
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub source: Option<String>,
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub object_name: Option<String>,
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub rules_directory: Option<String>,
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub rules_file: Option<String>,
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub rules_classes: Vec<u32>,
-    #[serde(default)]
+    #[cfg_attr(feature = "pipeline", serde(default))]
     pub allow_fuzzy: bool,
 }
 
