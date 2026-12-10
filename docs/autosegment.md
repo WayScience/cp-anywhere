@@ -613,6 +613,186 @@ neither. A seed outside the 64-bit range comes back as `negative` and 32-bit
 The npm package is about seven times larger with the pretrained pipelines
 (about 4.5 MB packed, 15 MB unpacked) because it includes the ONNX runtime.
 
+## Compare whole-cell methods on fixed nuclei
+
+The search's blind score is weak for whole cells. With the nuclei fixed, its
+count term stops changing, so it mostly rewards cell coverage near 50 percent
+of the field. That says nothing about whether an outline follows the cell
+stain. `compare_cell_methods` is an opt-in step that ranks whole-cell methods
+on the same nuclei, so only the cell step changes.
+
+```python
+comparison = result.compare_cell_methods(
+    images, reference=reference
+)  # reference is optional
+comparison.report("cells.md")
+print(comparison.recommendation)
+```
+
+- Nuclei are segmented once per field. Each method runs on them with and
+  without the log transform, so you can see what each one adds. Pass
+  `settings=[{...}]` to add candidates with other `cells_*` values.
+- To hold known nuclei fixed, such as manual masks or output from another
+  tool, pass `nuclei={field: labels}`. They are used as given, so no border or
+  size rule edits them. The Rust and WASM request takes the same labels as
+  `fixed_nuclei`, one plane per field.
+- The border rule is `ObjectPolicy`, set before the search. It is not
+  searched. Cells cut off by the image border are left out of every check.
+- The baseline is where the search started, not the winner. A candidate is
+  never adopted on its own.
+- Cells are split into isolated and touching, from the fixed nuclei (another
+  nucleus within `crowded_spacing` nuclear diameters, default 3), so every
+  candidate is judged on the same cells. A gain in one class with a loss in
+  the other is marked `review`. A class with fewer than 20 cells is not
+  judged.
+- Without reference masks, the checks use the cell-stain image. Signal is
+  every pixel above Otsu's threshold of the log image. The proposed score is
+  the mean of three parts, each from 0 to 1: one minus spill (mask area with
+  no stain), the share of the outer edge on a steep gradient, and the in-cell
+  gradient relative to the image mean. Missed signal (stain just outside the
+  mask) is reported but not scored.
+- With reference masks, it adds foreground Dice, one-to-one F1, and counts of
+  split and merged reference cells for each class. A candidate that scores
+  better but adds splits or merges is marked `review`. It also reports how
+  well the current score and the proposed score rank the candidates compared
+  with reference F1.
+
+The checks run in the shared Rust core. Python calls them through
+`_native.cell_field_checks`, `cell_reference_matches` and
+`assemble_cell_comparison`. WASM exposes `cellFieldChecks`,
+`cellReferenceMatches`, `assembleCellComparison` and `compareCellCandidates`,
+and Rust has the same functions in `cp_anywhere::autosegment::cell_compare`.
+`compareCellCandidates` and `compare_cell_candidates` segment nuclei once, run
+each candidate, and compare, so Rust and WASM callers need no Python. The
+Markdown report is written by the Python wrapper.
+
+### How well the proposed score works
+
+`scripts/validation/cell_score_benchmark.py` scores 47 candidates (the method
+grid plus 40 random settings) on each dataset and compares rankings with the
+reference. `scripts/validation/build_cell_benchmark.py` builds BBBC007, BBBC020 and the
+TissueNet subset from their public archives. The weights are fixed and equal.
+They were not fitted to the reference masks. Dropping the missed-signal part
+was chosen after looking at the first four datasets below. TissueNet was added
+afterward, so it is a held-out check.
+
+| Dataset                        | Reference                      | F1 rank: current | F1 rank: proposed | Pick gain: current | Pick gain: proposed | Best possible |
+| ------------------------------ | ------------------------------ | ---------------: | ----------------: | -----------------: | ------------------: | ------------: |
+| RxRx19a, 16 sites              | CellProfiler pipeline output   |             0.22 |              0.76 |              +0.13 |               +0.30 |         +0.34 |
+| RxRx19a plate 25, 24 sites     | CellProfiler pipeline output   |             0.15 |              0.71 |              +0.09 |               +0.26 |         +0.31 |
+| BBBC007, 10 fields             | hand-drawn outlines            |             0.61 |              0.47 |              +0.10 |               +0.03 |         +0.17 |
+| BBBC020, 20 fields             | hand-drawn outlines            |             0.90 |              0.90 |              +0.10 |               +0.10 |         +0.13 |
+| TissueNet, 8 fields (held out) | Cellpose masks, hand-corrected |             0.25 |              0.52 |              +0.01 |               +0.01 |         +0.02 |
+| HeLaCytoNuc test, 268 fields   | manual masks                   |             0.80 |              0.81 |              -0.00 |               +0.02 |         +0.06 |
+
+Rank is the Spearman correlation with reference F1. Pick gain is the mean F1
+change over the baseline when a score picks among the baseline and six random
+candidates.
+
+TissueNet is a poor fit for whole-cell methods that grow out from nuclei. Many
+reference cells have no nucleus in the plane, and the methods find about 40
+percent as many nuclei as there are reference cells, so every candidate scores
+below 0.08 F1. The F1 ranks there rest on small differences. Rank by
+foreground Dice is clearer: 0.68 for the proposed score, and -0.62 for the
+current score, which prefers the candidates that cover less of the reference.
+The nuclear size is set to 12 px in the dataset manifest, because Otsu's size
+estimate merges clumped nuclei.
+
+The proposed score does much better on the dense RxRx19a data and no better on
+the two sets with hand-drawn outlines. The RxRx19a references are pipeline
+output, not hand-corrected masks, so that result shows agreement with that
+pipeline. On BBBC007 the proposed score picks a worse candidate more often
+than the current score (23 percent of draws against 11 percent). So the new
+score stays opt-in, and the baseline-first verdicts decide what to review.
+Before you promote it, check it on a hand-reviewed set of isolated, touching
+and dim cells from plates the search did not see.
+
+### HeLaCytoNuc: human masks, staged
+
+HeLaCytoNuc (DOI 10.14278/rodare.3001, CC BY 4.0) has HeLa cells with DAPI
+nuclei and phalloidin, 268 test fields of 520 by 696 pixels. Its test split is
+the only one with manual masks. The published train and validation masks come
+from CellProfiler, so they are not human labels and are not used here. The
+test split is used only to score. Nothing in AutoSegment was fitted to it.
+`scripts/validation/build_cell_benchmark.py helacytonuc` builds it from the
+archives, and `scripts/validation/check_cell_masks.py` repeats the checks below.
+
+What the files mean, checked on all 268 fields:
+
+- **Channels.** Red is the cytoplasm stain, blue is the nuclei, and green is
+  empty. Each stain is brighter under its own mask than under the other one.
+- **Cytoplasm masks include the nucleus.** 99 percent of nuclear pixels sit
+  inside a cell mask, so they are whole-cell masks. Cytoplasm without the
+  nucleus is a separate step.
+- **Alignment.** The masks fit the images. Manual masks are off by one pixel
+  up or down in about 40 percent of the fields and the average shift is 0.15
+  pixel, which is hand-drawing noise, not a shift. CellProfiler's masks fit in
+  every field where it found cells.
+- **Pairing.** Manual nucleus and cell labels are numbered separately, so they
+  must be matched by overlap. 13 percent of manual cells (2,705 of
+  20,408) have no annotated nucleus, 724 hold more than one, and 206 nuclei
+  sit outside every cell. CellProfiler cells are secondary
+  objects of its own nuclei, so each has exactly one nucleus with the same
+  label. CellProfiler found 16,171 nuclei where the manual masks have 18,954,
+  and it found none in two fields.
+- **A data defect.** Masks are 8-bit, so labels wrap in fields with more than
+  255 objects. Fields 2495, 2497 and 2608 had one label on several far-apart
+  objects. The builder splits them by connectivity. An object whose label
+  wrapped to a multiple of 256 is missing and cannot be recovered.
+
+The stages are scored apart, as F1 at IoU 0.5 with a 95 percent interval over
+fields (`scripts/validation/cell_stage_benchmark.py`):
+
+| Stage                                                             |         AutoSegment |                        CellProfiler |
+| ----------------------------------------------------------------- | ------------------: | ----------------------------------: |
+| Nuclei against manual nuclei                                      | 0.858 (0.842-0.872) |                 0.911 (0.889-0.930) |
+| Cells from the manual nuclei, baseline                            |               0.691 |                                     |
+| Cells from the manual nuclei, best candidate (`propagation, log`) | 0.783 (0.770-0.796) | 0.812 (0.788-0.834), its own nuclei |
+| End to end, baseline                                              |               0.640 |                                     |
+| End to end, best candidate (`propagation, log`)                   | 0.732 (0.715-0.748) |                               0.812 |
+
+- The log transform adds about 0.09 F1 to every method, more than the choice
+  of method does. The baseline is `propagation` without it.
+- With the manual nuclei, no candidate reaches CellProfiler's own result. A cap
+  also applies: no method that grows cells from nuclei can find the 13
+  percent of cells that have none. Scored only on cells that have a nucleus,
+  the best candidate gets 0.837.
+- Given CellProfiler's nuclei, `propagation, log` matches CellProfiler's cells
+  with F1 0.872 and Dice 0.974. The foreground nearly matches. The borders
+  between touching cells are what differ.
+
+Choosing a candidate without a reference, against 47 candidates:
+
+| Reference and nuclei                    | F1 rank: current | F1 rank: proposed | Pick gain: current | Pick gain: proposed | Harm: current | Harm: proposed | Best possible |
+| --------------------------------------- | ---------------: | ----------------: | -----------------: | ------------------: | ------------: | -------------: | ------------: |
+| Manual cells, AutoSegment nuclei        |             0.80 |              0.81 |             -0.003 |              +0.023 |          0.51 |           0.27 |        +0.056 |
+| Manual cells, manual nuclei             |             0.78 |              0.86 |             -0.011 |              +0.023 |          0.49 |           0.25 |        +0.053 |
+| CellProfiler cells, AutoSegment nuclei  |             0.79 |              0.80 |             +0.011 |              +0.042 |          0.51 |           0.27 |        +0.081 |
+| CellProfiler cells, CellProfiler nuclei |             0.80 |              0.76 |             +0.010 |              +0.033 |          0.49 |           0.32 |        +0.084 |
+
+Harm is the share of draws, from the baseline and six random candidates, where
+the pick loses more than 0.02 F1.
+
+- The proposed score picks better than the current one in all four settings.
+  The current score picks no better than the baseline on the manual masks and
+  loses more than 0.02 F1 in half the draws. The proposed score still loses in
+  a quarter to a third of them.
+- Ranking agreement with F1 is about the same for both scores. By foreground
+  Dice the current score ranks better (0.92 against 0.82).
+- On the seven grid candidates, the proposed score's rank agreement with F1 is
+  0.89 against 0.49 for the current score.
+- Every candidate the step marks `worse` was worse on the reference, with a
+  mean F1 loss of 0.35. It never marks one `better`. The best candidate,
+  `propagation, log`, comes out as `review`, because it raises the count of
+  merged reference cells in the isolated class from 1,274 to 3,028 while its
+  F1 rises. In a sample of fields, 57 percent of the merged reference cells
+  had no annotated nucleus, against 15 percent of all cells. So the merge
+  check partly counts cells that nucleus-seeded methods cannot separate. The
+  step still keeps the baseline and sends you to the overlays, as designed.
+
+CellProfiler's masks are one tool's output on these images. Agreement with
+them shows how close AutoSegment is to that pipeline, not that either is right.
+
 ## What this module intentionally does not do yet
 
 - No acquisition-group (plate/well/batch) calibration inside Stage 0 --

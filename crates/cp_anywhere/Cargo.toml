@@ -10,6 +10,7 @@ readme = "../../README.md"
 # These checkout-only tests and benchmarks use the repository's fixture corpus.
 exclude = [
     "benches/",
+    "tests/cell_compare.rs",
     "tests/cppipe_parser.rs",
     "tests/image_quality_summary.rs",
     "tests/outline_overlay.rs",

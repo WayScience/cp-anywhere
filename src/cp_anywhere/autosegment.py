@@ -64,6 +64,7 @@ from ._autosegment_gallery import (
     write_gallery,
 )
 from ._autosegment_report import render_decision_report, summarize_field_review
+from ._cell_comparison import CellComparison, compare
 from .quality import QcProfile, QualityGateResult, assess
 from .segment import (
     SegmentationResult,
@@ -83,6 +84,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AutoSegmentResult",
+    "CellComparison",
     "CellposePipeline",
     "ClassicalPipeline",
     "EvaluationRow",
@@ -96,6 +98,7 @@ __all__ = [
     "auto",
     "auto_classical",
     "capability_ladder",
+    "compare_cell_methods",
     "export_cppipe",
     "search_classical",
     "summarize_field_review",
@@ -1673,6 +1676,60 @@ def _search_pipeline(  # noqa: PLR0913
     return best
 
 
+def compare_cell_methods(  # noqa: PLR0913
+    pipeline: ClassicalPipeline,
+    images: Mapping[str, Mapping[str, object]],
+    *,
+    channels: Mapping[str, str],
+    diameters: Mapping[str, float | None] | None = None,
+    reference: Mapping[str, Mapping[str, ArrayLike]] | None = None,
+    methods: Sequence[str] | None = None,
+    log_transforms: Sequence[bool] = (False, True),
+    baseline: tuple[str, bool] | None = None,
+    crowded_spacing: float = 3.0,
+    settings: Sequence[Mapping[str, Parameter]] = (),
+    nuclei: Mapping[str, ArrayLike] | None = None,
+) -> CellComparison:
+    """Opt-in: compare whole-cell methods on the same nuclei, then judge them.
+
+    Nuclei are segmented once per field with ``pipeline`` and held fixed, unless
+    ``nuclei`` gives known labels per field, which are then used as given. Each
+    whole-cell method runs on those nuclei, with and without the log transform,
+    so you can see how much each contributes. The pipeline's ``policy`` is the
+    explicit border rule for every candidate. The result ranks the candidates
+    with the search's current score and with boundary checks that treat
+    isolated and touching cells separately. With ``reference`` (cell labels
+    per field, as ``{field: {"cells": labels}}``) it also reports Dice, F1,
+    splits and merges.
+
+    ``baseline`` is the ``(method, log_transform)`` to keep unless the evidence
+    is clear. By default it is the pipeline's own setting. A candidate is never
+    adopted on its own: a gain in one class of cells with a loss in the other
+    is marked ``review``, and classes with too few cells are not judged. The
+    checks are unvalidated, so confirm them against hand-reviewed fields.
+    ``crowded_spacing`` sets how close two nuclei must be, in median nuclear
+    diameters, for their cells to count as touching in the checks. ``settings``
+    adds candidates beyond the method grid: each is a dict of the pipeline's
+    ``cells_*`` overrides, such as ``{"cells_method": "propagation",
+    "cells_regularization_factor": 0.1}``.
+    """
+    known = {image_id: d for image_id, d in (diameters or {}).items() if d}
+    return compare(
+        pipeline,
+        images,
+        channels=channels,
+        methods=tuple(methods or map(str, CLASSICAL_PARAMETER_SPACE["cells_method"])),
+        log_transforms=tuple(log_transforms),
+        baseline=baseline,
+        diameters=diameters,
+        reference=reference,
+        crowded_spacing=crowded_spacing,
+        settings=settings,
+        nuclei=nuclei,
+        score_current=lambda outcomes: _score_trial(outcomes, known or None),
+    )
+
+
 @dataclass
 class ReviewState:
     """Stage 4's human-judgment provenance."""
@@ -1810,6 +1867,56 @@ class AutoSegmentResult:
             )
             results[image_id] = image_pipeline.run(nuclei_image, cell_image)
         return results
+
+    def compare_cell_methods(  # noqa: PLR0913
+        self,
+        images: Mapping[str, Mapping[str, object]],
+        *,
+        pixel_size_um: float | Mapping[str, float] | None = None,
+        reference: Mapping[str, Mapping[str, ArrayLike]] | None = None,
+        methods: Sequence[str] | None = None,
+        log_transforms: Sequence[bool] = (False, True),
+        crowded_spacing: float = 3.0,
+        settings: Sequence[Mapping[str, Parameter]] = (),
+        nuclei: Mapping[str, ArrayLike] | None = None,
+    ) -> CellComparison:
+        """Opt-in: compare whole-cell methods on this result's fixed nuclei.
+
+        The nuclei and the other cell settings come from the selected
+        configuration. The baseline is where the search started: the seed
+        pipeline's method, or ``propagation`` without the log transform.
+        See :func:`compare_cell_methods`.
+        """
+        if self.selected_pipeline_name not in _CLASSICAL_NAMES:
+            raise ValueError("only the classical pipelines have a whole-cell step")
+        pipeline = _make_pipeline(
+            self.selected_pipeline_name,
+            self.selected_parameters or {},
+            self.policy,
+            self.cppipe,
+        )
+        assert isinstance(pipeline, ClassicalPipeline)
+        start = (
+            (
+                str(self.cppipe.secondary["method"]),
+                bool(self.cppipe.secondary.get("log_transform", False)),
+            )
+            if self.cppipe is not None
+            else ("propagation", False)
+        )
+        return compare_cell_methods(
+            pipeline,
+            images,
+            channels=self.channels,
+            diameters={i: self._diameter_for(i, pixel_size_um) for i in images},
+            reference=reference,
+            methods=methods,
+            log_transforms=log_transforms,
+            baseline=start,
+            crowded_spacing=crowded_spacing,
+            settings=settings,
+            nuclei=nuclei,
+        )
 
     def capability_ladder(  # noqa: PLR0913
         self,

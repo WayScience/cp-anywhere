@@ -138,11 +138,6 @@ lint.per-file-ignores."scripts/cellpose/convert.py" = [
   "PLC0415",
   "PLR2004",
 ]
-# Ignore `PLR0913`: build_pipeline's keyword-only options
-# (measure/wants_excluded/distance_method/test_image) each gate a
-# distinct, independently-added MeasureObjectNeighbors fixture
-# variant; splitting them into a settings object would not simplify
-# anything over named keywords here.
 lint.per-file-ignores."scripts/cppipe/generate_fixtures.py" = [ "PLR0913" ]
 lint.per-file-ignores."scripts/cppipe/generate_flag_image_sources.py" = [
   "E501",
@@ -171,10 +166,24 @@ lint.per-file-ignores."scripts/instanseg/convert.py" = [
   "F841",
   "PLC0415",
 ]
+# Ignore `PLR0913`: build_pipeline's keyword-only options
+# (measure/wants_excluded/distance_method/test_image) each gate a
+# distinct, independently-added MeasureObjectNeighbors fixture
+# variant; splitting them into a settings object would not simplify
+# anything over named keywords here.
+# The cell-boundary reference mirrors the Rust core step for step, so its
+# literals stay beside the formulas and its judge keeps the Rust branch layout.
+# The fixture generator draws made-up values with fixed constants.
+lint.per-file-ignores."scripts/parity/cell_boundary_reference.py" = [
+  "C901",
+  "PLR0912",
+  "PLR2004",
+]
 # Ignore `PLC0415`: this M2 comparison script imports `cp_measure` lazily
 # because it is not a project dependency -- it only exists in the
 # separate, isolated comparison environment this script is run inside.
 lint.per-file-ignores."scripts/parity/compare_cp_measure.py" = [ "PLC0415" ]
+lint.per-file-ignores."scripts/parity/generate_cell_compare_fixture.py" = [ "PLR2004" ]
 # Ignore `PLC0415` (deferred skimage import, kept out of the reference
 # generator's module scope since it's a reference-environment-only
 # dependency) and `PLR0917` (measure() intentionally threads every golden
@@ -229,6 +238,19 @@ lint.per-file-ignores."scripts/splinedist/convert.py" = [
   "PLC0415",
   "PLR0915",
   "RUF059",
+]
+# The benchmark scripts are run by hand to produce reports, not shipped. They
+# take many named inputs by design, read dataset-specific literals, import
+# heavy modules lazily so `--help` stays fast, and write long report sentences.
+lint.per-file-ignores."scripts/validation/{adapters/*,benchmark_report,build_cell_benchmark,candidate_results,cell_score_benchmark,cell_stage_benchmark,check_cell_masks,dataset_manifest,quality_tracks,run_benchmarks,segmentation_scores,selection_analysis,splits,track_results}.py" = [
+  "ANN401",
+  "C901",
+  "E501",
+  "PLC0415",
+  "PLR0912",
+  "PLR0913",
+  "PLR0917",
+  "RUF005",
 ]
 # Ignore `PLC0415` (import not at top-level) for `api.py`, which defers the
 # native extension import so the pure-Python package stays importable, and
@@ -298,6 +320,12 @@ lint.per-file-ignores."src/cp_anywhere/segment.py" = [ "PLC0415", "PLR0911", "PL
 # shrink).
 lint.per-file-ignores."src/cp_anywhere/texture.py" = [ "PLC0415", "PLR0913" ]
 lint.per-file-ignores."tests/cppipe/test_quality_thresholds.py" = [
+  "PLR2004",
+]
+# The tests for those scripts compare against small literal fixtures.
+lint.per-file-ignores."tests/quality/test_{benchmark_report,candidate_results,cell_compare_parity,quality_tracks,segmentation_scores,selection_analysis,track_results}.py" = [
+  "E501",
+  "PLC0415",
   "PLR2004",
 ]
 

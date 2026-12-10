@@ -179,6 +179,8 @@ jobs:
         run: npm ci
       - name: Check WASM experiment threshold summaries against CellProfiler
         run: node scripts/wasm/check_image_quality_summary.mjs
+      - name: Check WASM whole-cell checks against the shared fixture
+        run: node scripts/wasm/check_cell_compare.mjs
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium

@@ -6,6 +6,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
 mod autosegment_docs;
+mod cell_compare;
 #[cfg(feature = "cellpose-model")]
 mod cellpose;
 mod image_quality;
@@ -1449,6 +1450,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(plan_classical, module)?)?;
     module.add_function(wrap_pyfunction!(apply_classical, module)?)?;
     autosegment_docs::register(module)?;
+    cell_compare::register(module)?;
     module.add_function(wrap_pyfunction!(sample_parameters, module)?)?;
     module.add_function(wrap_pyfunction!(image_quality::assess_quality, module)?)?;
     module.add_function(wrap_pyfunction!(

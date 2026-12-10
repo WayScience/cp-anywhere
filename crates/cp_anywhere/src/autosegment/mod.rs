@@ -6,6 +6,8 @@
 
 use std::collections::HashMap;
 
+#[cfg(feature = "pipeline")]
+pub mod cell_compare;
 mod classical;
 #[cfg(feature = "pipeline")]
 pub mod config_json;

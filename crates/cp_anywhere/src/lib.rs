@@ -8,6 +8,7 @@ pub const MAX_LABEL: u32 = 1_000_000;
 
 pub mod autosegment;
 pub mod batch;
+pub mod cell_boundary;
 pub mod clock;
 pub mod colocalization;
 pub mod granularity;

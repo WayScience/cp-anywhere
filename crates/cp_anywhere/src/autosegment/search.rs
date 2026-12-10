@@ -105,7 +105,7 @@ impl PixelEncoding {
         }
     }
 
-    fn normalized(self, pixels: &[f64]) -> Cow<'_, [f64]> {
+    pub(super) fn normalized(self, pixels: &[f64]) -> Cow<'_, [f64]> {
         if self.is_unsigned() {
             let divisor = self.divisor();
             Cow::Owned(pixels.iter().map(|p| p / divisor).collect())

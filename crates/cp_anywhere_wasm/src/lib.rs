@@ -14,6 +14,7 @@
 //! driftable reimplementation of the threshold/declump string mapping).
 
 mod autosegment_docs;
+mod cell_compare;
 mod cppipe;
 mod illumination;
 mod image_quality_summary;
