@@ -1,0 +1,210 @@
+{
+ "dataset": "bbbc038",
+ "version": "v1 (Broad Bioimage Benchmark Collection)",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC038",
+ "doi": "10.1038/s41592-019-0612-7 (Caicedo et al. 2019, Nature Methods; collection paper 10.1038/nmeth.2083)",
+ "license": "CC0 1.0 (public domain dedication; stated on the BBBC038 page)",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "stage1_train.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage1_train.zip",
+    "bytes": 82923446,
+    "sha256": "dcb6edc2690f137406638b2309581a71522c4dff19157d118453b448dcddcb68"
+   },
+   {
+    "name": "stage1_test.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage1_test.zip",
+    "bytes": 9545388,
+    "sha256": "c097954151884341448a5c77aab21f581815ad9cad203ff2ff38d6947c9f0733"
+   },
+   {
+    "name": "stage2_test_final.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage2_test_final.zip",
+    "bytes": 289692152,
+    "sha256": "db2a2d1d7ae98a650a500b2e2c74355813ea887b4c90d5a75052f0deeffc9c6c"
+   },
+   {
+    "name": "stage1_train_labels.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage1_train_labels.csv",
+    "bytes": 8127934,
+    "sha256": "0218e99f70dffd145f8a3b16322fc18e19321cd446542affb912aaac3814458d"
+   },
+   {
+    "name": "stage1_solution.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage1_solution.csv",
+    "bytes": 1189505,
+    "sha256": "b697d9ae093d72079f45adea7e9823204d3f67dd5ab657f68ce86ab988fc32f9"
+   },
+   {
+    "name": "stage2_solution_final.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/stage2_solution_final.csv",
+    "bytes": 1455245,
+    "sha256": "5e2181c10c4567c059f5b02ebe9def3c977ce13a8969762449739b7884c87b42"
+   },
+   {
+    "name": "metadata.xlsx",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC038/metadata.xlsx",
+    "bytes": 20194,
+    "sha256": "3ebf48d0b562a8044854d64b3675cf35d49b6e9e84f34346184236130ac40be9"
+   }
+  ]
+ },
+ "images": {
+  "count": 841,
+  "dimensions": "variable: 29 distinct sizes among the 841 written fields, from 205x694 to 1040x1388; most common 256x256 (362), 256x320 (128), 360x360 (107), 520x696 (96). The archives hold 3,754 images (670 + 65 + 3,019); 841 have a reference and are written.",
+  "dtype": "PNG, uint8 (RGBA 774 of the written fields, RGB 67). Fluorescence is stored as grey replicated into RGB. One stage 2 'Ignored' image is 16-bit grey (I;16). Alpha is 255 in all 3,678 RGBA images. Adapter writes float32 in [0,1].",
+  "channels": {
+   "nuclei": "mixed, by heuristic modality (written fields): fluorescence_gray 683, histology_color_bright_background 141, brightfield_gray_bright_background 17. Bright-background images are inverted (1 - luminance) so nuclei are bright; that is a stand-in, not a nuclear stain.",
+   "cells": null
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "human",
+   "format": "stage1_train: one PNG per nucleus (0/255) in <id>/masks/. stage1_test and stage2: Kaggle run-length rows in stage1_solution.csv / stage2_solution_final.csv (1-based, column-major, one row per nucleus). stage1_train_labels.csv holds the same RLE for train.",
+   "notes": "Made by the Broad Imaging Platform with GIMP and a web tool. Written fields: {'stage1_test': 4152, 'stage1_train': 29461, 'stage2_test_final': 3716} nuclei. Checks run: stage1_train PNG masks equal the stage1_train_labels.csv RLE masks in 670/670 images (mask-set mismatches 0, count mismatches 0); no overlapping mask pixels in any field (0); no empty or < 10 px masks; 305 extra disconnected pieces in 111 fields (one mask in several 4-connected pieces); 8085 touching instance pairs; 7047 instances touch the border; 12 fields have only 1-2 nuclei. Literature (not measured here): unofficial fixes exist (lopuhin/kaggle-dsbowl-2018-dataset-fixes dropped 6 of 670 train images for missing or wrong annotation; ibmua/data-science-bowl-2018-train-set re-annotated white-on-black images); masks with holes were reported on Kaggle. Stage 1 train here is the original, unfixed set."
+  },
+  "cells": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": null,
+   "notes": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": null,
+   "notes": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "derived",
+   "format": "ref_nuclei_foreground = (ref_nuclei > 0), uint8; the dataset ships no separate foreground mask",
+   "notes": "Union of the human nucleus masks. Touching nuclei are not separated in a binary mask."
+  }
+ },
+ "nucleus_to_cell_relationship": "none: no cell objects or cell stain are distributed",
+ "alignment": {
+  "checked": true,
+  "method": "Same as BBBC039: shift ref_nuclei_foreground by every integer (dy, dx) in [-4, 4]^2, take mean(image inside) - mean(image outside) after the polarity step, best = argmax. Run on all 841 written fields.",
+  "result": "758 of 841 fields have best shift (0, 0); 83 have a non-zero best shift, but only 2 gain more than 0.02 in contrast over (0, 0) (ids 220b37f4 and 86bd5008, both with very few nuclei), so no systematic offset was found. Nuclei brighter than background after the polarity step in 840 of 841 fields; the exception is 7b38c917 (stage1_train, 1 nucleus, ratio 0.56)."
+ },
+ "splits": {
+  "source": "Published sets: stage1_train (670 with masks), stage1_test (65, answers in stage1_solution.csv, Usage=Public), stage2_test_final (3,019 images; only 106 Usage=Private have answers, 2,913 Usage=Ignored have a dummy '1 1' row). No published validation split. The manifest 'group' is stage1_train | stage1_test | stage2_test_final; nothing was reshuffled.",
+  "counts": {
+   "stage1_test": 65,
+   "stage1_train": 670,
+   "stage2_test_final": 106
+  },
+  "excluded": "2,913 stage 2 Ignored images (no reference; deliberately decoys per the BBBC038 page)",
+  "id_checks": {
+   "train_ids_eq_labels_csv": true,
+   "test1_ids_eq_solution": true,
+   "stage2_ids_eq_solution": true,
+   "cross_split_id_overlap": [
+    0,
+    0,
+    0
+   ]
+  },
+  "note": "metadata.xlsx is per source project, not per image. Its 'training' rows sum to 670 images, 'validation' rows to 65 (= stage1_test) and 'test' rows to 106 (= stage 2 Private), so stage 2 contains experimental conditions absent from stage 1 (per the BBBC038 page)."
+ },
+ "overlap_with_other_benchmarks": {
+  "bbbc039": "LEAK: 43 stage1_train images are BBBC039 fields (pixel correlation > 0.99); 25 are BBBC039 training, 9 validation, 9 test images. No stage1_test or stage 2 image matched (639 images of 520x696/520x694 compared; best non-match correlation 0.82). The metadata.xlsx row for source 'bbbc022' (43 images) agrees with the 43.",
+  "cellpose_nuclei": "Not checked locally. The Cellpose paper builds its nuclei set from BBBC038 plus other sets, so a model trained on the Cellpose nuclei data has seen DSB images; which DSB split it used was not verified here.",
+  "other_per_metadata_xlsx_not_pixel_checked": "metadata.xlsx lists stage1_train sources bbbc002 (72 images), bbbc018 (144 train; 12 more in a validation project), bbbc022 (43), p_14ISBI (cervical cells, 16 train + 3 validation) and others. Overlap with separate BBBC002 / BBBC018 benchmarks is therefore expected but was not pixel-matched.",
+  "exact_duplicates_inside_bbbc038": "0 exact duplicate images across the 3,754 images (hash of pixels)"
+ },
+ "cells_without_nuclei": "not applicable: no cell annotation",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No known focus, saturation or illumination condition to validate measurements against.",
+   "detail": "Metrics can be computed on nuclei_image, but fields are mixed modalities and 158 are polarity-inverted bright-field or histology images; there are no quality labels."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "Human instance masks for all 841 written fields. Filter on condition.modality: only fluorescence_gray (683 fields) is fluorescence-like (stain not stated per image); the rest is a polarity-inverted stand-in."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "ref_nuclei_foreground derived from the instances; no independent foreground annotation."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "No cell reference; nuclei-only pipelines are covered by nuclear_segmentation."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "Candidate selection is scored on whole-cell candidates and needs an instance whole-cell reference. Nuclear and foreground candidates have no blind score yet.",
+   "detail": "Only for nuclei candidates scored on ref_nuclei; report per modality. Stage 1 train overlaps BBBC039 and likely Cellpose training data, so use stage2_test_final (106) or stage1_test (65) as held-out data."
+  }
+ },
+ "conditions_available": [
+  "group",
+  "modality (heuristic from pixels: fluorescence_gray / brightfield_gray_bright_background / histology_color_bright_background; a fluorescence_color rule exists but no field matched)",
+  "inverted_to_make_nuclei_bright",
+  "source_mode",
+  "height",
+  "width",
+  "size",
+  "median_luminance",
+  "usage (Public / Private) for test groups"
+ ],
+ "notes": "Adapter: adapters/bbbc038/build_bbbc038.py (841 npz). Modality is a heuristic from pixel statistics, not a published label. Colour images count as dark-background only if median luminance <= 0.2, because a first rule at 0.5 mislabelled 4 purple-tissue images (caught by the brighter-under-mask check and fixed). The 16-bit grey branch of the adapter is untested on a scored image (the only I;16 image is Ignored). RLE decode was checked against PNG masks for stage1_train only; stage1_test and stage 2 masks come from the solution CSVs, decoded with the same function, and image and CSV sizes agree for all 171 scored images (no size exclusions).",
+ "conditions_detail": {
+  "per_field": [
+   "group",
+   "modality (heuristic from pixels: fluorescence_gray / brightfield_gray_bright_background / histology_color_bright_background; a fluorescence_color rule exists but no field matched)",
+   "inverted_to_make_nuclei_bright",
+   "source_mode",
+   "height",
+   "width",
+   "size",
+   "median_luminance",
+   "usage (Public / Private) for test groups"
+  ],
+  "not_available": [
+   "species / cell type / stain / magnification per image (only project-level in metadata.xlsx, no image-to-project map)",
+   "pixel size"
+  ],
+  "modality_counts": {
+   "brightfield_gray_bright_background": {
+    "stage1_test": 0,
+    "stage1_train": 16,
+    "stage2_test_final": 1
+   },
+   "fluorescence_gray": {
+    "stage1_test": 53,
+    "stage1_train": 546,
+    "stage2_test_final": 84
+   },
+   "histology_color_bright_background": {
+    "stage1_test": 12,
+    "stage1_train": 108,
+    "stage2_test_final": 21
+   }
+  }
+ }
+}

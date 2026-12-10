@@ -1,0 +1,165 @@
+{
+ "dataset": "bbbc039",
+ "version": "v1 (Broad Bioimage Benchmark Collection)",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC039",
+ "doi": "10.1002/cyto.a.23863 (Caicedo et al. 2019, Cytometry A; the collection itself has no dataset DOI). Collection paper: 10.1038/nmeth.2083",
+ "license": "CC0 1.0 (public domain dedication; stated on the BBBC039 page)",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC039/images.zip",
+    "bytes": 77915748,
+    "sha256": "6f30a5d4fe38c928ded972704f085975f8dc0d65d9aa366df00e5a9d449fddd7"
+   },
+   {
+    "name": "masks.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC039/masks.zip",
+    "bytes": 2753811,
+    "sha256": "f9e6043d8ca56344a4886f96a700d804d6ee982f31e2b2cd3194af2a053c2710"
+   },
+   {
+    "name": "metadata.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC039/metadata.zip",
+    "bytes": 17816,
+    "sha256": "a2c1f900bed9ba92a99553efd4c2ae98598433691c7401d818653ab61110deb2"
+   }
+  ]
+ },
+ "images": {
+  "count": 200,
+  "dimensions": "520 x 696 (H x W) for all 200; one field per file",
+  "dtype": "uint16 TIFF holding 12-bit data (max 4095 in every image, verified); adapter writes float32 = raw / 4095",
+  "channels": {
+   "nuclei": "Hoechst 33342 (DNA), single channel",
+   "cells": null,
+   "other": "none: only the DNA channel of the Cell Painting images is distributed"
+  },
+  "pixel_size_um": 0.656
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "derived",
+   "format": "RGBA PNG, one per image; only the red channel is used (values 0..3). 0 = background; 1, 2, 3 = a colour code in which touching nuclei differ. Instances = connected components of each value (8-connected, as in the published gist).",
+   "notes": "Underlying annotation is human (about 23,000 manually annotated nuclei per the BBBC page); the instance labels are derived by us. Derived total 23615 nuclei (8-conn) vs 23617 (4-conn); the two differ in 2 fields by one 1-2 px fragment each. 4197 touching nucleus pairs stay separate. Merges: at most the 2 fragments above can wrongly merge under 8-conn; against the independent DSB instance masks of the 43 shared images, 1 derived instance covers 2+ DSB nuclei (of 4980). A same-colour touching pair cannot be ruled out from the file alone. 324 objects are < 15 px (median nucleus 626 px); 46 objects exceed 2.5x the field median and 1500 px (possible clumps or large nuclei)."
+  },
+  "cells": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": null,
+   "notes": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": null,
+   "notes": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "human",
+   "format": "red channel > 0 of the same PNG; stored as ref_nuclei_foreground uint8",
+   "notes": "ref_nuclei_foreground equals (ref_nuclei > 0) in all 200 fields (0 differing px). 3 fields have an empty mask; their images are blank (max intensity <= 0.051 of the 4095 range), so this is consistent, not an annotation gap."
+  }
+ },
+ "nucleus_to_cell_relationship": "none: no cell objects or cell stain are distributed, so nuclei cannot be linked to cells",
+ "alignment": {
+  "checked": true,
+  "method": "For each field, shift the foreground mask by every integer (dy, dx) in [-4, 4]^2 over the cropped overlap and take mean(image inside) - mean(image outside); the best shift is the argmax. Run on all 200 written npz files.",
+  "result": "197 of 197 non-empty fields have best shift (0, 0); the 3 empty-mask fields were skipped (no contrast defined). Inside/outside mean intensity ratio min 2.55, median 3.81; nuclei brighter than background in 197 of 197 fields."
+ },
+ "splits": {
+  "source": "metadata.zip: training.txt, validation.txt, test.txt (published; used as is, never reshuffled)",
+  "counts": {
+   "validation": 50,
+   "training": 100,
+   "test": 50
+  },
+  "disjoint_and_cover_all_200": true,
+  "manifest_group_values": [
+   "training",
+   "validation",
+   "test"
+  ]
+ },
+ "overlap_with_other_benchmarks": {
+  "bbbc038_dsb2018": "LEAK: 43 of the 200 images are inside DSB2018 stage1_train (pixel correlation > 0.99, same orientation, no offset; stage1_test: 0, stage2: 0). They fall in BBBC039 training 25, validation 9, test 9. The DSB masks are the same annotation up to small differences (foreground IoU median 0.996, min 0.959); instance counts differ (4980 DSB vs 5335 derived here): 372 derived instances have no IoU>=0.5 DSB partner (84 of them < 15 px), 17 DSB nuclei have no partner, and 119 DSB masks cover 2+ derived instances. Any model trained on DSB stage1_train has seen up to 9 of the 50 BBBC039 test images.",
+  "cellpose_nuclei": "Not checked locally (set not downloaded). The Cellpose paper (bioRxiv 2020.02.02.931238) says its nuclei set uses BBBC038 and the 157 'unique' BBBC039 images, i.e. 200 - 43 = 157, which matches the 43-image overlap measured here. Models trained on the Cellpose nuclei data have therefore likely seen BBBC038 and 157 BBBC039 images.",
+  "bbbc022": "The 200 fields are a sample of BBBC022 (U2OS Cell Painting). Other channels of the same fields live in BBBC022 (not fetched)."
+ },
+ "cells_without_nuclei": "not applicable: no cell annotation",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No known focus, saturation or illumination condition to validate measurements against.",
+   "detail": "Quality metrics can be computed on nuclei_image. There are no quality labels, 3 fields are blank, and 26 fields contain saturated pixels (up to 0.28% of pixels)."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "Human-annotated instances (derived by connectivity) for 197 of 200 fields; 3 blank fields have empty references."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Human binary mask is the source of the instances; ref_nuclei_foreground is stored."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset"
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset, so a secondary object has nothing to be scored against"
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "no cell stain and no whole-cell annotation exist in this dataset; no cytoplasm stain either"
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "A whole-cell end-to-end pipeline cannot be scored (no cell reference). A nuclei-only pipeline is covered by nuclear_segmentation."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "Candidate selection is scored on whole-cell candidates and needs an instance whole-cell reference. Nuclear and foreground candidates have no blind score yet.",
+   "detail": "Only for nuclei candidates (compare candidates against ref_nuclei on the training / validation lists, report on test). Not possible for cell candidates."
+  }
+ },
+ "conditions_available": [
+  "group (training/validation/test)",
+  "well (e.g. A02)",
+  "row",
+  "column",
+  "site (1-9)",
+  "bbbc022_plate (BBBC022 plate number, 20585-20646)",
+  "stain",
+  "cell_line",
+  "bit_depth",
+  "shape"
+ ],
+ "notes": "Adapter: adapters/bbbc039/build_bbbc039.py (200 npz with nuclei_image, ref_nuclei, ref_nuclei_foreground; no cell_image or ref_cells). Intensity scale is /4095, not /65535, because the data are 12-bit; dividing by 65535 would put every image under 0.0625. Pixel size 0.656 um comes from the BBBC022 page (the parent screen, 20x), not from BBBC039 files. The split lists name .png masks while images are .tif; the stems match 1:1 (200/200). The mask RGBA PNGs have alpha 255 everywhere.",
+ "conditions_detail": {
+  "per_field": [
+   "group (training/validation/test)",
+   "well (e.g. A02)",
+   "row",
+   "column",
+   "site (1-9)",
+   "bbbc022_plate (BBBC022 plate number, 20585-20646)",
+   "stain",
+   "cell_line",
+   "bit_depth",
+   "shape"
+  ],
+  "not_available": [
+   "compound / treatment (not in the package; would need a join with BBBC022_v1_image.csv by plate and well, not done and not verified)",
+   "pixel size per image"
+  ]
+ }
+}

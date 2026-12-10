@@ -1,0 +1,125 @@
+{
+ "dataset": "helacytonuc",
+ "version": "Rodare record 3001, test split only",
+ "source_url": "https://rodare.hzdr.de/record/3001",
+ "doi": "10.14278/rodare.3001",
+ "license": "CC-BY-4.0",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "HeLaCytoNuc_test.zip",
+    "url": "https://rodare.hzdr.de/record/3001/files/HeLaCytoNuc_test.zip",
+    "bytes": 76153291,
+    "sha256": "9f50e9b5df435cafb95d3434571df5cf70e0af387f5cdeb06081fb521f5ded0e"
+   },
+   {
+    "name": "HeLaCytoNuc_test_cellprofiler_masks.zip",
+    "url": "https://rodare.hzdr.de/record/3001/files/HeLaCytoNuc_test_cellprofiler_masks.zip",
+    "bytes": 3666113,
+    "sha256": "8c75f36321d29ea36dde954072a92db9494257fc77b4d574a57fd061b015ae8f"
+   }
+  ]
+ },
+ "images": {
+  "count": 268,
+  "dimensions": [
+   520,
+   696
+  ],
+  "dtype": "uint8 RGB",
+  "channels": {
+   "red": "cytoplasm (fluorescent phalloidin)",
+   "green": "empty",
+   "blue": "nuclei (DAPI)"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "human",
+   "format": "uint8 TIFF labels",
+   "notes": "Manual masks by a specialist. Labels are numbered separately from cells. Fields with more than 255 objects wrapped; the builder splits wrapped labels by connectivity (fields 2495, 2497, 2608)."
+  },
+  "cells": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "human",
+   "format": "uint8 TIFF labels (files are named cytoplasm_masks)",
+   "notes": "These are whole-cell masks: 99 percent of nuclear pixels sit inside a cell mask, so they include the nucleus."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "No cytoplasm-only annotation. Cell minus nucleus could be derived, but it would not be an independent annotation."
+  },
+  "foreground": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided. Can be derived from the cell masks."
+  }
+ },
+ "additional_references": [
+  {
+   "name": "CellProfiler masks for the same test images",
+   "provenance": "algorithm",
+   "keys": [
+    "cp_nuclei",
+    "cp_cells"
+   ],
+   "notes": "One tool's output from the authors' tuned pipeline. Use as a reference line, never as independent ground truth. It found no nuclei in fields 2497 and 2556."
+  }
+ ],
+ "nucleus_to_cell_relationship": "Manual: separate numbering, link by overlap. About 13 percent of cells (2705 of 20408) have no annotated nucleus, 724 cells hold several nuclei, and 206 nuclei sit outside every cell. CellProfiler: each cell is a secondary object of its own nucleus with the same label.",
+ "alignment": {
+  "checked": true,
+  "method": "Best integer shift within 4 px by stain contrast under each mask",
+  "result": "Zero shift in 162 of 268 manual fields and 266 of 268 CellProfiler fields; the rest are one pixel up or down. Mean shift 0.15 px, so hand-drawing noise, not misalignment."
+ },
+ "splits": "Published 70:20:10 train/validation/test of 2676 images. Only the test split (268 fields) is human annotated. Train and validation masks are CellProfiler output, are not human labels, and are not used.",
+ "overlap_with_other_benchmarks": "Not checked against the training data of any pretrained model.",
+ "cells_without_nuclei": "Yes: about 13 percent of manual cells have no annotated nucleus.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No per-image focus, saturation or illumination labels to validate measurements against."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "Manual nuclear instance masks."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Foreground can be derived from the manual masks."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": true,
+   "reason": "Manual nuclei and cells. About 13 percent of cells have no nucleus and cannot be found."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": true,
+   "reason": "Manual whole-cell masks."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm-only annotation."
+  },
+  "end_to_end": {
+   "supported": true,
+   "reason": "Manual whole-cell masks."
+  },
+  "candidate_selection": {
+   "supported": true,
+   "reason": "Manual whole-cell masks score every candidate."
+  }
+ },
+ "conditions_available": [],
+ "notes": "Wrapped uint8 labels lose objects whose label wrapped to a multiple of 256. Source files not used: train, validation and raw 16-bit image archives."
+}

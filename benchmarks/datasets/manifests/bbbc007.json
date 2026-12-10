@@ -1,0 +1,113 @@
+{
+ "dataset": "bbbc007",
+ "version": "BBBC007 v1",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC007",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC0",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC007_v1_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC007/BBBC007_v1_images.zip",
+    "bytes": 6435776,
+    "sha256": "b7009e2fce0a3152a5c9adda916eaa699d09696f4bd02a7d05d12d041e30c6d1"
+   },
+   {
+    "name": "BBBC007_v1_outlines.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC007/BBBC007_v1_outlines.zip",
+    "bytes": 652531,
+    "sha256": "6a5246f9a9d743d22eafdb409fae638a8461af97e9ff9c4a92f25eba236224d3"
+   }
+  ]
+ },
+ "images": {
+  "count": 10,
+  "dimensions": [
+   450,
+   450
+  ],
+  "dtype": "uint8 grayscale",
+  "channels": {
+   "nuclei": "DNA",
+   "cells": "Actin"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "derived",
+   "format": "manual outlines; regions recovered as 4-connected non-outline areas",
+   "notes": "Outlines are hand-drawn. Instances are the regions the outlines enclose, so touching cells are separated by one outline pixel."
+  },
+  "cells": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "derived",
+   "format": "manual outlines; regions recovered as 4-connected non-outline areas",
+   "notes": "Cells that touch the border are dropped from the outlines."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided."
+  },
+  "foreground": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided; can be derived from instance masks."
+  }
+ },
+ "nucleus_to_cell_relationship": "Both nuclei and cells are numbered from their own outline images. They are not linked in the adapter.",
+ "alignment": {
+  "checked": false,
+  "method": "",
+  "result": "Not checked."
+ },
+ "splits": "No published split. 10 of 16 fields built; 6 are stored as RGB TIFFs and are excluded.",
+ "overlap_with_other_benchmarks": "Part of the Cellpose cyto training set, so pretrained Cellpose models have seen these images.",
+ "cells_without_nuclei": "Not examined.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No quality labels."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "Manual DNA outlines."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Derived from the outlines."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": true,
+   "reason": "Nuclei and cells are both annotated, but the pairing is not checked."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": true,
+   "reason": "Manual cell outlines."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation."
+  },
+  "end_to_end": {
+   "supported": true,
+   "reason": "Manual cell outlines."
+  },
+  "candidate_selection": {
+   "supported": true,
+   "reason": "Only 10 fields and about 6 isolated cells in total, so selection results are weak evidence."
+  }
+ },
+ "conditions_available": [],
+ "notes": "Reference outlines are not exhaustive."
+}

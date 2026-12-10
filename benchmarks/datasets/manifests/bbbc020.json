@@ -1,0 +1,113 @@
+{
+ "dataset": "bbbc020",
+ "version": "BBBC020 v1",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC020",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC BY-NC-SA 3.0 Unported (non-commercial, share alike)",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC020_v1_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC020/BBBC020_v1_images.zip",
+    "bytes": 95596705,
+    "sha256": "edf4a87be957ec2b7ab268bef92c2efae8e098dc0855a4fa9df80895ff7062e4"
+   },
+   {
+    "name": "BBBC020_v1_outlines_cells.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC020/BBBC020_v1_outlines_cells.zip",
+    "bytes": 1746055,
+    "sha256": "6f65b05eb5d5c52829004760a01a93c07863676547605516b6e5fce47f8516d5"
+   }
+  ]
+ },
+ "images": {
+  "count": 20,
+  "dimensions": [
+   520,
+   696
+  ],
+  "dtype": "uint8 RGB",
+  "channels": {
+   "nuclei": "c5 (DAPI, blue)",
+   "cells": "c1 (CD11b, red)"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Nuclei outlines exist in BBBC020_v1_outlines_nuclei.zip but are not integrated."
+  },
+  "cells": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "human",
+   "format": "one filled TIFF mask per cell, combined by nearest-centroid on overlaps",
+   "notes": "Masks are filled. Overlapping pixels go to the nearest centroid."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided."
+  },
+  "foreground": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided; can be derived from instance masks."
+  }
+ },
+ "nucleus_to_cell_relationship": "Nuclei are not annotated in the adapter.",
+ "alignment": {
+  "checked": false,
+  "method": "",
+  "result": "Not checked."
+ },
+ "splits": "No published split. 20 of 25 fields have cell masks.",
+ "overlap_with_other_benchmarks": "Part of the Cellpose cyto training set, so pretrained Cellpose models have seen these images.",
+ "cells_without_nuclei": "Cells cut by the image edge or too overlapped to separate are unlabeled.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No quality labels."
+  },
+  "nuclear_segmentation": {
+   "supported": false,
+   "reason": "Nuclear outlines are not integrated."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Derived from cell masks."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No reference nuclei in the adapter."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": true,
+   "reason": "Manual cell masks."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation."
+  },
+  "end_to_end": {
+   "supported": true,
+   "reason": "Manual cell masks."
+  },
+  "candidate_selection": {
+   "supported": true,
+   "reason": "Manual cell masks score every candidate."
+  }
+ },
+ "conditions_available": [],
+ "notes": "Non-commercial license: do not redistribute the arrays. 5 fields have no cell masks and are excluded."
+}

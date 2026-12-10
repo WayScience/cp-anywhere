@@ -1,0 +1,120 @@
+{
+ "dataset": "bbbc018",
+ "version": "v1 (BBBC018_v1)",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC018",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC BY-NC-SA 3.0 Unported (David Root, Anne Carpenter); non-commercial, share-alike, attribution",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC018_v1_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC018/BBBC018_v1_images.zip",
+    "bytes": 48021513,
+    "sha256": "e2996b78e16de2eff74db649c1fe5335edfd82ded061e7e6afeadf27caa09df1"
+   },
+   {
+    "name": "BBBC018_v1_outlines.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC018/BBBC018_v1_outlines.zip",
+    "bytes": 2896411,
+    "sha256": "62209f0a904a545806c884efb8b5459a2cb12fac1080b7a6d45301ad395cc042"
+   }
+  ]
+ },
+ "images": {
+  "count": 56,
+  "dimensions": [
+   512,
+   512
+  ],
+  "dtype": "uint16 container (Cellomics DIB, 16-bit little-endian words); true range 12-bit, observed max 4095 in all three channels; adapter writes float32 /4095",
+  "channels": {
+   "DNA": "Hoechst 33342 (nuclei) -> nuclei_image",
+   "actin": "phalloidin (cell body) -> cell_image",
+   "pH3": "phospho-histone H3 (mitosis marker), not used"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "derived",
+   "format": "1-px outline PNG per field (<well>-nuclei.png), 1-bit; adapter labels enclosed 4-connected regions (>=10 px, not touching border) -> ref_nuclei int32",
+   "notes": "Source outlines are human-drawn (\"a human outlines each cell\", BBBC benchmarking page); instance labels are DERIVED by the adapter from closed outlines, not independent. 54 of 55 annotated fields usable (6796 nuclei total). DEFECT: 17675-nuclei.png is a grayscale DNA photo (corr 0.80 with DNA channel), not an outline -> no ref_nuclei for that field. 03999-nuclei.png has mostly anti-aliased gray edge pixels (threshold >0 used). Well 10779 has images but no outlines (too blurred, per authors)."
+  },
+  "cells": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "derived",
+   "format": "1-px outline PNG per field (<well>-cells.png); adapter labels enclosed regions -> ref_cells int32 (only regions containing >=1 ref nucleus) + ref_cells_unanchored",
+   "notes": "Human-drawn outlines, derived labels. Outlines also close around background gaps between touching cells, so enclosed regions without a nucleus cannot be told from nucleus-free cells: ref_cells keeps only nucleus-containing regions (5721 cells), the other 1101 regions (>=10 px) are saved separately as ref_cells_unanchored. Cells cut by the image border are lost unless their outline closes inside the image. 283 ref cells contain >1 nucleus (mitosis/binucleate or merged outlines)."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No cytoplasm annotation. ref_cells minus ref_nuclei would give a derived cytoplasm, not an independent reference."
+  },
+  "foreground": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No binary mask published. A union of filled outlines would include enclosed background, so none is written."
+  }
+ },
+ "nucleus_to_cell_relationship": "Pairing by overlap, not by shared label: npz key nucleus_to_cell (int32, index = nucleus label, value = ref_cells label, 0 = none). Measured: mean 0.983 of each nucleus lies inside its linked cell; 755 of 6796 nuclei (11%) have no enclosing cell region (open or missing cell outline); 283 cells hold several nuclei.",
+ "alignment": {
+  "checked": true,
+  "method": "integer shift search +-4 px maximising mean(image in mask) - mean(image outside mask); nuclei outlines vs DNA, cell+nuclei outlines vs actin (and a vertical-flip test for the DIB row order)",
+  "result": "Nuclei masks vs DNA: best shift (0,0) in all 54 fields (mean contrast 644-2519 gray levels; flipped version ~0). Cell outlines vs actin (cell-only mask): best shift (0,0) in 50 of 55 fields, (1,0) in 15964, and off by 2-5 px in 17301-17304; for those four, the cell+nuclei union gives (0,0), (1,0), (0,0), (0,-1), so the off-peaks are caused by dim enclosed pockets, not misalignment (nuclei-in-cell containment also peaks at 0 shift). DIB header says bottom-up but pixels are top-down: no flip is needed."
+ },
+ "splits": "None published. Structure: 14 phenotype classes x 4 consecutive well indices (56 fields). Use group-level (class) cross-validation if splitting; do not split fields of one sample across train/test.",
+ "overlap_with_other_benchmarks": "Images overlap DSB2018/BBBC038: Caicedo et al. 2019 Suppl. Table S1 lists bbbc018 as 144 training and 12 validation(stage-1 test) crops of 256x256 from 512x512 (HT29, Hoechst). So models trained on DSB2018 (e.g. StarDist 2D versatile-fluo, Cellpose nuclei model; not verified per model) may have seen these images. Not part of the Cellpose cyto dataset (cyto lists BBBC020 and BBBC007 only). Related: BBBC008/BBBC017 same cell line; BBBC018 is a sample of the BBBC017 screen.",
+ "cells_without_nuclei": "Cannot be established from outlines. Measured on the derived regions: 1101 enclosed regions >=10 px have no ref nucleus across 55 fields (1074 in the 54 fields with nuclei outlines; 611 of those are >=40 px by an earlier analysis without the 10 px nuclei filter). Their actin is dimmer (median ~85 vs ~317 gray levels above background for nucleated cells) and only 16 of the 611 have DNA signal (p90 > 0.3 x median nucleus) i.e. likely missing nucleus annotations; the rest are enclosed background, cell fragments, or true nucleus-free cells. Per-field counts are in the manifest (n_unanchored_regions).",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No known focus, saturation or illumination condition to validate measurements against.",
+   "detail": "55 fields with 14 phenotype classes; no focus/quality labels. Well 10779 (images present, blurred, no outlines) is the only natural blur example and is not in the npz."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "ref_nuclei for 54 fields (derived from human outlines); 17675 has none."
+  },
+  "foreground_segmentation": {
+   "supported": false,
+   "reason": "No binary foreground mask; deriving one from outlines would include enclosed background."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": true,
+   "reason": "ref_nuclei + ref_cells with nucleus_to_cell; score only nucleus-matched cells. Nucleus-free cells and border cells are not in ref_cells."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": true,
+   "reason": "Same ref_cells; unlabeled cells will count against every candidate equally."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation (only derivable as cell minus nucleus)."
+  },
+  "end_to_end": {
+   "supported": true,
+   "reason": "Nuclei and cells for 54 fields, with the caveat that ref_cells is incomplete (nucleus-anchored only) and derived."
+  },
+  "candidate_selection": {
+   "supported": true,
+   "reason": "Usable with derived references; phenotype condition allows per-class analysis. References are derived from outlines, not independent instance annotations."
+  }
+ },
+ "conditions_available": [
+  "phenotype (14 classes, mapped from BBBC018 example-image names)",
+  "well_index",
+  "sample_first_well_index",
+  "group (=phenotype)"
+ ],
+ "notes": "56 fields published; 55 have outlines; 54 have usable nuclei+cells outlines. Density varies a lot (21-378 outlined nuclei per field before the 10 px filter). All numbers from the adapter output in bbbc018/out. Existing third-party tables list BBBC018 as uint8; the DIB data are 12-bit (max 4095), so dividing by 255 would be wrong. No pixel size is published. pH3 channel unused. Overlap caveat for DSB2018 above."
+}

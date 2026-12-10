@@ -1,0 +1,107 @@
+{
+ "dataset": "tissuenet",
+ "version": "Cellpose 2.0 human-in-the-loop TissueNet subset (figshare 20510016)",
+ "source_url": "https://figshare.com/articles/dataset/20510016",
+ "doi": "",
+ "license": "Labels Apache 2.0; images follow the TissueNet license (non-commercial)",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "human_in_the_loop.zip",
+    "url": "https://ndownloader.figshare.com/files/36713346",
+    "bytes": 16238384,
+    "sha256": "1744d57e3d4d6b56237e7b27acd6fc32cdcd3c87c098df49994d1795fd1b92d8"
+   }
+  ]
+ },
+ "images": {
+  "count": 8,
+  "dimensions": [
+   256,
+   256
+  ],
+  "dtype": "float32, two channels",
+  "channels": {
+   "cells": "channel 0 (membrane)",
+   "nuclei": "channel 1 (nuclear)"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "The subset has whole-cell masks only."
+  },
+  "cells": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "algorithm",
+   "format": "Cellpose _seg.npy masks",
+   "notes": "Drawn by Cellpose and corrected by hand, so they are not fully independent of Cellpose."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided."
+  },
+  "foreground": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "",
+   "notes": "Not provided."
+  }
+ },
+ "nucleus_to_cell_relationship": "Not annotated. Many cells have no nucleus in the plane.",
+ "alignment": {
+  "checked": false,
+  "method": "",
+  "result": "Not checked."
+ },
+ "splits": "Published train (5) and test (3) images from the Cellpose 2.0 paper. Used as one evaluation set.",
+ "overlap_with_other_benchmarks": "TissueNet is in the Cellpose and DeepCell training data.",
+ "cells_without_nuclei": "Yes, many. Detected nuclei were about 40 percent of the reference cell count.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No quality labels."
+  },
+  "nuclear_segmentation": {
+   "supported": false,
+   "reason": "No nuclear masks."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Derived from cell masks."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No reference nuclei."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": true,
+   "reason": "Cell masks exist, but nuclei seed only some cells."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation."
+  },
+  "end_to_end": {
+   "supported": true,
+   "reason": "Cell masks exist."
+  },
+  "candidate_selection": {
+   "supported": true,
+   "reason": "Every candidate scores below 0.08 F1, so there is little to select."
+  }
+ },
+ "conditions_available": [],
+ "notes": "Nuclear size is set to 12 px by hand because Otsu's estimate merges clumped nuclei."
+}

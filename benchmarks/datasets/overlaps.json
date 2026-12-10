@@ -1,0 +1,37 @@
+{
+ "note": "Images that appear in more than one benchmark dataset, and datasets inside the training data of pretrained models. A decision model must keep datasets that share images on the same side of a split, and a pretrained model's score on its own training images is not held-out evidence.",
+ "shared_images": [
+  {
+   "datasets": ["bbbc038", "bbbc039"],
+   "images": 43,
+   "evidence": "Pixel correlation above 0.99 between 43 BBBC039 fields and DSB2018 stage1_train images, found by the BBBC038 adapter check. They sit in BBBC039 training 25, validation 9 and test 9.",
+   "verified": true
+  },
+  {
+   "datasets": ["bbbc018", "bbbc038"],
+   "images": 156,
+   "evidence": "Caicedo et al. 2019, Supplementary Table S1 lists bbbc018 as 144 stage1_train and 12 stage1_test crops. Not matched by pixels here.",
+   "verified": false
+  }
+ ],
+ "pretrained_overlap": [
+  {
+   "datasets": ["bbbc007", "bbbc020"],
+   "models": ["cellpose cyto"],
+   "evidence": "Cellpose 2.0 methods list BBBC007v1 and BBBC020 in the cyto training set.",
+   "verified": false
+  },
+  {
+   "datasets": ["bbbc038", "bbbc039"],
+   "models": ["cellpose nuclei", "stardist 2D versatile fluorescent nuclei"],
+   "evidence": "Cellpose 2.0 methods list BBBC038v1 and BBBC039v1 in the nucleus set. The StarDist model is trained on a DSB2018 subset. Not checked image by image.",
+   "verified": false
+  },
+  {
+   "datasets": ["tissuenet"],
+   "models": ["cellpose", "deepcell"],
+   "evidence": "The subset comes from TissueNet, which both use for training.",
+   "verified": false
+  }
+ ]
+}

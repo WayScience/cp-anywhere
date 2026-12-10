@@ -1,0 +1,96 @@
+{
+ "seed": 12345,
+ "random_candidates": 40,
+ "nuclear_random": 20,
+ "note": "Datasets are built under --data/<name>/<name>. A dataset only runs the tracks its manifest supports.",
+ "datasets": [
+  {
+   "name": "helacytonuc",
+   "tracks": [
+    "secondary",
+    "nuclear",
+    "quality"
+   ],
+   "quality": {
+    "degradations": true
+   },
+   "limit": null
+  },
+  {
+   "name": "bbbc007",
+   "tracks": [
+    "secondary"
+   ]
+  },
+  {
+   "name": "bbbc018",
+   "tracks": [
+    "secondary",
+    "nuclear"
+   ]
+  },
+  {
+   "name": "bbbc020",
+   "tracks": [
+    "secondary"
+   ]
+  },
+  {
+   "name": "tissuenet",
+   "tracks": [
+    "secondary"
+   ]
+  },
+  {
+   "name": "bbbc008",
+   "tracks": [
+    "nuclear"
+   ]
+  },
+  {
+   "name": "bbbc039",
+   "tracks": [
+    "nuclear"
+   ]
+  },
+  {
+   "name": "bbbc038",
+   "tracks": [
+    "nuclear"
+   ]
+  },
+  {
+   "name": "bbbc004",
+   "tracks": [
+    "nuclear"
+   ]
+  },
+  {
+   "name": "bbbc005",
+   "tracks": [
+    "nuclear",
+    "quality"
+   ],
+   "quality": {
+    "condition": "meta_blur_filter_size",
+    "stack": [
+     "group_id"
+    ]
+   }
+  },
+  {
+   "name": "bbbc006",
+   "tracks": [
+    "nuclear",
+    "quality"
+   ],
+   "quality": {
+    "condition": "meta_z_offset_from_published_peak_um",
+    "stack": [
+     "meta_well",
+     "meta_field"
+    ]
+   }
+  }
+ ]
+}

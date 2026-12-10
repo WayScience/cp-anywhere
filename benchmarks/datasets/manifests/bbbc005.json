@@ -1,0 +1,215 @@
+{
+ "dataset": "bbbc005",
+ "version": "v1",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC005",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC0 1.0 (Anne Carpenter waived all rights to the blurred images and ground truth)",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC005_v1_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC005/BBBC005_v1_images.zip",
+    "bytes": 1882973059,
+    "sha256": "9ab5e7e1d544f5b88f43b6fc8c2236ff63a0659c9ba17b850d43f290d80c6815"
+   },
+   {
+    "name": "BBBC005_v1_ground_truth.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC005/BBBC005_v1_ground_truth.zip",
+    "bytes": 12158428,
+    "sha256": "40edbd48e0c28e9adeb000893888c7291b28c788d1093bda7b5999753795a514"
+   },
+   {
+    "name": "BBBC005_results_bray.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC005/BBBC005_results_bray.csv",
+    "bytes": 2450776,
+    "sha256": "095dcd8740f071aa6a8c6b821079157ae45391f9c42b41eefc94d7a761cb441f"
+   }
+  ]
+ },
+ "images": {
+  "count": 9600,
+  "dimensions": "520x696 (HxW), the page says 696 x 520",
+  "dtype": "uint8 TIFF (full set: 9600 fields x 2 stains = 19,200 files); adapter writes float32 in [0,1] = uint8/255",
+  "channels": {
+   "w1": "documented as cell body; pixels show small nucleus-like objects (adapter nuclei_image)",
+   "w2": "documented as nuclei; pixels show large cell-body-like polygons (adapter cell_image)"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "synthetic",
+   "format": "8-bit TIFF 0/255 for the F1 image only (600 layouts x 2 stains = 1200 masks, 12 MB zip); adapter writes ref_nuclei_foreground uint8 0/1 from the w1 mask",
+   "notes": "Binary only: no instance labels. 4-connected components in the subset: C10 9.7, C31 27.7, C57 49.3, C78 65.3, C100 86.7 mean per layout, so a mean of 0.3, 3.3, 7.7, 12.7, 13.3 objects merge (lower bound; derived)."
+  },
+  "cells": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "synthetic",
+   "format": "8-bit TIFF 0/255, w2 stain, F1 image only; adapter writes ref_cell_foreground uint8 0/1",
+   "notes": "Binary whole-cell-body foreground, heavily merged: 4-9 blobs for 100 cells. No cell instances, so ref_cells is not written."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "Not provided; the cell-body mask includes the nucleus region."
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "synthetic",
+   "format": "the nuclei and cell-body masks above",
+   "notes": "Mask exists only for F1; the same SIMCEP layout is reused at all 16 blur levels (correlation 0.998 between F1 and F4 nuclei images), so the F1 mask is applied to blurred images of the same (cells, sample). The blur is not applied to the mask."
+  }
+ },
+ "nucleus_to_cell_relationship": "Measured on the 15 exported layouts: the w1 mask lies 99.94-100 percent inside the w2 mask, and every w2 blob but one holds at least one w1 object. There are no instance links, so nucleus-to-cell assignment is not defined; cell blobs merge many cells.",
+ "alignment": {
+  "checked": true,
+  "method": "Best integer (dy,dx) in +-4 px by stain contrast of the rolled F1 mask against each exported image (240 fields x 2 stains), plus the F1-vs-F4/F48 correlation of the nuclei image for one layout (C57 s21).",
+  "result": "All F1 and all odd-F fields (7,17,23,29,35,39,45): best shift (0,0). Even F (4,10,14,20,26,32,42,48): 0 to -1 px in y and/or x in some fields (72 of 240 fields have a non-zero best shift, all of magnitude 1), consistent with the half-pixel centre offset of an even-size filter (inferred, not confirmed). Layout correlation F1 vs F4 0.998, vs F48 0.921."
+ },
+ "splits": "None defined. Use group = C<count>_s<sample> (one SIMCEP layout shared by all 16 blur levels) as the split unit; splitting by blur level would leak the same cells.",
+ "overlap_with_other_benchmarks": "Object and cell areas were matched to the BBBC006 U2OS averages (page text); no images are shared. Not checked against other benchmarks pixel by pixel.",
+ "cells_without_nuclei": "1 of 192 cell blobs across the 15 exported layouts has no w1 mask pixel inside it (layout C078_s02: 15 blobs, 14 with a nucleus). Computed from the binary masks; blobs hold merged cells, so this does not count cells.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": true,
+   "reason": "16 blur levels with a known in-focus (F1) reference of the same layout; counts also vary. Bray et al. 2011 focus scores and CellProfiler counts are in BBBC005_results_bray.csv (algorithm output, not reference)."
+  },
+  "nuclear_segmentation": {
+   "supported": false,
+   "reason": "No instance labels; only binary masks. Instance F1 unsupported. Counts are known (stated cell count) but 4-connected components undercount by 0.3-13.3 on average in the subset."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Binary nuclei (w1) and cell-body (w2) masks for every layout; applied to blurred images of the same layout."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No reference nucleus instances and no cell instances."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "No cell instance reference (cell masks are merged blobs). Foreground-level scoring of a predicted cell region is possible but is not secondary-object scoring."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation; only a merged whole-cell-body foreground."
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "No cell instance reference."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "Candidate selection is scored on whole-cell candidates and needs an instance whole-cell reference. Nuclear and foreground candidates have no blind score yet.",
+   "detail": "With foreground metrics, blur and count sweeps; no instance metrics."
+  }
+ },
+ "conditions_available": [
+  "cell_count",
+  "blur_filter_size",
+  "samples",
+  "well",
+  "staining",
+  "clustering_probability",
+  "ccd_noise_variance",
+  "blur_sigma",
+  "parsed_from",
+  "ground_truth_available_for",
+  "exported_subset"
+ ],
+ "notes": "Adapter: adapters/bbbc005/build_bbbc005.py. Subset: all 16 blur levels x cell counts {10,31,57,78,100} x samples {1,2,3} = 240 fields, 480 TIFFs (15 layouts x 16 blur levels), ~72 MB npz. The images zip (1.88 GB, over the 1.5 GB budget) is not stored: members are read with HTTP range requests and CRC-32 checked; per-member SHA-256 sums are in manifest.json. The full-archive SHA-256 was computed by streaming 1,882,973,059 bytes without storing them. STAIN NAMING: the page and Bray CSV label w1 = cell body and w2 = nuclei, but w1 holds small objects (about 790-920 px per connected component, 99.9 percent inside w2) and w2 large polygons, so the adapter uses w1 as nuclei (NUCLEUS_STAIN). Confirmed by eye on one field; if upstream intends the reverse, swap the constant. The Bray CellProfiler counts (BBBC005_results_bray.csv, 'Image_Count_DetectedNuclei') track the stated count at F1 (0.95-1.0 of C) and fall to 0.30-0.74 at higher blur; these are algorithm output. Pixel size is not stated.",
+ "conditions_detail": {
+  "cell_count": [
+   1,
+   5,
+   10,
+   14,
+   18,
+   23,
+   27,
+   31,
+   35,
+   40,
+   44,
+   48,
+   53,
+   57,
+   61,
+   66,
+   70,
+   74,
+   78,
+   83,
+   87,
+   91,
+   96,
+   100
+  ],
+  "blur_filter_size": [
+   1,
+   4,
+   7,
+   10,
+   14,
+   17,
+   20,
+   23,
+   26,
+   29,
+   32,
+   35,
+   39,
+   42,
+   45,
+   48
+  ],
+  "samples": "1-25 (layouts)",
+  "well": "plate row A-P = blur level (in order of the 16 filter sizes), column 1-24 = cell count (in order)",
+  "staining": "w1 (nucleus-like) and w2 (cell-body-like) in every field",
+  "clustering_probability": "25 percent (page text, constant)",
+  "ccd_noise_variance": "0.0001 (page text, constant)",
+  "blur_sigma": "0.25 x filter size (inferred from page text whose variable names were stripped)",
+  "parsed_from": "SIMCEPImages_<well>_C<cells>_F<blur>_s<sample>_w<stain>.TIF",
+  "ground_truth_available_for": "F1 only (600 layouts)",
+  "exported_subset": {
+   "blur_filter_size": [
+    1,
+    4,
+    7,
+    10,
+    14,
+    17,
+    20,
+    23,
+    26,
+    29,
+    32,
+    35,
+    39,
+    42,
+    45,
+    48
+   ],
+   "cell_count": [
+    10,
+    31,
+    57,
+    78,
+    100
+   ],
+   "samples": [
+    1,
+    2,
+    3
+   ]
+  }
+ }
+}

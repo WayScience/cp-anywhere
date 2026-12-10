@@ -1,0 +1,484 @@
+{
+ "dataset": "bbbc006",
+ "version": "v1 (BBBC006_v1; image archives dated 2012-05-21, labels 2015-01-14)",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC006",
+ "doi": "10.1038/nmeth.2083 (Ljosa et al., Nature Methods 2012, the BBBC collection paper; BBBC006 has no dataset DOI). Also cited on the page: 10.1177/1087057111420292 (Bray et al., J Biomol Screen).",
+ "license": "CC0 1.0: the page says Anne Carpenter waived all copyright for the images and ground truth and links the CC0 deed. No attribution required; the page recommends citing Ljosa et al. 2012.",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC006_v1_labels.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_labels.zip",
+    "bytes": 10099211,
+    "sha256": "2d3ec4e5a3ec0bb94820c9bcd6f102821862f526df2552ff9065a75b1c5e33ac",
+    "role": "labels",
+    "downloaded_in_full": true
+   },
+   {
+    "name": "BBBC006_v1_counts.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_counts.csv",
+    "bytes": 67379,
+    "sha256": "7fdc4b496cb6558e266d9f1bbc99cda3568d3fc2856c102a98fae315baf89d88",
+    "role": "counts",
+    "downloaded_in_full": true
+   },
+   {
+    "name": "BBBC006_results_bray.csv",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_results_bray.csv",
+    "bytes": 8807005,
+    "sha256": "95dc13b0645d45148ae0c66a3ebae52a76f570b8e96219fdc077c3fa4a6a1590",
+    "role": "published CellProfiler results",
+    "downloaded_in_full": true
+   },
+   {
+    "name": "Batch_data.cppipe",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/Batch_data.cppipe",
+    "bytes": 10784,
+    "sha256": "1a473bc063ab9cba7cedecf7efc7ca79aa182298856f573749872d74b75d1aa2",
+    "role": "CellProfiler pipeline",
+    "downloaded_in_full": true
+   },
+   {
+    "name": "BBBC006_v1_images_z_00.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_00.zip",
+    "bytes": 836753429,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31dfd815-4c091a00a3092\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 0 (ZStep 1), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_01.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_01.zip",
+    "bytes": 838947564,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"320152ec-4c091ac802b5d\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 1 (ZStep 2), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_02.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_02.zip",
+    "bytes": 841062093,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"322196cd-4c091ba2935e9\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 2 (ZStep 3), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_03.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_03.zip",
+    "bytes": 842991110,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"323f0606-4c091c6ff834a\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 3 (ZStep 4), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_04.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_04.zip",
+    "bytes": 844667574,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32589ab6-4c091d412a4cf\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 4 (ZStep 5), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_05.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_05.zip",
+    "bytes": 846121809,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"326ecb51-4c091e1602534\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 5 (ZStep 6), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_06.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_06.zip",
+    "bytes": 847288707,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32809983-4c091ee5d156e\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 6 (ZStep 7), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_07.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_07.zip",
+    "bytes": 848106623,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"328d147f-4c091fc0ac631\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 7 (ZStep 8), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_08.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_08.zip",
+    "bytes": 848535044,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32939e04-4c0920a939b53\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 8 (ZStep 9), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_09.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_09.zip",
+    "bytes": 848600109,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32949c2d-4c0921895a419\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 9 (ZStep 10), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_10.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_10.zip",
+    "bytes": 848232548,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"328f0064-4c092200126ed\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 10 (ZStep 11), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_11.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_11.zip",
+    "bytes": 847505406,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3283e7fe-4c0922f24f04a\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 11 (ZStep 12), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_12.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_12.zip",
+    "bytes": 846402917,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32731565-4c0923e5b2fcb\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 12 (ZStep 13), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_13.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_13.zip",
+    "bytes": 845002067,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"325db553-4c0924e255ff7\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 13 (ZStep 14), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_14.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_14.zip",
+    "bytes": 843305254,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3243d126-4c0925f966dbb\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 14 (ZStep 15), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_15.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_15.zip",
+    "bytes": 841216608,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3223f260-4c0926f9c7548\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 15 (ZStep 16), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_16.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_16.zip",
+    "bytes": 838730060,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31fe014c-4c0927fd75263\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 16 (ZStep 17), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_17.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_17.zip",
+    "bytes": 836036880,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31d4e910-4c0928ead520e\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 17 (ZStep 18), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_18.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_18.zip",
+    "bytes": 833257303,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31aa7f57-4c0929e198f67\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 18 (ZStep 19), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_19.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_19.zip",
+    "bytes": 830604933,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31820685-4c092ac48bb03\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 19 (ZStep 20), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_20.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_20.zip",
+    "bytes": 828833528,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3166fef8-4c092ba8656a5\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 20 (ZStep 21), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_21.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_21.zip",
+    "bytes": 828467904,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31616ac0-4c092c907d483\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 21 (ZStep 22), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_22.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_22.zip",
+    "bytes": 829393431,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"316f8a17-4c092d9137ffd\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 22 (ZStep 23), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_23.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_23.zip",
+    "bytes": 831105881,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3189ab59-4c092e7eb1a2d\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 23 (ZStep 24), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_24.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_24.zip",
+    "bytes": 833064158,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31a78cde-4c092f7c611ed\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 24 (ZStep 25), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_25.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_25.zip",
+    "bytes": 835160956,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31c78b7c-4c09305a2537f\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 25 (ZStep 26), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_26.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_26.zip",
+    "bytes": 837318734,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"31e8784e-4c09314da5d47\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 26 (ZStep 27), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_27.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_27.zip",
+    "bytes": 839283258,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3206723a-4c09323d59cb0\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 27 (ZStep 28), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_28.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_28.zip",
+    "bytes": 840993460,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"32208ab4-4c093323ecc33\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 28 (ZStep 29), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_29.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_29.zip",
+    "bytes": 842387870,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3235d19e-4c0933ff2c276\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 29 (ZStep 30), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_30.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_30.zip",
+    "bytes": 843407825,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"324561d1-4c09351380ce7\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 30 (ZStep 31), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_31.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_31.zip",
+    "bytes": 844085054,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"324fb73e-4c0936300d173\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 31 (ZStep 32), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_32.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_32.zip",
+    "bytes": 844397050,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"325479fa-4c0937597755c\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 32 (ZStep 33), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   },
+   {
+    "name": "BBBC006_v1_images_z_33.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC006/BBBC006_v1_images_z_33.zip",
+    "bytes": 844352967,
+    "sha256": null,
+    "sha256_note": "Whole-archive SHA-256 not computed (28.6 GB total). Pinned by size + ETag \"3253cdc7-4c09386f35192\" and by SHA-256 of each downloaded member in bbbc006_pins.json (16 members per archive).",
+    "downloaded_in_full": false,
+    "role": "plane z_index 33 (ZStep 34), all 768 sites x 2 channels",
+    "pinned_members": "scripts/validation/adapters/bbbc006_pins.json"
+   }
+  ]
+ },
+ "images": {
+  "count": {
+   "full_dataset": 52224,
+   "full_dataset_note": "34 z planes x 768 sites x 2 channels, 16-bit TIFF",
+   "subset_tiffs": 544,
+   "subset_fields": 272,
+   "subset_note": "4 wells (c22,k01,l21,o17) x 2 sites x 34 z planes; 1 npz per site and plane with both channels"
+  },
+  "dimensions": "696 x 520 px (width x height), 2D, per channel (verified on all 544 subset TIFFs)",
+  "dtype": "uint16 on disk (LZW TIFF; observed values reach only about 3,000 to 4,000, so the camera is not using the full 16 bits); exported float32 = raw / 65535, so images are dim (max about 0.05)",
+  "channels": {
+   "w1": "Hoechst 33342 nuclei, 15 ms exposure -> nuclei_image",
+   "w2": "phalloidin (F-actin, whole-cell stain), 1000 ms exposure -> cell_image"
+  },
+  "pixel_size_um": "0.645 (derived from the page: 6.45 um camera pixel x 2x binning / 20x objective; not in the TIFF metadata, where the XResolution tag is a meaningless 72 dpi default)"
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "instance",
+   "provenance": "algorithm",
+   "format": "BBBC006_v1_labels.zip: one 8-bit PNG (520x696) per site (768), label ids are scaled over 1..255 and not consecutive; adapter renumbers them to 1..N as ref_nuclei",
+   "notes": "CellProfiler IdentifyPrimaryObjects (Otsu two-class, weighted variance), not human labels. Only one plane per site. Object count equals the published CellProfiler nuclei count at archive z_16 for 758 of 768 sites, so the labels are for z_16 (as the page says). 9 sites have a blank label image (g12 s1,s2; h21 s1,s2; i18 s1; o20 s1,s2; p22 s1,s2) and a01_s2 has 14 labels vs 21 published. None of these are in the subset. Valid only for z_16: the adapter writes ref_nuclei only on z16 fields (8 of 272)."
+  },
+  "cells": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No whole-cell annotation exists. The phalloidin channel is images only."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No cytoplasm annotation exists."
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "derived",
+   "format": "label image > 0 (the page says to threshold the labels at > 0)",
+   "notes": "Nuclear foreground only, derived from the algorithmic nuclei labels at z_16. It is not a cell or cytoplasm foreground. Not exported as a separate key; use ref_nuclei > 0."
+  }
+ },
+ "nucleus_to_cell_relationship": "None defined. Hoechst nuclei labels exist; no cell or cytoplasm objects exist, so there is no nucleus-to-cell link. Phalloidin stains the whole cell, but no reference ties a cell to a nucleus.",
+ "alignment": {
+  "checked": true,
+  "method": "alignment_check.py: numpy Otsu mask of nuclei_image vs ref_nuclei > 0 at z_16 for the 8 subset stacks, then a +-8 px integer shift search; also Dice vs z plane.",
+  "result": "Labels sit on the z_16 Hoechst image with Dice 0.86 to 0.90 (8 stacks); best shift is (0,0) px for 7 stacks and (0,-1) for c22-s1, so labels and images share a pixel grid. Dice is not a plane detector: it peaked at planes 11-12 and stays 0.85-0.93 across planes (Otsu mask area changes with blur), so the label plane was identified from object counts, not Dice. Hoechst-to-phalloidin registration was NOT checked (phase correlation gave inconsistent shifts and was discarded)."
+ },
+ "splits": "No official train/val/test split. Every image in a well/site is a different z plane of the same cells, so split by well (group = well id; the manifest sets group = well). Never put planes of one well in different splits.",
+ "overlap_with_other_benchmarks": "By provenance none with BBBC007, BBBC020, HeLaCytoNuc or TissueNet (different cell lines and acquisitions). Not checked pixel-wise. BBBC006 shares the BBBC collection and the Broad/Carpenter lab with BBBC007 and BBBC020.",
+ "cells_without_nuclei": "Unknown. No cell annotations exist, so the count cannot be computed.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": true,
+   "reason": "Every image has a known stage position (2.0 um steps, 34 planes, 66 um span, published ZPosition). Project measurements track defocus; see focus_check.json. The nominal z=16 is not the sharpest plane (published FocusScore peaks mostly at z index 18-22, mode 20), so correlate with distance to each stack peak, not |z-16|."
+  },
+  "nuclear_segmentation": {
+   "supported": true,
+   "reason": "Only at z_16 (8 of 272 subset fields, 758 of 768 sites in the full set) and the reference is CellProfiler Otsu output, not human labels. Agreement with it measures similarity to that algorithm. Defocused planes have no labels."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "ref_nuclei > 0 gives nuclear foreground at z_16 only; algorithmic, and it is not cell foreground."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No cell or cytoplasm reference to score against."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "No cell or cytoplasm reference to score against."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation."
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "No whole-cell reference; nuclei references are z_16 only and algorithmic."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "No whole-cell reference to rank candidates, and the only reference is CellProfiler Otsu, which would favour Otsu-like candidates."
+  }
+ },
+ "conditions_available": "z focus offset (34 planes, 2.0 um apart; nominal offset (z-16)*2 um from -32 to +34 um, plus the measured stage position and distance to each stack's published FocusScore peak); well (384 in the full set, 4 in the subset); site (2); channel (Hoechst, phalloidin). Nucleus density varies 1 to 176 per field in the full set. One plate, one cell line, no treatments. z direction (up/down) is not recorded, so use |offset|.",
+ "notes": [
+  "SUBSET: wells c22,k01,l21,o17 x sites 1,2 x all 34 planes = 272 fields, 544 TIFFs, 324 MB fetched with HTTP Range requests (no full archive downloaded). Wells chosen by select_wells(): both sites >=20 nuclei, sorted by mean published count, 10/35/60/85th percentile positions (mean counts 75.5, 103.5, 118.5, 133).",
+  "WHY RANGE REQUESTS: each of the 34 image archives is 0.79-0.84 GB (one per z plane); two full archives would be a two-plane series. Archive bytes and ETag are pinned; per-member SHA-256 in bbbc006_pins.json; whole-archive SHA-256 was not computed.",
+  "PAGE ERRORS found: the page says 32 z steps; there are 34 (z_00..z_33, ZStep 1..34, archive z_NN = ZStep NN+1, verified through filenames in BBBC006_results_bray.csv). The page lists BBBC006_v1_counts.zip; the real file is BBBC006_v1_counts.csv (the .zip is 404). BBBC006_v1_counts.csv describes archive z_18, not z_16: its filenames all lie in z_18 and its counts equal the published count at z_18 for 768 of 768 sites; the labels match z_16 (758 of 768). The counts and labels therefore disagree for most sites (247 of 768 equal, mean abs difference 2, max 126).",
+  "FOCUS LOCATION: the 2.0 um step is the measured mean (std 0.09). Stack span 66 um. Published FocusScore peak is at z index 20 (379 stacks), 19 (231), 21 (87) of 768; in the subset 20-22. So the sharpest plane is about 8 um beyond the nominal z_16 (8-12 um in the subset). The page also calls z 11-23 in focus; that was not tested.",
+  "CHECKED FOCUS RESULT (n=272 fields, 8 stacks; per-measurement table in focus_check.json): project assess_image reproduces the 2012 CellProfiler FocusScore, PowerLogLogSlope and Correlation_{2..80} on the same images with Spearman >= 0.999998 (max abs diff <= 9e-6). Best separators vs |distance to published peak| (pooled Spearman): nuclei LocalFocusScore_2 -0.96, Correlation_10 +0.95, LocalFocusScore_5 -0.94, Correlation_5 +0.93, Correlation_20 +0.92, PowerLogLogSlope -0.90, LocalFocusScore_10 -0.90, FocusScore -0.82 (strictly monotonic both sides of the peak in all 8 stacks). Phalloidin: LocalFocusScore_2 -0.94, LocalFocusScore_5 -0.89, PowerLogLogSlope -0.85, Correlation_10 +0.83. Weak or non-separating: PercentMinimal (-0.10/+0.01), nuclei Intensity_Background/P01 (+0.26), phalloidin Intensity_FractionNearZero (-0.04) and Intensity_Median (+0.14), phalloidin FocusScore (-0.38), large-scale LocalFocusScore_40/80 and Correlation_80. The peak reference is itself a published FocusScore, so FocusScore rows are partly circular; pooled rho against the nominal |z-16| is lower (e.g. nuclei FocusScore -0.55) because z_16 is not the sharpest plane.",
+  "ADAPTER: build_bbbc006.py (fetch(), build_bbbc006(archives,out)->manifest). npz keys nuclei_image, cell_image (float32, raw/65535, no per-image rescale); ref_nuclei (int32) only on z16 fields; reproducible: two builds gave identical array hashes. TIFFs are LZW 16-bit: tifffile needs imagecodecs (absent), so the adapter reads them with Pillow.",
+  "Pixel size and the interpretation of \"z=16\" are from the page text, not from file metadata."
+ ]
+}

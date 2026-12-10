@@ -1,0 +1,179 @@
+{
+ "dataset": "bbbc004",
+ "version": "v1",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC004",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC BY-NC-SA 3.0 Unported (Pekka Ruusuvuori): non-commercial, share-alike. Do not redistribute derived arrays.",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC004_v1_000_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_000_images.zip",
+    "bytes": 13034200,
+    "sha256": "9156756acddba4888f2bfa7097fe1fc5286bc84f7ad9dcf2b7cde6024856aec7"
+   },
+   {
+    "name": "BBBC004_v1_000_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_000_foreground.zip",
+    "bytes": 479591,
+    "sha256": "cdc55860766a4bbe2c8af0d267f51bace9dc14d73bf39cf1419741b06c872d32"
+   },
+   {
+    "name": "BBBC004_v1_015_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_015_images.zip",
+    "bytes": 12871058,
+    "sha256": "55ca377601025da5811ebf9b71500f38b83017f015a21ee015b86a6acf43d3b5"
+   },
+   {
+    "name": "BBBC004_v1_015_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_015_foreground.zip",
+    "bytes": 449750,
+    "sha256": "a7f14154e3e49b3bc3ca21e0f65835376d11947de01d64d8df1bb23deea8d45a"
+   },
+   {
+    "name": "BBBC004_v1_030_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_030_images.zip",
+    "bytes": 12938287,
+    "sha256": "d1a337ac0aab071bfbd657da8892c9d29b1948a746990c631a5090cc01c04154"
+   },
+   {
+    "name": "BBBC004_v1_030_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_030_foreground.zip",
+    "bytes": 442780,
+    "sha256": "67c2414432c572f02cff713d063be5753f2a01f640bfaebb11692c0238fc6463"
+   },
+   {
+    "name": "BBBC004_v1_045_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_045_images.zip",
+    "bytes": 12813319,
+    "sha256": "b07cfe9073801bce8e06a264d51327d757643c786f96a87126933dac45759bb1"
+   },
+   {
+    "name": "BBBC004_v1_045_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_045_foreground.zip",
+    "bytes": 430717,
+    "sha256": "78d07d3fba3f3224e2575924a592c3734ddcc4dc38e69941f328e3e2ce2d8199"
+   },
+   {
+    "name": "BBBC004_v1_060_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_060_images.zip",
+    "bytes": 12651758,
+    "sha256": "77b61446790bb3b872c9915ca2db59f3b2bc295f8efd58ff040836216a1dce4a"
+   },
+   {
+    "name": "BBBC004_v1_060_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC004/BBBC004_v1_060_foreground.zip",
+    "bytes": 410256,
+    "sha256": "3388dd9d83e2739ab2776a36fb535cd3a775962cf6077c1a6bc01671bbe33704"
+   }
+  ]
+ },
+ "images": {
+  "count": 100,
+  "dimensions": "950x950 (HxW)",
+  "dtype": "uint8 (stored); adapter writes float32 in [0,1] = uint8/255",
+  "channels": {
+   "stain": "single grayscale SIMCEP stain; the page does not say nuclear vs cell body, so it is used as the object image (nuclei_image)"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No instance labels. 300 objects per image are stated for counting only; overlapping objects share one connected region."
+  },
+  "cells": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No whole-cell image or annotation."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "None."
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "synthetic",
+   "format": "RGB TIFF 950x950x3, values 0/(0,0,255): the mask is in the BLUE channel only (R=G=0). Adapter writes uint8 0/1 as ref_nuclei_foreground.",
+   "notes": "Rendered by SIMCEP, no human labels. Stated count: exactly 300 objects per image (page text)."
+  }
+ },
+ "nucleus_to_cell_relationship": "Not applicable: single stain, no cell annotation.",
+ "alignment": {
+  "checked": true,
+  "method": "Best integer (dy,dx) in +-4 px by stain contrast (mean image under mask minus mean outside), np.roll of the mask, all 100 fields; plus check that image N is best explained by mask N among the 20 masks of its subset (image 1 only, all 5 subsets).",
+  "result": "All 100 fields best shift (0,0). Mean contrast 128.0-131.5 gray levels per subset (stain is brighter under the mask). Image 1 matched mask 1 in all 5 subsets."
+ },
+ "splits": "None defined. Five subsets of 20 images by overlap probability; use the subset as the group (adapter group = overlap_<code>) so a condition is held out whole.",
+ "overlap_with_other_benchmarks": "Generated with the SIMCEP simulator (same simulator as BBBC005, different parameters). No image overlap was checked against other benchmarks.",
+ "cells_without_nuclei": "Not applicable (no cell annotation).",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No blur or noise variable; only clustering varies. Can serve as a crowding sweep, not as an image-quality set."
+  },
+  "nuclear_segmentation": {
+   "supported": false,
+   "reason": "No instance labels: overlapping objects cannot be separated by connectivity. 4-connected components of the masks: mean 294.6 (0.00), 231.3 (0.15), 220.0 (0.30), 202.1 (0.45), 176.8 (0.60) vs 300 stated, so at least 5.4, 68.7, 80.0, 97.9, 123.2 objects per image are merged or missing. Instance F1 unsupported."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "Binary foreground mask for all 100 images (Dice/IoU/pixel metrics)."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No reference nuclei and no cell image."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "No cell image or cell annotation."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm or cell annotation."
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "No whole-cell reference."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "Candidate selection is scored on whole-cell candidates and needs an instance whole-cell reference. Nuclear and foreground candidates have no blind score yet.",
+   "detail": "Only with foreground metrics and count error against the stated 300; no instance metrics. Counting is a stated ground truth, but a prediction that splits merged objects is scored against 300, not against a labelled split."
+  }
+ },
+ "conditions_available": [
+  "overlap_probability",
+  "images_per_condition",
+  "objects_per_image_stated",
+  "parsed_from",
+  "blur",
+  "staining"
+ ],
+ "notes": "Adapter: adapters/bbbc004/build_bbbc004.py (100 fields, all of the set, ~78 MB npz, ~135 MB archives). Even at overlap 0 only 294.6 of 300 objects appear as separate components on average, so the stated count is not recoverable by connectivity at any level. Component counts in the manifest are derived (not references). The TUT SIMCEP benchmark page linked from BBBC004 (cs.tut.fi/sgn/csb/simcep/benchmark) returned HTTP 404 on 2026-12-10, so no richer ground truth (e.g. per-object labels) was found; it may exist but could not be checked. Pixel size is not stated.",
+ "conditions_detail": {
+  "overlap_probability": [
+   0.0,
+   0.15,
+   0.3,
+   0.45,
+   0.6
+  ],
+  "images_per_condition": 20,
+  "objects_per_image_stated": 300,
+  "parsed_from": "zip name BBBC004_v1_<000|015|030|045|060>_images.zip and folder synthetic_<code>_images; image index from <N>GRAY.tif / foreground <N>.tif (N=1-20)",
+  "blur": "none",
+  "staining": "single stain"
+ }
+}

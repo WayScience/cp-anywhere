@@ -1,0 +1,121 @@
+{
+ "dataset": "bbbc008",
+ "version": "v1 (BBBC008_v1)",
+ "source_url": "https://bbbc.broadinstitute.org/BBBC008",
+ "doi": "10.1038/nmeth.2083",
+ "license": "CC BY-NC-SA 3.0 Unported (David Root, Anne Carpenter); non-commercial, share-alike, attribution",
+ "access": {
+  "downloadable": true,
+  "requires_login": false,
+  "archives": [
+   {
+    "name": "BBBC008_v1_images.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC008/BBBC008_v1_images.zip",
+    "bytes": 7918852,
+    "sha256": "ff49adf65f57078c9d62e6fd2ffede7290f749fd63cfb543864da49d5bacd91d"
+   },
+   {
+    "name": "BBBC008_v1_foreground.zip",
+    "url": "https://data.broadinstitute.org/bbbc/BBBC008/BBBC008_v1_foreground.zip",
+    "bytes": 484995,
+    "sha256": "a40a7d416f8d6ebec39c4d0f68432423984fbd5b4ba20ac48be9bbe48f9da886"
+   }
+  ]
+ },
+ "images": {
+  "count": 12,
+  "dimensions": [
+   512,
+   512
+  ],
+  "dtype": "uint8 (TIFF); baseline ~8; Hoechst max 251-255; phalloidin max 100-255 (dim)",
+  "channels": {
+   "channel1": "Hoechst (nuclei) -> nuclei_image",
+   "channel3": "phalloidin (cell body) -> cell_image",
+   "channel2": "pH3, left out by the authors"
+  },
+  "pixel_size_um": null
+ },
+ "annotations": {
+  "nuclei": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "algorithm",
+   "format": "1-bit TIFF MINISWHITE (channel1 masks) -> ref_nuclei_foreground uint8 0/1",
+   "notes": "Nuclear foreground only. Authors: thresholded first, then cleaned up by hand (algorithm + human edit; pure-human provenance not claimed). Foreground fraction 0.024-0.111. Touching nuclei are merged; no instances. 4-connected components number 45-305 per field with 0-8 components under 20 px, so components are NOT an instance reference and none are written."
+  },
+  "cells": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "No cell instances. Only the binary cell-body foreground exists (see foreground)."
+  },
+  "cytoplasm": {
+   "present": false,
+   "kind": "none",
+   "provenance": "none",
+   "format": "none",
+   "notes": "None. Cell foreground minus nuclear foreground would be a derived mask, not annotated."
+  },
+  "foreground": {
+   "present": true,
+   "kind": "binary",
+   "provenance": "algorithm",
+   "format": "1-bit TIFF MINISWHITE (channel3 masks) -> ref_cell_foreground uint8 0/1 (cell body)",
+   "notes": "Cell-body foreground from the phalloidin channel, thresholded then hand cleaned. Foreground fraction 0.091-0.418. DEFECT: masks are photometric MINISWHITE, so tifffile/numpy read them inverted (foreground 5-40% appears as 60-95%); adapter inverts and asserts agreement with PIL."
+  }
+ },
+ "nucleus_to_cell_relationship": "No instance pairing is possible. Measured: 98.5-100% of nuclear-foreground pixels lie inside the cell-foreground mask (mean ~99.5%); cell foreground is 9-42% of the field and 71-85% of it is outside the nuclear mask.",
+ "alignment": {
+  "checked": true,
+  "method": "integer shift search +-4 px maximising mean(image in mask) - mean(image outside) for each mask against its own channel",
+  "result": "Best shift (0,0) in all 12 fields for both masks (Hoechst contrast 32-82 gray levels; phalloidin contrast 6.6-14 gray levels, weak because the phalloidin signal is dim)."
+ },
+ "splits": "None published. 12 fields from 2 wells (A24: 6, L15: 6); groups are wells.",
+ "overlap_with_other_benchmarks": "Not in the Cellpose cyto training set (it lists BBBC020 and BBBC007v1 for BBBC). Not visible in the DSB2018/BBBC038 source table rows retrieved (bbbc002, bbbc018, bbbc022 appear; the retrieved table was truncated so absence is NOT fully verified). Same cell line as BBBC018 and BBBC001/BBBC017, different images.",
+ "cells_without_nuclei": "Not assessable: no cell instances. Cell foreground that has no nuclear foreground inside could be measured per connected component, but components are large multi-cell clusters, so it says nothing about single cells.",
+ "supported_tasks": {
+  "image_quality": {
+   "supported": false,
+   "reason": "No known focus, saturation or illumination condition to validate measurements against.",
+   "detail": "12 fields, 2 wells with clearly different intensity (mean Hoechst inside the nuclear mask 0.31-0.36 in A24 vs 0.17-0.21 in L15); no focus/quality labels; tiny sample."
+  },
+  "nuclear_segmentation": {
+   "supported": false,
+   "reason": "Only a binary nuclear mask; touching nuclei merged, no instances. Pixel-level Dice/IoU against ref_nuclei_foreground is possible (see foreground_segmentation); no instance AP/F1/count metrics."
+  },
+  "foreground_segmentation": {
+   "supported": true,
+   "reason": "ref_cell_foreground (cell body) and ref_nuclei_foreground, both binary, aligned, thresholded + hand cleaned (not fully independent of thresholding)."
+  },
+  "secondary_with_reference_nuclei": {
+   "supported": false,
+   "reason": "No reference nucleus instances and no cell instances; at most the union of secondary objects could be compared to ref_cell_foreground."
+  },
+  "secondary_with_predicted_nuclei": {
+   "supported": false,
+   "reason": "No cell instances to score against; only union-mask overlap with ref_cell_foreground is possible."
+  },
+  "cytoplasm_segmentation": {
+   "supported": false,
+   "reason": "No cytoplasm annotation."
+  },
+  "end_to_end": {
+   "supported": false,
+   "reason": "No instance annotation; counts or per-object matching cannot be scored."
+  },
+  "candidate_selection": {
+   "supported": false,
+   "reason": "Candidate selection is scored on whole-cell candidates and needs an instance whole-cell reference. Nuclear and foreground candidates have no blind score yet.",
+   "detail": "Only at pixel-level foreground agreement (Dice/IoU on ref_cell_foreground / ref_nuclei_foreground), not per-object."
+  }
+ },
+ "conditions_available": [
+  "well (A24, L15)",
+  "slice (1-6; the original file name token, probably the site within the well; not verified as z)",
+  "plate id (AS_09125_050116000001)",
+  "group (=well)"
+ ],
+ "notes": "BBBC008 page says 12 images; the archive has 24 images (2 channels x 12) and 24 masks. The images zip also ships illumination-correction functions (illum_corr_fn/*.mat); whether the TIFFs are already corrected is not stated and was not checked. Page text \"foreground masks\" are produced for both channels, not only one. No pixel size is published. Images are 8-bit with a baseline near 8: scaled by /255 like the other adapters."
+}
