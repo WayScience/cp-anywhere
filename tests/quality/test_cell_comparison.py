@@ -68,7 +68,7 @@ def test_every_method_and_log_choice_is_a_candidate_and_the_baseline_leads(
     assert len(labels) == _CANDIDATES
     assert len(set(labels)) == len(labels)
     assert comparison.candidates[0].is_baseline
-    assert comparison.candidates[0].label == "propagation"
+    assert comparison.candidates[0].label == "propagation, log"
     assert "watershed_gradient, log" in labels
     assert "watershed_gradient" in labels
 
@@ -131,7 +131,7 @@ def test_the_recommendation_never_switches_the_baseline_on_its_own(
     assert "touching" in text
     assert "<html" not in text.lower()
     assert json.dumps(comparison.to_dict(), allow_nan=False)
-    assert comparison.to_dict()["candidates"][0]["label"] == "propagation"
+    assert comparison.to_dict()["candidates"][0]["label"] == "propagation, log"
 
 
 def test_extra_settings_join_the_grid_after_the_methods(data: _Data) -> None:
@@ -144,7 +144,7 @@ def test_extra_settings_join_the_grid_after_the_methods(data: _Data) -> None:
     assert labels[-2:] == ["setting 1", "setting 2"]
     assert len(labels) == _CANDIDATES + len(extra)
     assert comparison.candidates[-2].parameters == extra[0]
-    assert comparison.candidates[0].label == "propagation"
+    assert comparison.candidates[0].label == "propagation, log"
 
 
 def test_known_nuclei_are_used_as_given_and_never_segmented(
@@ -229,7 +229,7 @@ def test_a_search_result_compares_from_its_own_starting_point(data: _Data) -> No
     )
     comparison = result.compare_cell_methods(images)
     assert len(comparison.candidates) == _ALL_CANDIDATES
-    assert comparison.candidates[0].label == "propagation"
+    assert comparison.candidates[0].label == "propagation, log"
     assert comparison.candidates[0].is_baseline
 
 

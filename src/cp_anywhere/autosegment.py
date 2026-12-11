@@ -423,7 +423,12 @@ def _compartment_stats(labels: np.ndarray) -> dict[str, float]:
 
 @dataclass(frozen=True)
 class ClassicalPipeline:
-    """CellProfiler-compatible Nuclei -> Cells -> Cytoplasm, one named pipeline."""
+    """CellProfiler-compatible Nuclei -> Cells -> Cytoplasm, one named pipeline.
+
+    The whole-cell step runs with the log transform by default
+    (``cells_log_transform=True``). CellProfiler's own setting is ``False``; pass
+    it in ``overrides`` to get that back.
+    """
 
     name: str = "classical"
     overrides: Mapping[str, Parameter] = field(default_factory=dict)
@@ -442,7 +447,7 @@ class ClassicalPipeline:
             "nuclei_unclump_method": "shape",
             "nuclei_watershed_method": "shape",
             "cells_method": "propagation",
-            "cells_log_transform": False,
+            "cells_log_transform": True,
             "nuclei_threshold_correction_factor": 1.0,
             "nuclei_threshold_range_min": 0.0,
             "nuclei_min_diameter": 10.0,
@@ -1884,7 +1889,7 @@ class AutoSegmentResult:
 
         The nuclei and the other cell settings come from the selected
         configuration. The baseline is where the search started: the seed
-        pipeline's method, or ``propagation`` without the log transform.
+        pipeline's method, or ``propagation`` with the log transform.
         See :func:`compare_cell_methods`.
         """
         if self.selected_pipeline_name not in _CLASSICAL_NAMES:
@@ -1902,7 +1907,10 @@ class AutoSegmentResult:
                 bool(self.cppipe.secondary.get("log_transform", False)),
             )
             if self.cppipe is not None
-            else ("propagation", False)
+            else (
+                str(pipeline.defaults()["cells_method"]),
+                bool(pipeline.defaults()["cells_log_transform"]),
+            )
         )
         return compare_cell_methods(
             pipeline,

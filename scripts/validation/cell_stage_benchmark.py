@@ -40,6 +40,8 @@ from cp_anywhere.segment import SegmentationResult, estimate_object_size_um
 from cp_anywhere.segmentation_metrics import foreground_dice, instance_f1
 
 METHODS = ("propagation", "watershed_gradient", "watershed_image", "distance_n")
+# CellProfiler's own setting, and the AutoSegment default before the whole-cell
+# log transform became the default. Kept fixed so past results stay comparable.
 BASELINE = ("propagation", False)
 BOOTSTRAPS = 2000
 SEED = 0

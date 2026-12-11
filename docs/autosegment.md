@@ -222,6 +222,25 @@ AutoSegment option are untouched; puncta and tissue-region targets,
 brightfield/H&E stains, and fully parameterized plans raise
 `NotImplementedError` naming the gap instead of guessing.
 
+## The whole-cell log transform is on by default
+
+The classical pipelines now run the whole-cell step with the log transform
+(`cells_log_transform=True`). Before, the default was `False`, which is
+CellProfiler's own setting. On every dataset with human whole-cell outlines
+that I scored, the log transform raised F1 by 0.09 to 0.21 (see the benchmark
+below). TissueNet was a tie, with every method below 0.08.
+
+The default is a choice about AutoSegment's own runs. It does not change an
+imported pipeline: when you seed AutoSegment from a `.cppipe` file, the
+file's own `log_transform` value is kept. To get the old default back, pass
+`cells_log_transform=False` in the overrides:
+
+```python
+pipeline = autosegment.ClassicalPipeline(overrides={"cells_log_transform": False})
+```
+
+Python, Rust and WASM share this default, and the shared checks run it.
+
 ## Uneven nuclear staining
 
 Pass `pipelines=["classical", "classical_staining"]` to compare the two
@@ -752,7 +771,8 @@ fields (`scripts/validation/cell_stage_benchmark.py`):
 | End to end, best candidate (`propagation, log`)                   | 0.732 (0.715-0.748) |                               0.812 |
 
 - The log transform adds about 0.09 F1 to every method, more than the choice
-  of method does. The baseline is `propagation` without it.
+  of method does. In these tables, "baseline" is `propagation` without it,
+  which was the default when they were made. It is now `propagation, log`.
 - With the manual nuclei, no candidate reaches CellProfiler's own result. A cap
   also applies: no method that grows cells from nuclei can find the 13
   percent of cells that have none. Scored only on cells that have a nucleus,

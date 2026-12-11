@@ -64,6 +64,22 @@ def test_config_block_matches_save(mode: str, tmp_path: Path) -> None:
     assert actual == write_text(expected.save, tmp_path)
 
 
+@pytest.mark.parametrize("mode", SEEDED)
+def test_a_seeded_pipeline_keeps_its_own_log_transform_without_an_override(
+    mode: str,
+) -> None:
+    # The classical default turns the whole-cell log transform on. A seed
+    # pipeline's own value must not be replaced by that default.
+    _, expected = case(mode)
+    seed = expected.cppipe
+    assert seed is not None
+    pipeline = autosegment.ClassicalPipeline(cppipe=seed)
+    assert pipeline.parameters() == {}
+    _, secondary = pipeline.seeded_settings()
+    assert secondary["log_transform"] is seed.secondary["log_transform"]
+    assert secondary["log_transform"] is False
+
+
 def test_export_needs_a_seeded_selection() -> None:
     request, _ = case("unsized")
     selection = autosegment.auto_classical(request)["configuration"]

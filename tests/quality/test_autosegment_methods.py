@@ -129,3 +129,16 @@ def test_size_off_with_calibration_warns() -> None:
             object_size="off",
             trials=1,
         )
+
+
+def test_the_classical_default_switches_the_log_transform_on_for_cells() -> None:
+    # HeLaCytoNuc, BBBC018, BBBC007 and BBBC020 all scored higher with it on.
+    assert autosegment.ClassicalPipeline().defaults()["cells_log_transform"] is True
+    assert autosegment.ClassicalPipeline().parameters()["cells_log_transform"] is True
+    staining = autosegment.StainingAwarePipeline()
+    assert staining.defaults()["cells_log_transform"] is True
+
+
+def test_an_override_still_turns_the_log_transform_off() -> None:
+    pipeline = autosegment.ClassicalPipeline(overrides={"cells_log_transform": False})
+    assert pipeline.parameters()["cells_log_transform"] is False

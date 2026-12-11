@@ -117,7 +117,7 @@ pub(super) fn defaults() -> Parameters {
         ("cells_method", text("propagation")),
         (
             "cells_log_transform",
-            ParameterValue::Categorical(Choice::Flag(false)),
+            ParameterValue::Categorical(Choice::Flag(true)),
         ),
         ("nuclei_threshold_correction_factor", N(1.0)),
         ("nuclei_threshold_range_min", N(0.0)),
@@ -546,4 +546,30 @@ pub(super) fn seeded_cells(
     parameters: &Parameters,
 ) -> Result<CellCandidate, String> {
     seeded_cells_candidate(&seeded_settings(seed, parameters)?.1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_cell_log_transform_is_on_by_default_and_can_be_turned_off() {
+        for name in [PipelineName::Classical, PipelineName::ClassicalStaining] {
+            let flag = |parameters: &Parameters| {
+                matches!(
+                    parameters.get("cells_log_transform"),
+                    Some(ParameterValue::Categorical(Choice::Flag(true)))
+                )
+            };
+            assert!(flag(&defaults_for(name)));
+            assert!(flag(
+                &normalize_parameters(name, &Parameters::new()).unwrap()
+            ));
+            let off = BTreeMap::from([(
+                "cells_log_transform".to_owned(),
+                ParameterValue::Categorical(Choice::Flag(false)),
+            )]);
+            assert!(!flag(&normalize_parameters(name, &off).unwrap()));
+        }
+    }
 }
