@@ -825,7 +825,12 @@
 <a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">ClassicalPipeline</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;CellProfiler-compatible Nuclei -&gt; Cells -&gt; Cytoplasm, one named pipeline.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;CellProfiler-compatible Nuclei -&gt; Cells -&gt; Cytoplasm, one named pipeline.</span>
+
+<span class="sd">    The whole-cell step runs with the log transform by default</span>
+<span class="sd">    (``cells_log_transform=True``). CellProfiler&#39;s own setting is ``False``; pass</span>
+<span class="sd">    it in ``overrides`` to get that back.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;classical&quot;</span>
     <span class="n">overrides</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Parameter</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
@@ -844,7 +849,7 @@
             <span class="s2">&quot;nuclei_unclump_method&quot;</span><span class="p">:</span> <span class="s2">&quot;shape&quot;</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_watershed_method&quot;</span><span class="p">:</span> <span class="s2">&quot;shape&quot;</span><span class="p">,</span>
             <span class="s2">&quot;cells_method&quot;</span><span class="p">:</span> <span class="s2">&quot;propagation&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">&quot;cells_log_transform&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_threshold_correction_factor&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_threshold_range_min&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
             <span class="s2">&quot;nuclei_min_diameter&quot;</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span>
@@ -2327,7 +2332,7 @@
 
 <span class="sd">        The nuclei and the other cell settings come from the selected</span>
 <span class="sd">        configuration. The baseline is where the search started: the seed</span>
-<span class="sd">        pipeline&#39;s method, or ``propagation`` without the log transform.</span>
+<span class="sd">        pipeline&#39;s method, or ``propagation`` with the log transform.</span>
 <span class="sd">        See :func:`compare_cell_methods`.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">selected_pipeline_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_CLASSICAL_NAMES</span><span class="p">:</span>
@@ -2345,7 +2350,10 @@
                 <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span><span class="o">.</span><span class="n">secondary</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;log_transform&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)),</span>
             <span class="p">)</span>
             <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cppipe</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-            <span class="k">else</span> <span class="p">(</span><span class="s2">&quot;propagation&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+            <span class="k">else</span> <span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">defaults</span><span class="p">()[</span><span class="s2">&quot;cells_method&quot;</span><span class="p">]),</span>
+                <span class="nb">bool</span><span class="p">(</span><span class="n">pipeline</span><span class="o">.</span><span class="n">defaults</span><span class="p">()[</span><span class="s2">&quot;cells_log_transform&quot;</span><span class="p">]),</span>
+            <span class="p">)</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">compare_cell_methods</span><span class="p">(</span>
             <span class="n">pipeline</span><span class="p">,</span>

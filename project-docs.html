@@ -3623,6 +3623,22 @@ AutoSegment option are untouched; puncta and tissue-region targets,
 brightfield/H&amp;E stains, and fully parameterized plans raise
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> naming the gap instead of guessing.</p>
 </section>
+<section id="the-whole-cell-log-transform-is-on-by-default">
+<h2>The whole-cell log transform is on by default<a class="headerlink" href="#the-whole-cell-log-transform-is-on-by-default" title="Link to this heading">#</a></h2>
+<p>The classical pipelines now run the whole-cell step with the log transform
+(<code class="docutils literal notranslate"><span class="pre">cells_log_transform=True</span></code>). Before, the default was <code class="docutils literal notranslate"><span class="pre">False</span></code>, which is
+CellProfiler’s own setting. On every dataset with human whole-cell outlines
+that I scored, the log transform raised F1 by 0.09 to 0.21 (see the benchmark
+below). TissueNet was a tie, with every method below 0.08.</p>
+<p>The default is a choice about AutoSegment’s own runs. It does not change an
+imported pipeline: when you seed AutoSegment from a <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> file, the
+file’s own <code class="docutils literal notranslate"><span class="pre">log_transform</span></code> value is kept. To get the old default back, pass
+<code class="docutils literal notranslate"><span class="pre">cells_log_transform=False</span></code> in the overrides:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pipeline</span> <span class="o">=</span> <span class="n">autosegment</span><span class="o">.</span><span class="n">ClassicalPipeline</span><span class="p">(</span><span class="n">overrides</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;cells_log_transform&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">})</span>
+</pre></div>
+</div>
+<p>Python, Rust and WASM share this default, and the shared checks run it.</p>
+</section>
 <section id="uneven-nuclear-staining">
 <h2>Uneven nuclear staining<a class="headerlink" href="#uneven-nuclear-staining" title="Link to this heading">#</a></h2>
 <p>Pass <code class="docutils literal notranslate"><span class="pre">pipelines=[&quot;classical&quot;,</span> <span class="pre">&quot;classical_staining&quot;]</span></code> to compare the two
@@ -4185,7 +4201,8 @@ fields (<code class="docutils literal notranslate"><span class="pre">scripts/val
 </div>
 <ul class="simple">
 <li><p>The log transform adds about 0.09 F1 to every method, more than the choice
-of method does. The baseline is <code class="docutils literal notranslate"><span class="pre">propagation</span></code> without it.</p></li>
+of method does. In these tables, “baseline” is <code class="docutils literal notranslate"><span class="pre">propagation</span></code> without it,
+which was the default when they were made. It is now <code class="docutils literal notranslate"><span class="pre">propagation,</span> <span class="pre">log</span></code>.</p></li>
 <li><p>With the manual nuclei, no candidate reaches CellProfiler’s own result. A cap
 also applies: no method that grows cells from nuclei can find the 13
 percent of cells that have none. Scored only on cells that have a nucleus,
