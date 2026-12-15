@@ -13,7 +13,7 @@ name = "cp_anywhere_wasm"
 crate-type = ["cdylib"]
 
 [dependencies]
-cp-anywhere = { path = "../cp_anywhere" }
+cp-anywhere = { path = "../cp_anywhere", features = ["object-export"] }
 # Pinned to match the installed wasm-bindgen CLI (0.2.130) used by wasm-pack;
 # the glue code generator and this crate's version must match exactly.
 wasm-bindgen = "=0.2.130"

@@ -164,6 +164,58 @@ browser (see `docs/browser-integration.md`) -- this is the shape a
 browser-based consumer needing **both** segmentation and feature
 extraction from cp-anywhere would use, not a theoretical API surface.
 
+## Object crops as table bytes
+
+`exportObjectCrops(requestJson, pixels, labels)` returns one row per object:
+its box, area, a crop of the image as JPEG, PNG or TIFF bytes, and its exact
+mask. The bytes are the same ones Python and Rust write.
+
+```js
+const request = {
+  image_id: "well-A01",
+  rows: 512, cols: 512,
+  format: "png",            // "jpeg" (with "jpeg_quality"), "png" or "tiff"
+  channels: [{ name: "DNA", dtype: "uint16" }],   // uint8, uint16, float32, float64
+  scopes: [{ name: "Nuclei", ids: [1, 2, 3] }],
+};
+// pixels: each channel's little-endian bytes, back to back.
+// labels: each scope's rows * cols Uint32Array plane, back to back.
+const table = wasm.exportObjectCrops(
+  JSON.stringify(request), new Uint8Array(dna.buffer), nucleiLabels);
+const summary = JSON.parse(table.summaryJson);   // image_column, channels, rows[]
+for (let i = 0; i < table.rowCount; i++) {
+  const row = summary.rows[i];
+  // table.imageBlob(i) and table.maskBlob(i) are Uint8Arrays for BLOB columns.
+}
+table.free();
+```
+
+To store the rows in a DuckDB-Wasm table, insert them as an Arrow table with
+`Binary` columns. A prepared statement cannot bind a `Uint8Array` to a BLOB:
+
+```js
+import * as arrow from "apache-arrow";
+const rows = summary.rows;
+const incoming = arrow.tableFromArrays({
+  scope: rows.map((r) => r.scope),
+  object_id: BigInt64Array.from(rows.map((r) => BigInt(r.object_id))),
+  area_pixels: Int32Array.from(rows.map((r) => r.area_pixels)),
+  image_png: arrow.vectorFromArray(rows.map((_, i) => table.imageBlob(i)), new arrow.Binary()),
+  mask_rle: arrow.vectorFromArray(rows.map((_, i) => table.maskBlob(i)), new arrow.Binary()),
+});
+await conn.insertArrowTable(incoming, { name: "objects", create: true });
+```
+
+I ran this against DuckDB-Wasm 1.29 in Node: the six PNG and mask blobs from
+the shared fixture read back byte for byte, in BLOB columns.
+
+`summary.image_column` is `image_jpeg`, `image_png` or `image_tiff`. Each row
+in `summary.rows` has `scope`, `object_id`, `row_min`, `row_max`, `col_min`,
+`col_max` and `area_pixels`. JPEG needs 1 or 3 channels, and PNG needs integer
+types. A bad request throws an error that says why. See
+`docs/database-export.md` for what the bytes hold, and
+`scripts/wasm/check_object_export.mjs` for a check against the shared fixture.
+
 ## Typed-array inputs, output conversion, memory
 
 - **Input:** `measure(shape, image_names, images, object_names, objects, mask, image_id, families)` takes real typed arrays

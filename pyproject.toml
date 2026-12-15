@@ -184,6 +184,9 @@ lint.per-file-ignores."scripts/parity/cell_boundary_reference.py" = [
 # separate, isolated comparison environment this script is run inside.
 lint.per-file-ignores."scripts/parity/compare_cp_measure.py" = [ "PLC0415" ]
 lint.per-file-ignores."scripts/parity/generate_cell_compare_fixture.py" = [ "PLR2004" ]
+# One generator builds every case from named settings; splitting the arguments
+# into a record would only hide them.
+lint.per-file-ignores."scripts/parity/generate_object_export_fixture.py" = [ "PLR0913" ]
 # Ignore `PLC0415` (deferred skimage import, kept out of the reference
 # generator's module scope since it's a reference-environment-only
 # dependency) and `PLR0917` (measure() intentionally threads every golden

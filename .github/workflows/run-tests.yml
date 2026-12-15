@@ -181,6 +181,8 @@ jobs:
         run: node scripts/wasm/check_image_quality_summary.mjs
       - name: Check WASM whole-cell checks against the shared fixture
         run: node scripts/wasm/check_cell_compare.mjs
+      - name: Check WASM object crops against the shared fixture
+        run: node scripts/wasm/check_object_export.mjs
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium

@@ -34,6 +34,12 @@ num-bigint = "0.5"
 serde = { version = "1", features = ["derive"], optional = true }
 serde_json = { version = "1", features = ["float_roundtrip"], optional = true }
 tract-onnx = { version = "0.23", optional = true }
+# Object crop export: pure-Rust encoders, so the same bytes come out of the
+# native, Python and WebAssembly builds. `jpeg-encoder` runs without its
+# `simd` feature, which would pick a different code path per CPU.
+jpeg-encoder = { version = "0.7", default-features = false, features = ["std"], optional = true }
+miniz_oxide = { version = "0.8", optional = true }
+png = { version = "0.18", optional = true }
 # Enable getrandom's JS backend for tract's wasm32 compilation.
 getrandom = { version = "0.4", features = ["wasm_js"], optional = true }
 
@@ -41,6 +47,8 @@ getrandom = { version = "0.4", features = ["wasm_js"], optional = true }
 default = ["pipeline"]
 pipeline = ["serde", "dep:serde_json"]
 serde = ["dep:serde"]
+# Per-object image crops (JPEG, PNG, TIFF) and exact masks as table bytes.
+object-export = ["pipeline", "dep:jpeg-encoder", "dep:miniz_oxide", "dep:png"]
 # Optional StarDist (M2) ONNX inference via tract, a pure-Rust ONNX
 # runtime (no native shared library) chosen so this also compiles for
 # wasm32. Off by default: it adds a substantial dependency tree for a
@@ -66,6 +74,7 @@ cellpose-model = ["dep:tract-onnx", "dep:getrandom"]
 
 [dev-dependencies]
 criterion = "0.8"
+jpeg-decoder = "0.3"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [[bench]]

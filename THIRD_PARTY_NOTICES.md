@@ -58,5 +58,13 @@ The Python package also includes an ONNX conversion of the v0.1
 `2D_versatile_fluo` model. See `src/cp_anywhere/data/stardist/NOTICE.md`
 for the separate model license, source archive, and checksums.
 
+## JPEG encoding
+
+The per-object crop export writes JPEG files with the `jpeg-encoder` crate,
+licensed `(MIT OR Apache-2.0) AND IJG`. Its forward DCT is ported from mozjpeg.
+This software is based in part on the work of the Independent JPEG Group.
+It also writes PNG with the `png` crate and zlib streams with `miniz_oxide`
+(both MIT or Apache-2.0).
+
 Dependency notices remain in their package distributions and lockfiles.
 Fixture-specific source and redistribution terms are recorded alongside fixture provenance.

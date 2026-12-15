@@ -21,6 +21,8 @@ pub mod intensity_distribution;
 pub mod metrics;
 mod mt19937;
 mod neighbors_distance;
+#[cfg(feature = "object-export")]
+pub mod object_export;
 pub mod object_skeleton;
 pub mod outline_overlay;
 pub mod overlap;

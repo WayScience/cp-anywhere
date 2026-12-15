@@ -13,6 +13,7 @@ mod image_quality;
 mod image_quality_summary;
 #[cfg(feature = "instanseg-model")]
 mod instanseg;
+mod object_export;
 mod outline_overlay;
 #[cfg(feature = "splinedist-model")]
 mod splinedist;
@@ -1451,6 +1452,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(apply_classical, module)?)?;
     autosegment_docs::register(module)?;
     cell_compare::register(module)?;
+    object_export::register(module)?;
     module.add_function(wrap_pyfunction!(sample_parameters, module)?)?;
     module.add_function(wrap_pyfunction!(image_quality::assess_quality, module)?)?;
     module.add_function(wrap_pyfunction!(

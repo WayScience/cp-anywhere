@@ -18,6 +18,7 @@ mod cell_compare;
 mod cppipe;
 mod illumination;
 mod image_quality_summary;
+mod object_export;
 
 use cp_anywhere::segmentation::{
     build_config, identify_primary_objects as core_segment, ConfigParams,

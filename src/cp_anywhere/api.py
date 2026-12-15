@@ -538,15 +538,15 @@ class MeasurementResult:
         2-channel nor a 5-channel image). Each channel is scaled to 8-bit
         by its own min-max range, so the crop's contrast is maximized for
         viewing; the crop's raw intensities stay available in the numeric
-        feature columns. ``jpeg_quality`` pins Pillow's JPEG quality.
+        feature columns. ``jpeg_quality`` sets the JPEG quality (1 to 100).
 
         ``image_format`` selects the crop encoding, which also names its
         binary column (``image_jpeg``/``image_tiff``/``image_png``):
         ``"jpeg"`` (default) is the space-efficient lossy choice above;
-        ``"tiff"`` (via tifffile) is the lossless alternative -- ANY
+        ``"tiff"`` is the lossless alternative -- ANY
         channel count (not just 1 or 3), the source dtype preserved
         bit-for-bit (uint8/uint16 keep native depth, floats store as
-        IEEE), deflate-compressed; ``"png"`` (via Pillow) is lossless
+        IEEE), deflate-compressed; ``"png"`` is lossless
         for integer crops with 1-4 channels (grayscale/gray+alpha/RGB/
         RGBA) and rejects float crops -- use ``"tiff"`` for those.
         Both lossless formats stay exactly aligned with the exported

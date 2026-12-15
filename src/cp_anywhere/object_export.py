@@ -15,13 +15,13 @@ any JPEG reader).
 Declaring scope: this export is 2-D only (3-D label arrays raise
 ``NotImplementedError`` naming the gap); the stored mask covers the
 object's bounding box, not the whole frame (an overlay composes it at
-``(row_min, col_min)``); and JPEG encoding uses Pillow's quality knob
-with a documented per-crop min-max intensity scaling.
+``(row_min, col_min)``); and JPEG encoding uses a quality setting
+with a documented per-crop min-max intensity scaling. The crops and masks are
+encoded by the Rust core, so Python, Rust and WASM write the same bytes.
 """
 
 from __future__ import annotations
 
-import io
 import json
 import uuid
 import zlib
@@ -37,7 +37,10 @@ if TYPE_CHECKING:
 
 
 _RLE_ZLIB_LEVEL = 6
-_SCALING_EPS = 1e-30
+_PLANE_NDIM = 2
+# Pixel types the Rust core reads (little-endian). JPEG also takes any other
+# numeric type, scaled through float64.
+_NATIVE_PIXEL_TYPES = ("uint8", "uint16", "float32", "float64")
 # The image-blob formats the object export supports (see
 # encode_object_image): "jpeg" is the space-efficient default, "tiff"
 # and "png" are the lossless alternatives.
@@ -146,106 +149,63 @@ def encode_object_image_jpeg(channels: list[np.ndarray], *, quality: int) -> byt
     """JPEG-encode one object's crop from 1 (grayscale) or 3 (RGB) channels.
 
     Each channel's crop is scaled to 8-bit by its own min-max range
-    (``rint((value - min) / max(max - min, eps) * 255)``, an all-constant
-    crop maps to all-black -- documented semantics, the caller can always
-    store the raw numbers in the feature columns instead). Raises
-    ``ValueError`` for anything other than 1 or 3 identically-shaped
-    channel crops.
+    (``rint((value - min) / (max - min) * 255)``; a constant crop maps to
+    all-black, and non-finite values map to black). The caller can always
+    store the raw numbers in the feature columns instead. The bytes come from
+    the Rust core, so Python, Rust and WASM write the same JPEG. Raises
+    ``ValueError`` for anything other than 1 or 3 identically-shaped channel
+    crops.
     """
-    if len(channels) not in (1, 3):
-        raise ValueError(f"JPEG encoding needs 1 or 3 channels, got {len(channels)}")
-    scaled: list[np.ndarray] = [
-        _scale_to_uint8(np.asarray(channel)) for channel in channels
-    ]
-    first = scaled[0]
-    for other in scaled[1:]:
-        if other.shape != first.shape:
-            raise ValueError("all channel crops must share one shape")
-    from PIL import Image
-
-    pixels = first if len(scaled) == 1 else np.stack(scaled, axis=-1)
-    image = Image.fromarray(pixels)
-    stream = io.BytesIO()
-    image.save(stream, format="JPEG", quality=quality)
-    return stream.getvalue()
+    return _encode_crop(channels, "jpeg", quality)
 
 
 def encode_object_image_tiff(channels: list[np.ndarray]) -> bytes:
-    """Losslessly encode one object's crop as TIFF via tifffile.
+    """Losslessly encode one object's crop as a deflate-compressed TIFF.
 
     Any channel count (1 -> (H, W), N>1 -> (H, W, N) in list order), the
     source dtype preserved bit-for-bit (uint8/uint16 keep native bit
-    depth instead of JPEG's forced 8-bit downscale; float dtypes store
-    as IEEE floats), deflate-compressed inside the container. This is
-    the channel-count-3+-compatible alternative to JPEG that stays
-    exactly aligned with the exported mask shapes: both crop from the
-    same bounding box, so the overlay never needs rescaling or
+    depth instead of JPEG's forced 8-bit downscale; float32 and float64 store
+    as IEEE floats). This is the channel-count-3+-compatible alternative to
+    JPEG that stays exactly aligned with the exported mask shapes: both crop
+    from the same bounding box, so the overlay never needs rescaling or
     re-normalizing.
     """
-    if not channels:
-        raise ValueError("TIFF encoding needs at least one channel")
-    arrays = [np.asarray(channel) for channel in channels]
-    first = arrays[0]
-    for other in arrays[1:]:
-        if other.shape != first.shape:
-            raise ValueError("all channel crops must share one shape")
-    pixels = first if len(arrays) == 1 else np.stack(arrays, axis=-1)
-    import tifffile
-
-    stream = io.BytesIO()
-    tifffile.imwrite(
-        stream,
-        pixels,
-        compression="zlib",
-        photometric="minisblack" if len(arrays) == 1 else None,
-    )
-    return stream.getvalue()
+    return _encode_crop(channels, "tiff", 0)
 
 
 def encode_object_image_png(channels: list[np.ndarray]) -> bytes:
-    """Losslessly encode one object's crop as PNG via Pillow.
+    """Losslessly encode one object's crop as PNG.
 
     Integer dtypes only (uint8/uint16, lossless); float crops raise
     ``ValueError`` naming the limitation -- use ``"tiff"`` for those.
     Channel counts 1-4 map onto PNG's native sample models (grayscale,
     gray+alpha, RGB, RGBA); higher counts must use ``"tiff"``.
     """
+    return _encode_crop(channels, "png", 0)
+
+
+def _encode_crop(channels: list[np.ndarray], image_format: str, quality: int) -> bytes:
+    """Encode one crop by exporting it as a single whole-frame object."""
     arrays = [np.asarray(channel) for channel in channels]
     if not arrays:
-        raise ValueError("PNG encoding needs at least one channel")
-    for array in arrays:
-        if array.dtype.kind not in "ui":
-            raise ValueError(
-                f"PNG crops must have an integer dtype (uint8/uint16); got "
-                f"{array.dtype} -- use image_format='tiff' for float crops"
-            )
+        raise ValueError(f"{image_format.upper()} encoding needs at least one channel")
     first = arrays[0]
-    for other in arrays[1:]:
-        if other.shape != first.shape:
-            raise ValueError("all channel crops must share one shape")
-    _PNG_MAX_CHANNELS = 4  # grayscale/gray+alpha/RGB/RGBA sample models
-    if len(arrays) > _PNG_MAX_CHANNELS:
-        raise ValueError(
-            f"PNG supports at most 4 channels (grayscale/gray+alpha/RGB/"
-            f"RGBA), got {len(arrays)} -- use image_format='tiff'"
-        )
-    from PIL import Image
-
-    pixels = first if len(arrays) == 1 else np.stack(arrays, axis=-1)
-    image = Image.fromarray(pixels)
-    stream = io.BytesIO()
-    image.save(stream, format="PNG")
-    return stream.getvalue()
-
-
-def _scale_to_uint8(channel: np.ndarray) -> np.ndarray:
-    values = channel.astype(np.float64, copy=False)
-    lo = float(values.min())
-    hi = float(values.max())
-    if hi - lo <= _SCALING_EPS:
-        return np.zeros(values.shape, dtype=np.uint8)
-    scaled = np.rint((values - lo) / (hi - lo) * 255.0)
-    return scaled.clip(0, 255).astype(np.uint8)
+    if first.ndim != _PLANE_NDIM or any(a.shape != first.shape for a in arrays[1:]):
+        raise ValueError("all channel crops must share one 2-D shape")
+    images = {f"c{n}": array for n, array in enumerate(arrays)}
+    labels = np.ones(first.shape, dtype=np.uint32)
+    rows = build_object_rows(
+        "crop",
+        images,
+        {"crop": labels},
+        list(images),
+        {"crop": np.array([1])},
+        image_format=image_format,
+        jpeg_quality=quality,
+    )
+    blob = rows[0][f"image_{image_format}"]
+    assert isinstance(blob, bytes)
+    return blob
 
 
 def object_bboxes(
@@ -293,6 +253,22 @@ def object_bboxes(
     return boxes
 
 
+def _little_endian(array: np.ndarray, *, image_format: str, name: str) -> np.ndarray:
+    """One channel as a contiguous little-endian array the Rust core accepts."""
+    kind = array.dtype.name
+    if kind not in _NATIVE_PIXEL_TYPES:
+        if image_format != "jpeg":
+            raise ValueError(
+                f"channel {name!r} has dtype {array.dtype}; {image_format} crops "
+                f"need one of {_NATIVE_PIXEL_TYPES}"
+            )
+        # JPEG scales to 8 bits from float64 either way, so any numeric
+        # dtype reaches the same bytes.
+        array = array.astype(np.float64)
+        kind = "float64"
+    return np.ascontiguousarray(array, dtype=np.dtype(kind).newbyteorder("<"))
+
+
 def build_object_rows(  # noqa: PLR0913 -- one row build pipeline, all real data
     image_id: str,
     images: Mapping[str, np.ndarray],
@@ -305,48 +281,94 @@ def build_object_rows(  # noqa: PLR0913 -- one row build pipeline, all real data
 ) -> list[dict[str, str | int | bytes]]:
     """Build one row per object per scope: ids, bbox, area, channel name,
     image crop bytes (encoded per ``image_format``), exact compressed
-    mask bytes."""
+    mask bytes. The Rust core does the work, so Python, Rust and WASM write
+    the same bytes."""
+    from cp_anywhere import _native
+
+    if image_format not in SUPPORTED_IMAGE_FORMATS:
+        raise ValueError(
+            f"image_format must be one of {SUPPORTED_IMAGE_FORMATS}, "
+            f"got {image_format!r}"
+        )
     channel_names = list(channels)
-    channel_label = "+".join(channel_names)
-    image_column = f"image_{image_format}"
-    rows: list[dict[str, str | int | bytes]] = []
+    if not channel_names:
+        raise ValueError("at least one channel is required")
+    arrays = {name: np.asarray(images[name]) for name in channel_names}
+    if image_format != "jpeg":
+        # TIFF and PNG store one sample type, so mixed channels take the type
+        # NumPy would give a stacked array.
+        common = np.result_type(*arrays.values())
+        arrays = {
+            name: array.astype(common, copy=False) for name, array in arrays.items()
+        }
+    planes = {
+        name: _little_endian(array, image_format=image_format, name=name)
+        for name, array in arrays.items()
+    }
+    shape = planes[channel_names[0]].shape
+    for name, plane in planes.items():
+        if plane.ndim != _PLANE_NDIM or plane.shape != shape:
+            raise ValueError(
+                f"channel {name!r} has shape {plane.shape}, expected the 2-D "
+                f"shape {shape} of the first channel"
+            )
+    scope_labels: list[np.ndarray] = []
+    scopes: list[dict[str, object]] = []
     for scope, ids in object_ids.items():
         labels = np.asarray(objects[scope])
-        for object_id in ids:
-            oid = int(object_id)
-            r0, r1, c0, c1, area = object_bboxes(labels, [oid])[oid]
-            crops = [
-                np.asarray(images[name])[r0 : r1 + 1, c0 : c1 + 1]
-                for name in channel_names
-            ]
-            mask_crop = labels[r0 : r1 + 1, c0 : c1 + 1] == oid
-            if image_format == "jpeg":
-                blob = encode_object_image_jpeg(crops, quality=jpeg_quality)
-            elif image_format == "tiff":
-                blob = encode_object_image_tiff(crops)
-            elif image_format == "png":
-                blob = encode_object_image_png(crops)
-            else:
-                raise ValueError(
-                    f"image_format must be one of {SUPPORTED_IMAGE_FORMATS}, "
-                    f"got {image_format!r}"
-                )
-            rows.append(
-                {
-                    "image_id": image_id,
-                    "scope": scope,
-                    "object_id": oid,
-                    "row_min": r0,
-                    "row_max": r1,
-                    "col_min": c0,
-                    "col_max": c1,
-                    "area_pixels": area,
-                    "channels": channel_label,
-                    image_column: blob,
-                    "mask_rle": encode_mask_rle(mask_crop),
-                }
+        if labels.ndim not in (2,):
+            raise NotImplementedError(
+                f"3-D label arrays are not supported by the object blob export "
+                f"(received ndim={labels.ndim}); 3-D object crops/masks are a "
+                "declared gap"
             )
-    return rows
+        if labels.shape != shape:
+            raise ValueError(
+                f"scope {scope!r} labels have shape {labels.shape}, but the "
+                f"image channels have shape {shape}"
+            )
+        if labels.size and (labels.min() < 0 or labels.max() > np.iinfo(np.uint32).max):
+            raise ValueError(f"scope {scope!r} labels must fit in uint32")
+        scope_labels.append(labels.astype("<u4", copy=False))
+        scopes.append({"name": scope, "ids": [int(i) for i in ids]})
+    request = {
+        "image_id": image_id,
+        "rows": shape[0],
+        "cols": shape[1],
+        "format": image_format,
+        "jpeg_quality": jpeg_quality,
+        "channels": [
+            {"name": name, "dtype": planes[name].dtype.name} for name in channel_names
+        ],
+        "scopes": scopes,
+    }
+    pixels = b"".join(plane.tobytes() for plane in planes.values())
+    flat = (
+        np.concatenate([labels.reshape(-1) for labels in scope_labels])
+        if scope_labels
+        else np.zeros(0, dtype="<u4")
+    )
+    summary_json, images_bytes, masks = _native.export_object_crops(
+        json.dumps(request), pixels, np.ascontiguousarray(flat, dtype="<u4")
+    )
+    summary = json.loads(summary_json)
+    column = summary["image_column"]
+    return [
+        {
+            "image_id": summary["image_id"],
+            "scope": row["scope"],
+            "object_id": row["object_id"],
+            "row_min": row["row_min"],
+            "row_max": row["row_max"],
+            "col_min": row["col_min"],
+            "col_max": row["col_max"],
+            "area_pixels": row["area_pixels"],
+            "channels": summary["channels"],
+            column: image,
+            "mask_rle": mask,
+        }
+        for row, image, mask in zip(summary["rows"], images_bytes, masks, strict=True)
+    ]
 
 
 def objects_parquet_table(
