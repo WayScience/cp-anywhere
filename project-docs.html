@@ -1650,6 +1650,53 @@ browser-based consumer needing <strong>both</strong> segmentation and feature
 extraction from cp-anywhere would use, not a theoretical API surface.</p>
 </section>
 </section>
+<section id="object-crops-as-table-bytes">
+<h2>Object crops as table bytes<a class="headerlink" href="#object-crops-as-table-bytes" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">exportObjectCrops(requestJson,</span> <span class="pre">pixels,</span> <span class="pre">labels)</span></code> returns one row per object:
+its box, area, a crop of the image as JPEG, PNG or TIFF bytes, and its exact
+mask. The bytes are the same ones Python and Rust write.</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="kd">const</span><span class="w"> </span><span class="nx">request</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nx">image_id</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;well-A01&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">rows</span><span class="o">:</span><span class="w"> </span><span class="mf">512</span><span class="p">,</span><span class="w"> </span><span class="nx">cols</span><span class="o">:</span><span class="w"> </span><span class="mf">512</span><span class="p">,</span>
+<span class="w">  </span><span class="nx">format</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;png&quot;</span><span class="p">,</span><span class="w">            </span><span class="c1">// &quot;jpeg&quot; (with &quot;jpeg_quality&quot;), &quot;png&quot; or &quot;tiff&quot;</span>
+<span class="w">  </span><span class="nx">channels</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;DNA&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">dtype</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;uint16&quot;</span><span class="w"> </span><span class="p">}],</span><span class="w">   </span><span class="c1">// uint8, uint16, float32, float64</span>
+<span class="w">  </span><span class="nx">scopes</span><span class="o">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;Nuclei&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">ids</span><span class="o">:</span><span class="w"> </span><span class="p">[</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="mf">2</span><span class="p">,</span><span class="w"> </span><span class="mf">3</span><span class="p">]</span><span class="w"> </span><span class="p">}],</span>
+<span class="p">};</span>
+<span class="c1">// pixels: each channel&#39;s little-endian bytes, back to back.</span>
+<span class="c1">// labels: each scope&#39;s rows * cols Uint32Array plane, back to back.</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">table</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">exportObjectCrops</span><span class="p">(</span>
+<span class="w">  </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">request</span><span class="p">),</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">dna</span><span class="p">.</span><span class="nx">buffer</span><span class="p">),</span><span class="w"> </span><span class="nx">nucleiLabels</span><span class="p">);</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">summary</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">table</span><span class="p">.</span><span class="nx">summaryJson</span><span class="p">);</span><span class="w">   </span><span class="c1">// image_column, channels, rows[]</span>
+<span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">let</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">table</span><span class="p">.</span><span class="nx">rowCount</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">summary</span><span class="p">.</span><span class="nx">rows</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">// table.imageBlob(i) and table.maskBlob(i) are Uint8Arrays for BLOB columns.</span>
+<span class="p">}</span>
+<span class="nx">table</span><span class="p">.</span><span class="nx">free</span><span class="p">();</span>
+</pre></div>
+</div>
+<p>To store the rows in a DuckDB-Wasm table, insert them as an Arrow table with
+<code class="docutils literal notranslate"><span class="pre">Binary</span></code> columns. A prepared statement cannot bind a <code class="docutils literal notranslate"><span class="pre">Uint8Array</span></code> to a BLOB:</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="k">import</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="nx">arrow</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s2">&quot;apache-arrow&quot;</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">summary</span><span class="p">.</span><span class="nx">rows</span><span class="p">;</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">arrow</span><span class="p">.</span><span class="nx">tableFromArrays</span><span class="p">({</span>
+<span class="w">  </span><span class="nx">scope</span><span class="o">:</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">scope</span><span class="p">),</span>
+<span class="w">  </span><span class="nx">object_id</span><span class="o">:</span><span class="w"> </span><span class="nb">BigInt64Array</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nb">BigInt</span><span class="p">(</span><span class="nx">r</span><span class="p">.</span><span class="nx">object_id</span><span class="p">))),</span>
+<span class="w">  </span><span class="nx">area_pixels</span><span class="o">:</span><span class="w"> </span><span class="nb">Int32Array</span><span class="p">.</span><span class="kr">from</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">area_pixels</span><span class="p">)),</span>
+<span class="w">  </span><span class="nx">image_png</span><span class="o">:</span><span class="w"> </span><span class="nx">arrow</span><span class="p">.</span><span class="nx">vectorFromArray</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">table</span><span class="p">.</span><span class="nx">imageBlob</span><span class="p">(</span><span class="nx">i</span><span class="p">)),</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">arrow</span><span class="p">.</span><span class="nx">Binary</span><span class="p">()),</span>
+<span class="w">  </span><span class="nx">mask_rle</span><span class="o">:</span><span class="w"> </span><span class="nx">arrow</span><span class="p">.</span><span class="nx">vectorFromArray</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">((</span><span class="nx">_</span><span class="p">,</span><span class="w"> </span><span class="nx">i</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">table</span><span class="p">.</span><span class="nx">maskBlob</span><span class="p">(</span><span class="nx">i</span><span class="p">)),</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">arrow</span><span class="p">.</span><span class="nx">Binary</span><span class="p">()),</span>
+<span class="p">});</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">conn</span><span class="p">.</span><span class="nx">insertArrowTable</span><span class="p">(</span><span class="nx">incoming</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">name</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;objects&quot;</span><span class="p">,</span><span class="w"> </span><span class="nx">create</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+</pre></div>
+</div>
+<p>I ran this against DuckDB-Wasm 1.29 in Node: the six PNG and mask blobs from
+the shared fixture read back byte for byte, in BLOB columns.</p>
+<p><code class="docutils literal notranslate"><span class="pre">summary.image_column</span></code> is <code class="docutils literal notranslate"><span class="pre">image_jpeg</span></code>, <code class="docutils literal notranslate"><span class="pre">image_png</span></code> or <code class="docutils literal notranslate"><span class="pre">image_tiff</span></code>. Each row
+in <code class="docutils literal notranslate"><span class="pre">summary.rows</span></code> has <code class="docutils literal notranslate"><span class="pre">scope</span></code>, <code class="docutils literal notranslate"><span class="pre">object_id</span></code>, <code class="docutils literal notranslate"><span class="pre">row_min</span></code>, <code class="docutils literal notranslate"><span class="pre">row_max</span></code>, <code class="docutils literal notranslate"><span class="pre">col_min</span></code>,
+<code class="docutils literal notranslate"><span class="pre">col_max</span></code> and <code class="docutils literal notranslate"><span class="pre">area_pixels</span></code>. JPEG needs 1 or 3 channels, and PNG needs integer
+types. A bad request throws an error that says why. See
+<code class="docutils literal notranslate"><span class="pre">docs/database-export.md</span></code> for what the bytes hold, and
+<code class="docutils literal notranslate"><span class="pre">scripts/wasm/check_object_export.mjs</span></code> for a check against the shared fixture.</p>
+</section>
 <section id="typed-array-inputs-output-conversion-memory">
 <h2>Typed-array inputs, output conversion, memory<a class="headerlink" href="#typed-array-inputs-output-conversion-memory" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -3347,6 +3394,46 @@ file or a directory, in which case it’s written as a real,
 <code class="docutils literal notranslate"><span class="pre">max_rows_per_file</span></code>-paginated Parquet dataset via
 <code class="docutils literal notranslate"><span class="pre">pyarrow.dataset.write_dataset</span></code> that can accumulate across many images
 with <code class="docutils literal notranslate"><span class="pre">if_exists=&quot;append&quot;</span></code> (the default): <code class="docutils literal notranslate"><span class="pre">--output</span> <span class="pre">&lt;file-or-directory&gt;</span> <span class="pre">--parquet-mode</span> <span class="pre">joined</span> <span class="pre">--join</span> <span class="pre">outer|inner</span> <span class="pre">--max-rows-per-file</span> <span class="pre">N</span></code>.</p>
+<section id="image-crops-and-masks-as-bytes">
+<h2>Image crops and masks as bytes<a class="headerlink" href="#image-crops-and-masks-as-bytes" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">to_objects_parquet</span></code> writes one row per object with its picture and its exact
+mask stored as bytes. Use it when you want to look at single cells later, or
+feed them to a model, straight from a table:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span><span class="o">.</span><span class="n">to_objects_parquet</span><span class="p">(</span>
+    <span class="s2">&quot;objects.parquet&quot;</span><span class="p">,</span>
+    <span class="n">images</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna</span><span class="p">},</span>
+    <span class="n">objects</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">:</span> <span class="n">nuclei_labels</span><span class="p">},</span>
+    <span class="n">image_format</span><span class="o">=</span><span class="s2">&quot;jpeg&quot;</span><span class="p">,</span>  <span class="c1"># or &quot;png&quot; or &quot;tiff&quot;</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Each row has the object’s box (<code class="docutils literal notranslate"><span class="pre">row_min</span></code>, <code class="docutils literal notranslate"><span class="pre">row_max</span></code>, <code class="docutils literal notranslate"><span class="pre">col_min</span></code>, <code class="docutils literal notranslate"><span class="pre">col_max</span></code>),
+<code class="docutils literal notranslate"><span class="pre">area_pixels</span></code>, the <code class="docutils literal notranslate"><span class="pre">channels</span></code> used, the crop in <code class="docutils literal notranslate"><span class="pre">image_jpeg</span></code>, <code class="docutils literal notranslate"><span class="pre">image_png</span></code> or
+<code class="docutils literal notranslate"><span class="pre">image_tiff</span></code>, and <code class="docutils literal notranslate"><span class="pre">mask_rle</span></code>. <code class="docutils literal notranslate"><span class="pre">to_objects_duckdb</span></code> writes the same rows into a
+DuckDB file, where the crops are BLOB columns.</p>
+<ul class="simple">
+<li><p><strong>JPEG</strong> takes 1 channel (gray) or 3 channels (RGB). Each channel is
+scaled to 8 bits by its own minimum and maximum inside the crop, so it is
+good for viewing but not for measuring. A flat crop is black. <code class="docutils literal notranslate"><span class="pre">jpeg_quality</span></code>
+is 1 to 100 and defaults to 85. RGB crops are not chroma-subsampled.</p></li>
+<li><p><strong>PNG</strong> keeps <code class="docutils literal notranslate"><span class="pre">uint8</span></code> or <code class="docutils literal notranslate"><span class="pre">uint16</span></code> values exactly, with 1 to 4 channels.</p></li>
+<li><p><strong>TIFF</strong> keeps <code class="docutils literal notranslate"><span class="pre">uint8</span></code>, <code class="docutils literal notranslate"><span class="pre">uint16</span></code>, <code class="docutils literal notranslate"><span class="pre">float32</span></code> or <code class="docutils literal notranslate"><span class="pre">float64</span></code> values exactly,
+with any number of channels.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">mask_rle</span></code></strong> is the object’s exact mask over its box, packed 8 pixels per
+byte (first pixel in the lowest bit, rows in order) and zlib-compressed.
+<code class="docutils literal notranslate"><span class="pre">cp_anywhere.object_export.decode_mask_rle</span></code> turns it back into a boolean
+array.</p></li>
+</ul>
+<p>The crop is the object’s box, so pixels of a neighbour inside the box stay in
+the picture. Use <code class="docutils literal notranslate"><span class="pre">mask_rle</span></code> to tell them apart.</p>
+<p>Python, Rust and WebAssembly share one encoder, so the same input gives the
+same bytes in all three. In Rust it is <code class="docutils literal notranslate"><span class="pre">cp_anywhere::object_export</span></code>, and in
+the browser it is <code class="docutils literal notranslate"><span class="pre">exportObjectCrops</span></code> (see <code class="docutils literal notranslate"><span class="pre">docs/wasm.md</span></code>). <code class="docutils literal notranslate"><span class="pre">jpeg-encoder</span></code>,
+<code class="docutils literal notranslate"><span class="pre">png</span></code> and <code class="docutils literal notranslate"><span class="pre">miniz_oxide</span></code> do the encoding; updating any of them can change the
+bytes, and the shared fixture in <code class="docutils literal notranslate"><span class="pre">fixtures/object_export</span></code> will then need a
+reviewed regeneration.</p>
+<p>Not covered yet: the whole-frame label table (<code class="docutils literal notranslate"><span class="pre">to_labels_parquet</span></code>) is still
+written by Python only.</p>
 <p>The CLI dispatches on <code class="docutils literal notranslate"><span class="pre">--output</span></code>’s file extension the same way:</p>
 <div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>cp-anywhere<span class="w"> </span>--image<span class="w"> </span><span class="nv">DNA</span><span class="o">=</span>dna.tif<span class="w"> </span>--objects<span class="w"> </span><span class="nv">Cells</span><span class="o">=</span>labels.npy<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--output<span class="w"> </span>results.sqlite<span class="w"> </span>--if-exists<span class="w"> </span>append
@@ -3355,6 +3442,7 @@ with <code class="docutils literal notranslate"><span class="pre">if_exists=&quo
 <p>See <code class="docutils literal notranslate"><span class="pre">spec/database-export.md</span></code> for the exact schema (column names and
 types), why SQLite specifically needs <code class="docutils literal notranslate"><span class="pre">STRICT</span></code> tables, and how it’s
 verified (<code class="docutils literal notranslate"><span class="pre">tests/test_database_export.py</span></code>).</p>
+</section>
 </section>
 <section id="ci-cd">
 <h1>CI/CD<a class="headerlink" href="#ci-cd" title="Link to this heading">#</a></h1>

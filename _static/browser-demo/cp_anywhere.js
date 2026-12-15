@@ -122,6 +122,80 @@ export class CppipePipeline {
 if (Symbol.dispose) CppipePipeline.prototype[Symbol.dispose] = CppipePipeline.prototype.free;
 
 /**
+ * The rows of one export. `summaryJson` holds everything but the bytes: the
+ * image id, channels, image column name, and each row's scope, object id, box
+ * and area. `imageBlob(i)` and `maskBlob(i)` are row `i`'s bytes, ready to
+ * insert into a BLOB column.
+ */
+export class ObjectCropTable {
+    static __wrap(ptr) {
+        const obj = Object.create(ObjectCropTable.prototype);
+        obj.__wbg_ptr = ptr;
+        ObjectCropTableFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ObjectCropTableFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_objectcroptable_free(ptr, 0);
+    }
+    /**
+     * @param {number} index
+     * @returns {Uint8Array}
+     */
+    imageBlob(index) {
+        const ret = wasm.objectcroptable_imageBlob(this.__wbg_ptr, index);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @param {number} index
+     * @returns {Uint8Array}
+     */
+    maskBlob(index) {
+        const ret = wasm.objectcroptable_maskBlob(this.__wbg_ptr, index);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get rowCount() {
+        const ret = wasm.objectcroptable_rowCount(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {string}
+     */
+    get summaryJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.objectcroptable_summaryJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) ObjectCropTable.prototype[Symbol.dispose] = ObjectCropTable.prototype.free;
+
+/**
  * Result of `identifyPrimaryObjects`. Exposed as typed-array/scalar
  * getters, not a JSON string: the label arrays are the same size as
  * the input image (unlike `measure()`'s much smaller per-object
@@ -788,6 +862,39 @@ export function exportCppipe(configuration_json) {
     } finally {
         wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
     }
+}
+
+/**
+ * `exportObjectCrops(requestJson, pixels, labels)`: crops and exact masks for
+ * the requested objects. `pixels` holds each channel's little-endian samples
+ * back to back, as bytes; `labels` holds each scope's label plane back to back.
+ * The request names the image, size, format (`jpeg`, `png` or `tiff`), JPEG
+ * quality, channels (name and dtype) and scopes (name and object ids).
+ * @param {string} request_json
+ * @param {Uint8Array | number[]} pixels
+ * @param {Uint32Array | number[]} labels
+ * @returns {ObjectCropTable}
+ */
+export function exportObjectCrops(request_json, pixels, labels) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(request_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray8ToWasm0(pixels, wasm.__wbindgen_malloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray32ToWasm0(labels, wasm.__wbindgen_malloc_command_export);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 4, 4); }
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.exportObjectCrops(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ObjectCropTable.__wrap(ret[0]);
 }
 
 /**
@@ -1731,6 +1838,9 @@ function __wbg_get_imports() {
 const CppipePipelineFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_cppipepipeline_free(ptr, 1));
+const ObjectCropTableFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_objectcroptable_free(ptr, 1));
 const SegmentationResultFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_segmentationresult_free(ptr, 1));
