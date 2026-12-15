@@ -1,0 +1,31 @@
+CellProfiler Pipeline: http://www.cellprofiler.org
+Version:5
+DateRevision:428
+GitHash:
+ModuleCount:2
+HasImagePlaneDetails:False
+
+Watershed:[module_num:1|svn_version:'Unknown'|variable_revision_number:3|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Select the input image:Surface
+    Name the output object:Cells
+    Use advanced settings?:No
+    Generate from:Markers
+    Markers:Seeds
+    Mask:Mask
+    Connectivity:2
+    Compactness:0.25
+    Footprint:8
+    Downsample:1
+    Separate watershed labels:Yes
+    Declump method:Shape
+    Reference Image:None
+    Segmentation distance transform smoothing factor:1.0
+    Minimum distance between seeds:1
+    Minimum absolute internal distance:0.0
+    Pixels from border to exclude:0
+    Maximum number of seeds:-1
+    Structuring element for seed dilation:Disk,1
+
+MeasureObjectIntensity:[module_num:2|svn_version:'Unknown'|variable_revision_number:4|show_window:False|notes:[]|batch_state:array([], dtype=uint8)|enabled:True|wants_pause:False]
+    Select images to measure:Surface
+    Select objects to measure:Cells

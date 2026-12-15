@@ -268,6 +268,21 @@ def _fixture_cases() -> list[Case]:
     cases.append(_overlay_case())
     quality = _quality_cases()
     cases.extend(case for case in quality if not case.name.startswith("variant/"))
+    area = FIXTURES / "area_occupied_volume"
+    for suffix in ("", "_calibrated"):
+        reference = json.loads(_read(area / f"oracle{suffix}.json"))[0]
+        labels = np.asarray(reference["labels"], dtype=np.uint32).reshape(
+            reference["shape"]
+        )
+        cases.append(
+            Case(
+                f"area_occupied_volume/area{suffix}",
+                _read(area / f"area{suffix}.cppipe"),
+                {"Binary": labels != 0},
+                objects={"Cells": labels},
+                image_oracle=reference["features"],
+            )
+        )
     _guard_inventory(FIXTURES, {case.name for case in cases})
     return cases
 
@@ -952,6 +967,109 @@ MeasureObjectOverlap:[variable_revision_number:2|enabled:True]
     return result
 
 
+def _watershed_volume_case() -> Case:
+    fixture = ROOT / "crates/cp_anywhere/tests/data/watershed_volume"
+    connectivity, compactness = 2, 0.25
+    case = next(
+        c
+        for c in json.loads(_read(fixture.with_suffix(".json")))
+        if c["connectivity"] == connectivity
+        and c["compactness"] == compactness
+        and c["watershed_line"]
+        and c["mask"] is not None
+    )
+    images = {
+        name: np.asarray(case[key], dtype=dtype).reshape(case["shape"])
+        for name, key, dtype in (
+            ("Surface", "surface", np.float32),
+            ("Seeds", "markers", np.uint16),
+            ("Mask", "mask", np.bool_),
+        )
+    }
+    return Case(
+        "watershed_volume",
+        _read(fixture.with_suffix(".cppipe")),
+        images,
+        image_oracle={"Count_Cells": case["count"]},
+    )
+
+
+def _advanced_watershed_volume_cases() -> list[Case]:
+    fixture = ROOT / "crates/cp_anywhere/tests/data/watershed_advanced_volume.json"
+    record = json.loads(_read(fixture))
+    inputs = {
+        dataset: {
+            name: np.asarray(data["images"][name], dtype=dtype).reshape(data["shape"])
+            for name, dtype in (
+                ("Surface", np.float32),
+                ("Seeds", np.uint16),
+                ("Mask", np.bool_),
+                ("ReferenceFloat", np.float32),
+                ("ReferenceUint16", np.uint16),
+                ("ReferenceBool", np.bool_),
+            )
+            if name in data["images"]
+        }
+        for dataset, data in record["datasets"].items()
+    }
+    cases = [
+        Case(
+            f"watershed_advanced_volume/{case['name']}",
+            case["pipeline"],
+            inputs[case["dataset"]],
+            image_oracle={"Count_Cells": case["count"]},
+        )
+        for case in record["cases"]
+    ]
+    intensity = next(
+        c for c in cases if c.name.endswith("touching/unsmoothed/intensity")
+    )
+    reference = "ReferenceFloat"
+    return [
+        *cases,
+        replace(
+            intensity,
+            name=f"{intensity.name}/missing_reference",
+            images={
+                name: pixels
+                for name, pixels in intensity.images.items()
+                if name != reference
+            },
+            run_error=reference,
+        ),
+        replace(
+            intensity,
+            name=f"{intensity.name}/wrong_reference_shape",
+            images={
+                **intensity.images,
+                reference: intensity.images[reference][:, :, :-1],
+            },
+            run_error="surface shape",
+        ),
+    ]
+
+
+def _distance_watershed_volume_case(downsample: int) -> Case:
+    fixture = ROOT / "crates/cp_anywhere/tests/data/watershed_distance_volume"
+    footprint = 8  # same as the serialized pipeline's Footprint setting
+    case = next(
+        c
+        for c in json.loads(_read(fixture.with_suffix(".json")))
+        if c["name"] == "gray_bridge"
+        and c["footprint"] == footprint
+        and c["downsample"] == downsample
+    )
+    pixels = np.asarray(case["surface"], dtype=case["dtype"]).reshape(case["shape"])
+    return Case(
+        f"watershed_distance_volume/xy{downsample}",
+        _read(fixture.with_suffix(".cppipe")).replace(
+            "Downsample:1", f"Downsample:{downsample}"
+        ),
+        {"Surface": pixels},
+        image_oracle={"Count_Cells": case["count"]},
+    )
+
+
 def _cases() -> list[Case]:
     cases = _fixture_cases() + _standalone_cases()
     neighbor = ROOT / "fixtures/neighbors_distance/primary_mixed"
@@ -963,6 +1081,20 @@ def _cases() -> list[Case]:
             {"DNA": np.asarray(oracle["pixels"], dtype=np.float32)},
         )
     )
+    volume = ROOT / "fixtures/size_shape_volume"
+    reference = json.loads(_read(volume / "oracle.json"))["cases"]["shapes"]
+    labels = np.asarray(reference["labels"], dtype=np.uint32).reshape(
+        reference["shape"]
+    )
+    cases.extend(
+        Case(
+            f"size_shape_volume/{stem}",
+            _read(volume / f"{stem}.cppipe"),
+            {"DNA": np.zeros(labels.shape, dtype=np.float32)},
+            objects={"Cells": labels},
+        )
+        for stem in ("measure_volume", "measure_volume_advanced")
+    )
     # The individual inventories check mappings; this also catches a new
     # fixture in a directory that is not yet listed by the harness.
     count = sum(1 for _ in (ROOT / "fixtures").rglob("*.cppipe"))
@@ -970,6 +1102,9 @@ def _cases() -> list[Case]:
         msg = f"Mapped {len(cases)} .cppipe fixtures, but found {count} under fixtures/"
         raise ValueError(msg)
     cases.append(_gapped_shape_case())
+    cases.append(_watershed_volume_case())
+    cases.extend(_advanced_watershed_volume_cases())
+    cases.extend(_distance_watershed_volume_case(factor) for factor in (1, 5))
     lookup = {case.name: case for case in cases}
     cases.extend(_integration_cases(lookup))
     cases.append(
@@ -1087,6 +1222,7 @@ def _serialize_run(
     secondary = {}
     tertiary = {}
     shapes = {name: labels.shape for name, labels in (case.objects or {}).items()}
+    shapes.update({name: labels.shape for name, labels in run.watershed.items()})
     shapes.update({name: result.labels.shape for name, result in primary.items()})
     for name, result in derived.items():
         (tertiary if isinstance(result, TertiaryObjectsResult) else secondary)[name] = (
@@ -1111,6 +1247,9 @@ def _serialize_run(
             "primary": {name: asdict(value) for name, value in primary.items()},
             "secondary": secondary,
             "tertiary": tertiary,
+            "watershed": {
+                name: labels.ravel() for name, labels in run.watershed.items()
+            },
             "measurements": measurements,
             "object_shapes": shapes,
             "derived_images": {

@@ -147,16 +147,6 @@ def test_orientation_sign_of_a_symmetric_object_matches_regionprops() -> None:
     assert orientation[0] == REGIONPROPS_ORIENTATION
 
 
-def test_3d_shape_request_reports_the_explicit_gap() -> None:
-    labels = np.ones((3, 4, 5), dtype=np.uint32)
-    with pytest.raises(ValueError, match="2D"):
-        measure(
-            {"DNA": np.zeros(labels.shape)},
-            {"Cells": labels},
-            families=["object_size_shape"],
-        )
-
-
 def test_legacy_default_families_do_not_gain_shape_columns() -> None:
     labels = np.ones((4, 4), dtype=np.uint32)
     result = measure({"DNA": np.ones(labels.shape)}, {"Cells": labels})

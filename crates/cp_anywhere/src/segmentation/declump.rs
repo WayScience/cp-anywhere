@@ -423,7 +423,7 @@ fn label8(binary: &[bool], w: usize, h: usize) -> (Vec<u32>, u32) {
 /// measures a well-defined mathematical quantity, not a heuristic:
 /// any correct implementation agrees).
 #[allow(clippy::needless_range_loop)]
-fn edt_1d(f: &[f64]) -> Vec<f64> {
+pub(super) fn edt_1d(f: &[f64]) -> Vec<f64> {
     let n = f.len();
     let mut v = vec![0usize; n];
     let mut z = vec![0.0f64; n + 1];

@@ -252,6 +252,7 @@ impl RunResult {
             "primary": primary,
             "secondary": secondary,
             "tertiary": tertiary,
+            "watershed": self.watershed,
             "derived_images": derived_images,
             "skeleton_graphs": self.skeleton_graphs.iter().map(|g| json!({
                 "vertices_csv": g.vertices_csv, "edges_csv": g.edges_csv,

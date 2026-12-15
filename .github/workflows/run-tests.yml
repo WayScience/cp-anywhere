@@ -183,6 +183,10 @@ jobs:
         run: node scripts/wasm/check_cell_compare.mjs
       - name: Check WASM object crops against the shared fixture
         run: node scripts/wasm/check_object_export.mjs
+      - name: Check WASM volume Watershed and intensity against CellProfiler
+        run: node scripts/wasm/check_watershed_volume.mjs
+      - name: Check WASM volume occupancy against CellProfiler
+        run: node scripts/wasm/check_area_occupied_volume.mjs
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium

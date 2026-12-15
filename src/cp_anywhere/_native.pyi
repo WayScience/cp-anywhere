@@ -4,6 +4,31 @@ from typing import Any
 
 import numpy as np
 
+_WatershedDeclump = tuple[int, str, tuple[np.ndarray, bool] | None]
+
+def refine_watershed_markers(
+    surface: np.ndarray,
+    labels: np.ndarray,
+    shape: tuple[int, ...],
+    declump: _WatershedDeclump,
+) -> np.ndarray: ...
+def distance_watershed_volume(
+    surface: np.ndarray,
+    shape: tuple[int, ...],
+    footprint: int,
+    downsample: int,
+    float32: bool,
+    declump: _WatershedDeclump | None = None,
+) -> np.ndarray: ...
+def marker_watershed_volume(
+    surface: np.ndarray,
+    markers: np.ndarray,
+    shape: tuple[int, ...],
+    mask: np.ndarray | None,
+    connectivity: int,
+    compactness: float,
+    watershed_line: bool,
+) -> np.ndarray: ...
 def search_classical(request_json: str) -> str: ...
 def cell_field_checks(
     cells: np.ndarray,  # type: ignore[name-defined]
@@ -73,7 +98,9 @@ def measure_object_skeleton(
     intensity: np.ndarray | None,
 ) -> dict[str, Any]: ...
 def measure_image_skeleton(pixels: np.ndarray) -> tuple[int, int]: ...
-def measure_binary_area(pixels: np.ndarray) -> tuple[float, float, float]: ...
+def measure_binary_area(
+    pixels: np.ndarray, spacing: tuple[float, float, float] | None = None
+) -> tuple[float, float, float]: ...
 def measure_object_area(labels: np.ndarray) -> tuple[float, float, float]: ...
 
 # Only present in native builds that enable the stardist-model feature.

@@ -9,6 +9,58 @@ Full declared scope, including every explicit gap, is in
 `spec/segmentation-modules.md`; this page is the distilled status
 dashboard.
 
+## Volumetric marker Watershed
+
+For a 3D grayscale surface and precomputed marker labels, use
+`cp_anywhere.marker_watershed(surface, markers)`, Rust's
+`segmentation::watershed::marker_watershed`, or WASM's `markerWatershed`.
+The axes are `(z, y, x)`. All three take an optional explicit mask, support
+face, edge, and corner connectivity, and expose compactness and watershed
+lines. They return the same raster-order object IDs as CellProfiler 4.2.8.
+
+The shared oracle runs CellProfiler's Watershed and then
+MeasureObjectIntensity on 72 synthetic cases. The tests compare the labels
+exactly and all 21 object intensity and location columns numerically in
+Rust, Python, and WASM. The oracle generator is
+`scripts/cppipe/generate_watershed_volume.py`.
+
+The `.cppipe` executors also support revision 3 in basic Markers mode.
+The imported pipeline is checked on three masked volumes for labels, object
+counts and centers, and downstream intensity measurements. The 2D
+`IdentifyPrimaryObjects` feature set below is separate.
+
+### Advanced declumping in Markers and Distance modes
+
+Imported pipelines can enable advanced settings and choose `Shape` or
+`Intensity` as the declump method. Both methods take seeds from the distance
+transform of the first flood's foreground. `Shape` uses that transform for
+the second flood. `Intensity` uses a named grayscale reference volume on the
+same grid. A multichannel reference is not supported. Both methods support
+Gaussian smoothing,
+seed spacing, the internal-distance threshold, border exclusion, the seed
+limit, and Ball, Cube, or Octahedron dilation. In Markers mode, the second
+flood uses nonzero surface voxels as its mask. In Distance mode, it applies
+the first pass's Otsu threshold to the original volume to make the mask.
+If the first pass downsamples X and Y, declumping still runs at the original
+resolution.
+
+For each method, Rust, Python, and WASM match CellProfiler 4.2.8 labels and
+object counts on 18 Markers cases and 72 Distance cases. This includes
+CellProfiler's unsigned label wrap, which can erase the first basin when
+background is present.
+
+### Volumetric Distance Watershed
+
+Use `cp_anywhere.distance_watershed(volume, footprint=8, downsample=1)`,
+Rust's `segmentation::distance_watershed::distance_watershed_with_options`,
+WASM's `distanceWatershed`, or a `.cppipe` with basic Distance mode. No marker
+image is needed. With `Downsample` above one, the reference averages YX blocks
+with zero padding, segments the smaller volume, and resizes labels back to
+the original grid with nearest-neighbor interpolation before relabeling.
+The direct and imported runs match CellProfiler 4.2.8 labels exactly on 30
+cases, including downsampling factors 2, 3, and 5 and float32 and float64
+threshold regressions. Use an imported pipeline for advanced declumping.
+
 ## Cross-target verification status
 
 Both native Rust/Python and the WASM (browser) build pass all 104
@@ -29,7 +81,7 @@ one documented tolerance exception, identical to the one below).
 | `unclump_method = "Laplacian of Gaussian"`                                                      | Not implemented (explicit gap) |
 | `low_res_maxima` downsampled maxima detection                                                   | Covered                        |
 | `threshold.global_operation = "Measurement"`                                                    | Not implemented (explicit gap) |
-| 3D/volumetric segmentation, `IdentifySecondaryObjects`/`IdentifyTertiaryObjects`                | Out of scope for this release  |
+| 3D marker Watershed (direct and `.cppipe`)                                                      | Covered as described above     |
 
 **Every "Covered" row above is independently verified against the real,
 pinned CellProfiler 4.2.8 oracle** — not assumed correct by code

@@ -10,10 +10,12 @@ readme = "../../README.md"
 # These checkout-only tests and benchmarks use the repository's fixture corpus.
 exclude = [
     "benches/",
+    "tests/area_occupied_volume.rs",
     "tests/cell_compare.rs",
     "tests/cppipe_parser.rs",
     "tests/image_quality_summary.rs",
     "tests/outline_overlay.rs",
+    "tests/size_shape_volume.rs",
     "tests/data/",
     "tests/stardist_decode.rs",
     "tests/stardist_fixtures/",
@@ -25,6 +27,9 @@ exclude = [
     "tests/autosegment_documents.rs",
     "tests/cppipe_seed_oracle.rs",
     "tests/pretrained_parity.rs",
+    "tests/watershed_volume.rs",
+    "tests/watershed_advanced_volume.rs",
+    "tests/watershed_distance_volume.rs",
     "tests/pretrained_fixtures/",
 ]
 

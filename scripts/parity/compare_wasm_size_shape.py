@@ -126,20 +126,132 @@ def compare_context(outputs: list[dict], scopes: dict) -> int:
     return checked
 
 
+def volume_inputs() -> tuple[list[dict], dict]:
+    """Load direct 3D measurement cases without changing packed oracle rows."""
+    oracle = ROOT / "fixtures/size_shape_volume/oracle.json"
+    cases = json.loads(oracle.read_text())["cases"]
+    inputs = [
+        {
+            "shape": case["shape"],
+            "images": {"DNA": [0.0] * len(case["labels"])},
+            "objects": {"Cells": case["labels"]},
+            "image_id": name,
+            "families": ["object_size_shape"],
+            "size_shape_calculate_zernikes": True,
+            "size_shape_calculate_advanced": False,
+        }
+        for name, case in cases.items()
+    ]
+    advanced_cases = {
+        f"advanced/{name}": {
+            **case,
+            "columns": {**case["columns"], "AreaShape_Solidity": case["solidity"]},
+        }
+        for name, case in cases.items()
+        if "solidity" in case
+    }
+    inputs += [
+        {
+            **item,
+            "image_id": f"advanced/{item['image_id']}",
+            "size_shape_calculate_advanced": True,
+        }
+        for item in inputs
+        if f"advanced/{item['image_id']}" in advanced_cases
+    ]
+    cases.update(advanced_cases)
+    return inputs, cases
+
+
+def compare_volume_columns(result: dict, case: dict, context: str) -> tuple[int, int]:
+    """Check measurements and count the known LAPACK difference separately."""
+    if "error" in result:
+        raise AssertionError(f"{context}: {result['error']}")
+    present = sorted(set(case["labels"]) - {0})
+    ids = list(range(1, max(present, default=0) + 1))
+    gaps = set(ids) - set(present)
+    if result["object_ids"] != {"Cells": ids}:
+        raise AssertionError(f"{context}: object IDs differ")
+    actual = result["features"]["Cells"]
+    if actual.keys() != case["columns"].keys():
+        raise AssertionError(f"{context}: column names differ")
+    checked = 0
+    known = 0
+    for feature, oracle_values in case["columns"].items():
+        column = actual[feature]
+        if len(column) != len(ids) or any(
+            column[id_ - 1] != {"nonfinite": "NaN"} for id_ in gaps
+        ):
+            raise AssertionError(f"{context}.{feature}: ID slots differ")
+        values = [column[id_ - 1] for id_ in present]
+        reference = oracle_values
+        if (
+            context.rsplit(".", 1)[-1].removeprefix("advanced/") == "tunnel_and_gap"
+            and feature == "AreaShape_MinorAxisLength"
+        ):
+            # CP's rank-one inertia matrix leaves a tiny roundoff residue.
+            if values.pop() != 0.0:
+                raise AssertionError(f"{context}.{feature}: expected a zero minor axis")
+            reference = reference[:-1]
+            known += 1
+        if feature == "AreaShape_Solidity":
+            expected = [
+                {"nonfinite": "+Infinity"} if v == "Infinity" else v for v in reference
+            ]
+            if values != expected:
+                raise AssertionError(f"{context}.{feature}: {values!r} != {expected!r}")
+        else:
+            np.testing.assert_allclose(
+                values,
+                reference,
+                rtol=1e-10,
+                atol=1e-10,
+                err_msg=f"{context}.{feature}",
+            )
+        checked += len(values)
+    return checked, known
+
+
+def compare_volume(outputs: list[dict], cases: dict) -> tuple[int, int]:
+    """Check standard 3D columns, missing ID slots, and named errors."""
+    checked = known = 0
+    for output, (case_name, case) in zip(outputs, cases.items(), strict=True):
+        for entrypoint in ("json", "typed"):
+            result = output[entrypoint]
+            context = f"{entrypoint}.{case_name}"
+            if "error" in case:
+                expected = (
+                    case["error"].rstrip(".")
+                    if case_name != "singleton_axis"
+                    else "nonempty 3D labels require"
+                )
+                if expected not in result.get("error", ""):
+                    raise AssertionError(
+                        f"{context}: expected {expected!r}, got {result}"
+                    )
+                continue
+            count, differences = compare_volume_columns(result, case, context)
+            checked += count
+            known += differences
+    return checked, known
+
+
 def compare() -> dict[str, int | str]:
     """Execute both WASM entry points and compare every selected column."""
     inputs, expected = fixture_inputs()
     full_fields, scopes = context_inputs()
+    volumes, volume_cases = volume_inputs()
     completed = subprocess.run(
         ["node", str(ROOT / "examples/browser-vite/run-size-shape-check.mjs")],
-        input=json.dumps(inputs + full_fields, allow_nan=False),
+        input=json.dumps(inputs + full_fields + volumes, allow_nan=False),
         capture_output=True,
         text=True,
         check=True,
         timeout=120,
     )
     outputs = json.loads(completed.stdout)
-    if len(outputs) != len(inputs) + len(full_fields):
+    first_volume = len(inputs) + len(full_fields)
+    if len(outputs) != first_volume + len(volumes):
         raise AssertionError("browser output case count does not match inputs")
     column_count = 0
     scalar_count = 0
@@ -164,6 +276,7 @@ def compare() -> dict[str, int | str]:
                 )
                 column_count += 1
                 scalar_count += len(values)
+    volume_checked, volume_known = compare_volume(outputs[first_volume:], volume_cases)
     return {
         "runtime": "real Playwright Chromium, wasm32-unknown-unknown",
         "cases": len(inputs),
@@ -172,8 +285,11 @@ def compare() -> dict[str, int | str]:
         "scalar_comparisons": scalar_count,
         "full_label_cases": len(full_fields),
         "full_label_zernike_comparisons": compare_context(
-            outputs[len(inputs) :], scopes
+            outputs[len(inputs) : first_volume], scopes
         ),
+        "volume_cases": len(volume_cases),
+        "volume_scalar_comparisons": volume_checked,
+        "volume_known_axis_differences": volume_known,
         "mismatches": 0,
     }
 

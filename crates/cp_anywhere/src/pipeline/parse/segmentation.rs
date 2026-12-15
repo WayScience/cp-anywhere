@@ -1,6 +1,116 @@
 use super::RawModule;
 use serde_json::{json, Value};
 
+pub(super) fn watershed(raw: &RawModule<'_>) -> Result<Value, String> {
+    let [input_image, output_object, advanced, mode, markers_image, mask, connectivity, compactness, footprint, downsample, watershed_line, declump @ ..] =
+        raw.exact::<19>()?;
+    let advanced = raw.yes_no("Use advanced settings?", advanced)?;
+    if !matches!(mode, "Distance" | "Markers") {
+        return Err(raw.error("supports only Distance and Markers modes"));
+    }
+    if [input_image, output_object]
+        .iter()
+        .any(|&name| name.is_empty() || name == "None")
+    {
+        return Err(raw.error("requires named input and output"));
+    }
+    let declump = if advanced {
+        watershed_declump(raw, declump)?
+    } else {
+        Value::Null
+    };
+    if mode == "Distance" {
+        let width = raw.count("Footprint", footprint)?;
+        let factor = raw.count("Downsample", downsample)?;
+        if !(1..=i64::from(i32::MAX)).contains(&factor) {
+            return Err(
+                raw.error("Distance Watershed requires a positive downsample factor fitting int32")
+            );
+        }
+        if !(1..=i64::from(i32::MAX)).contains(&width) {
+            return Err(raw.error("Distance Watershed requires a positive footprint fitting int32"));
+        }
+        let connectivity = if advanced {
+            watershed_connectivity(raw, connectivity)?
+        } else {
+            1
+        };
+        return Ok(
+            json!({"input_image": input_image, "output_object": output_object,
+                "distance_footprint": width, "downsample": factor,
+                "markers_image": null, "mask_image": null,
+                "connectivity": connectivity, "compactness": 0.0, "watershed_line": false,
+                "declump": declump,
+            }),
+        );
+    }
+    if [input_image, output_object, markers_image]
+        .iter()
+        .any(|&name| name.is_empty() || name == "None")
+    {
+        return Err(raw.error("requires named input, output, and markers"));
+    }
+    let connectivity = watershed_connectivity(raw, connectivity)?;
+    let compactness = raw.float("Compactness", compactness)?;
+    if compactness < 0.0 {
+        return Err(raw.error("compactness must be finite and nonnegative"));
+    }
+    Ok(json!({
+        "input_image": input_image, "output_object": output_object,
+        "markers_image": markers_image, "mask_image": (mask != "Leave blank").then_some(mask),
+        "connectivity": connectivity, "compactness": compactness,
+        "distance_footprint": null, "downsample": 1,
+        "declump": declump,
+        "watershed_line": raw.yes_no("Separate watershed labels", watershed_line)?,
+    }))
+}
+
+fn watershed_connectivity(raw: &RawModule<'_>, value: &str) -> Result<i64, String> {
+    let connectivity = raw.count("Connectivity", value)?;
+    if !(1..=3).contains(&connectivity) {
+        return Err(raw.error("connectivity must be 1, 2 or 3"));
+    }
+    Ok(connectivity)
+}
+
+fn watershed_declump(raw: &RawModule<'_>, settings: [&str; 8]) -> Result<Value, String> {
+    let [method, reference, sigma, spacing, threshold, border, max_seeds, strel] = settings;
+    let reference = match method {
+        "Shape" => None,
+        "Intensity" if !matches!(reference, "" | "None" | "Leave blank") => Some(reference),
+        "Intensity" => {
+            return Err(raw.error("Intensity declumping requires a named reference image"))
+        }
+        _ => return Err(raw.error("advanced Watershed requires Shape or Intensity declumping")),
+    };
+    let sigma = raw.float("Smoothing factor", sigma)?;
+    let spacing = raw.count("Minimum seed distance", spacing)?;
+    let threshold = raw.float("Minimum internal distance", threshold)?;
+    let border = raw.count("Excluded border", border)?;
+    let max_seeds = raw.count("Maximum seeds", max_seeds)?;
+    let (footprint, size) = strel.split_once(',').unwrap_or((strel, ""));
+    let footprint = footprint.to_ascii_lowercase();
+    if !matches!(footprint.as_str(), "ball" | "cube" | "octahedron") {
+        return Err(raw.error("requires Ball, Cube or Octahedron for advanced seed dilation"));
+    }
+    let size = raw.count("Structuring element size", size)?;
+    let max = i64::from(i32::MAX);
+    if !(0.0..=i32::MAX as f64 / 4.0).contains(&sigma)
+        || threshold < 0.0
+        || !(0..=max).contains(&spacing)
+        || !(0..=max).contains(&border)
+        || !(-1..=max).contains(&max_seeds)
+        || !(1..=max).contains(&size)
+    {
+        return Err(raw.error("has invalid advanced settings"));
+    }
+    Ok(
+        json!({"sigma": sigma, "min_distance": spacing, "threshold_rel": threshold,
+        "exclude_border": border, "max_seeds": (max_seeds >= 0).then_some(max_seeds),
+        "footprint": footprint, "footprint_size": size, "reference_image": reference}),
+    )
+}
+
 pub(super) fn primary(raw: &RawModule<'_>) -> Result<Value, String> {
     let [input_image, output_object, size_range, exclude_size, exclude_border_objects, unclump, watershed, smoothing_filter_size, maxima_suppression_size, low_res_maxima, fill_holes, automatic_smoothing, automatic_suppression, limit_choice, maximum_object_count, use_advanced, tail @ ..] =
         raw.exact::<34>()?;

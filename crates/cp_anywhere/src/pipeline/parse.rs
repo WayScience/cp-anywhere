@@ -12,6 +12,7 @@ mod segmentation;
 
 const PIPELINE_FIELDS: &[&str] = &[
     "segmentation_steps",
+    "watershed_steps",
     "secondary_steps",
     "tertiary_steps",
     "measurement_steps",
@@ -46,7 +47,11 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
     let mut module_order = Vec::new();
     let mut analysis_started = false;
     let mut late_started = false;
+    let mut voxel_spacing = None;
     for raw in raw_modules(text)? {
+        if raw.enabled && raw.name == "NamesAndTypes" && raw.revision == "8" {
+            voxel_spacing = names_and_types_spacing(&raw)?;
+        }
         if !raw.enabled {
             pipeline
                 .entry("skipped_modules")
@@ -56,6 +61,7 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
         }
         let (revision, field, translate): (&str, &str, Translator) = match raw.name {
             "IdentifyPrimaryObjects" => ("15", "segmentation_steps", segmentation::primary),
+            "Watershed" => ("3", "watershed_steps", segmentation::watershed),
             "IdentifySecondaryObjects" => ("10", "secondary_steps", segmentation::secondary),
             "IdentifyTertiaryObjects" => ("3", "tertiary_steps", segmentation::tertiary),
             "MeasureImageIntensity" => ("4", "measurement_steps", measurement::image_intensity),
@@ -119,6 +125,7 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
         analysis_started |= matches!(
             field,
             "segmentation_steps"
+                | "watershed_steps"
                 | "secondary_steps"
                 | "tertiary_steps"
                 | "measurement_steps"
@@ -172,7 +179,27 @@ pub(super) fn parse(text: &str) -> Result<(Value, Option<String>), String> {
         )?;
     }
     let order_error = forward_object_reference(&module_order, &pipeline);
-    Ok((json!(pipeline), order_error))
+    let mut plan = json!(pipeline);
+    plan["voxel_spacing_zyx"] = json!(voxel_spacing);
+    Ok((plan, order_error))
+}
+
+fn names_and_types_spacing(raw: &RawModule<'_>) -> Result<Option<[f64; 3]>, String> {
+    let ["Yes", x, y, z, ..] = raw.settings.get(9..).unwrap_or_default() else {
+        return Ok(None);
+    };
+    let [x, y, z] = [x, y, z].map(|value| raw.float("Relative pixel spacing", value));
+    let (x, y, z) = (x?, y?, z?);
+    // CP 4.2.8 passes (Z, X, Y) to Image, which normalizes by entry 1.
+    let spacing = [z / x, 1.0, y / x];
+    if x <= 0.0
+        || spacing
+            .iter()
+            .any(|&value| !value.is_finite() || value <= 0.0)
+    {
+        return Err(raw.error("voxel spacing must be finite and positive"));
+    }
+    Ok(Some(spacing))
 }
 
 fn forward_object_reference(
@@ -183,7 +210,7 @@ fn forward_object_reference(
     for (position, &(_, field, index)) in order.iter().enumerate() {
         if matches!(
             field,
-            "segmentation_steps" | "secondary_steps" | "tertiary_steps"
+            "segmentation_steps" | "watershed_steps" | "secondary_steps" | "tertiary_steps"
         ) {
             if let Some(name) = pipeline[field][index]["output_object"].as_str() {
                 producers.entry(name).or_insert(position);

@@ -73,7 +73,7 @@ pub struct Input<'a> {
     pub objects: &'a [(&'a str, &'a [u32])],
     pub mask: Option<&'a [bool]>,
     pub families: Families,
-    /// None leaves shape measurements disabled; Some selects the 2D module.
+    /// None disables size/shape; Some selects it using the input dimensionality.
     pub size_shape: Option<SizeShapeOptions>,
     /// Object scopes to compute Neighbors for. Empty (the default for
     /// every pre-existing caller) preserves `families.neighbors`'s own
@@ -476,9 +476,6 @@ pub fn measure_with_image_precision(
         }
     }
     if let Some(options) = input.size_shape {
-        if input.shape.len() != 2 {
-            return Err("MeasureObjectSizeShape currently supports 2D labels only".into());
-        }
         for (scope, labels) in input.objects {
             let present: Vec<u32> = labels
                 .iter()
@@ -507,14 +504,24 @@ pub fn measure_with_image_precision(
                     .collect();
                 &dense
             };
-            let mut columns = size_shape::measure(measured, input.shape[0], input.shape[1])?;
-            columns.extend(size_shape_moments::measure(
-                measured,
-                input.shape[0],
-                input.shape[1],
-                options.calculate_zernikes,
-                options.calculate_advanced,
-            )?);
+            let columns = if let &[depth, rows, cols] = input.shape {
+                // CellProfiler ignores the Zernike flag for 3D labels.
+                size_shape::measure_volume_with_options(
+                    measured,
+                    [depth, rows, cols],
+                    options.calculate_advanced,
+                )?
+            } else {
+                let mut columns = size_shape::measure(measured, input.shape[0], input.shape[1])?;
+                columns.extend(size_shape_moments::measure(
+                    measured,
+                    input.shape[0],
+                    input.shape[1],
+                    options.calculate_zernikes,
+                    options.calculate_advanced,
+                )?);
+                columns
+            };
             let slots = present.last().map_or(0, |&id| id as usize);
             for (name, values) in columns {
                 let values = if consecutive {

@@ -44,6 +44,11 @@
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
 
+#[path = "size_shape_volume.rs"]
+mod volume;
+pub(crate) use volume::classic_surface_area;
+pub use volume::{measure_volume, measure_volume_with_options};
+
 const FEATURES: [&str; 25] = [
     "Area",
     "Perimeter",

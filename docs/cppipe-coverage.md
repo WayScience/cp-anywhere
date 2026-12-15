@@ -29,6 +29,8 @@ file-matching/organization modules (`Images`, `Metadata`,
 `NamesAndTypes`, `Groups`, ...) are recognized and skipped --
 `pipeline.skipped_modules` lists them -- not executed; you supply
 already-loaded image arrays by name, same as `cp_anywhere.measure`.
+The importer reads the 3D spacing settings from `NamesAndTypes` revision 8
+for surface area of binary volumes, without running its file-matching rules.
 
 Every out-of-scope setting (an older pipeline revision, "basic mode",
 a non-`"Adjacent"` `MeasureObjectNeighbors` distance method, an
@@ -45,9 +47,19 @@ on the same test image). The CLI also accepts a pipeline directly:
 cp-anywhere --pipeline my_pipeline.cppipe --image DNA=dna.tif --output result.json
 ```
 
+`Watershed` (revision 3) accepts a 3D grayscale surface, an unsigned integer
+marker image, and an optional mask image in Markers mode. Distance mode
+takes a 3D grayscale surface and generates its own seeds. Both modes support
+advanced `Shape` and `Intensity` declumping with volumetric seed dilation.
+`Intensity` needs a named grayscale reference volume with the surface shape.
+Python's `run_detailed().watershed` returns named ZYX label arrays. Rust and
+WASM return flat named label buffers in `watershed` and their shapes in
+`object_shapes`. The labels can feed downstream measurement steps. The
+Distance mode `Downsample` setting averages along Y and X, never Z.
+
 ## Additional measurement families
 
-- Area occupied (`MeasureImageAreaOccupied`, revision 5) reports foreground area, perimeter, and total area for 2D binary images, labeled object sets, or both. Look for `AreaOccupied_AreaOccupied_<name>`, `AreaOccupied_Perimeter_<name>`, and `AreaOccupied_TotalArea_<name>` under `measurement.features["Image"]`. Object perimeters are rounded separately before summing. 3D and parent-image masks are not supported.
+- Area occupied (`MeasureImageAreaOccupied`, revision 5) reports foreground area, perimeter, and total area for 2D inputs, or `VolumeOccupied`, `SurfaceArea`, and `TotalVolume` for 3D inputs. It accepts binary images, labeled object sets, or both. Look for `AreaOccupied_<feature>_<name>` under `measurement.features["Image"]`. For 3D binary images, `SurfaceArea` uses the pipeline's relative voxel spacing when available; the volume columns still count voxels. Object perimeters and surfaces are rounded separately before summing. Object surfaces use unit spacing; object parent-image spacing and masks are not yet supported.
 
 - Image skeleton (`MeasureImageSkeleton`, revision 1) reports branch pixels and endpoints for a supplied 2D or 3D skeleton. Look for `Skeleton_Branches_<name>` and `Skeleton_Endpoints_<name>` under `measurement.features["Image"]`. This module measures an existing skeleton; it does not create one.
 

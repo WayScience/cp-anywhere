@@ -19,6 +19,7 @@ mod outline_overlay;
 mod splinedist;
 #[cfg(feature = "stardist-model")]
 mod stardist;
+mod watershed;
 
 /// Label metrics, wrapped for NumPy arrays: the arrays are validated in
 /// Python and passed as contiguous `uint32`; see `cp_anywhere.metrics`.
@@ -1246,13 +1247,22 @@ fn measure_image_skeleton(pixels: PyReadonlyArrayDyn<'_, f64>) -> PyResult<(i64,
 }
 
 #[pyfunction]
-fn measure_binary_area(pixels: PyReadonlyArrayDyn<'_, f64>) -> PyResult<(f64, f64, f64)> {
+#[pyo3(signature = (pixels, spacing=None))]
+fn measure_binary_area(
+    pixels: PyReadonlyArrayDyn<'_, f64>,
+    spacing: Option<[f64; 3]>,
+) -> PyResult<(f64, f64, f64)> {
     use numpy::PyUntypedArrayMethods;
 
     let values = pixels
         .as_slice()
         .map_err(|_| PyValueError::new_err("image must be C-contiguous"))?;
-    cp_anywhere::image_geometry::binary_area(pixels.shape(), values).map_err(PyValueError::new_err)
+    cp_anywhere::image_geometry::binary_area_with_spacing(
+        pixels.shape(),
+        values,
+        spacing.unwrap_or([1.0; 3]),
+    )
+    .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
@@ -1453,6 +1463,18 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     autosegment_docs::register(module)?;
     cell_compare::register(module)?;
     object_export::register(module)?;
+    module.add_function(wrap_pyfunction!(
+        watershed::refine_watershed_markers,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(
+        watershed::distance_watershed_volume,
+        module
+    )?)?;
+    module.add_function(wrap_pyfunction!(
+        watershed::marker_watershed_volume,
+        module
+    )?)?;
     module.add_function(wrap_pyfunction!(sample_parameters, module)?)?;
     module.add_function(wrap_pyfunction!(image_quality::assess_quality, module)?)?;
     module.add_function(wrap_pyfunction!(

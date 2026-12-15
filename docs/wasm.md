@@ -164,6 +164,23 @@ browser (see `docs/browser-integration.md`) -- this is the shape a
 browser-based consumer needing **both** segmentation and feature
 extraction from cp-anywhere would use, not a theoretical API surface.
 
+## 3D marker Watershed
+
+`markerWatershed(surface, markers, shape, mask, connectivity, compactness, watershedLine)` takes a flat `Float64Array` surface, `Uint32Array` marker IDs,
+and a three-element `Uint32Array` shape in `(z, y, x)` order. Pass
+`undefined` or a `Uint8Array` mask, connectivity `1`, `2`, or `3`, a
+nonnegative compactness, and a boolean for watershed lines. It returns
+flat `Uint32Array` labels on the same grid, suitable for `measure()`.
+This is CellProfiler's non-advanced Markers mode; it does not generate
+seeds automatically. For basic Distance mode, call
+`distanceWatershed(surface, shape, footprint, downsample?, float32?)` with
+the same surface and shape types. It finds its own seeds. The optional
+`downsample` factor (default 1) applies along Y and X only. Set `float32` to
+`true` to match block averaging and Otsu thresholding of a float32 source;
+otherwise the direct API uses float64. The `.cppipe` runner uses CellProfiler's
+normal image conversion. Use `run_cppipe` for advanced `Shape` or `Intensity`
+declumping in either mode. The direct functions only run the initial flood.
+
 ## Object crops as table bytes
 
 `exportObjectCrops(requestJson, pixels, labels)` returns one row per object:

@@ -941,13 +941,16 @@ def measure(
     strided arrays are converted once. Do not mutate inputs during this call.
 
     The original three default families are unchanged. Select
-    ``families=["object_size_shape"]`` explicitly for 2D shape measurements.
-    ``size_shape_calculate_zernikes=True`` adds 30 Zernike columns to the
-    25 standard columns; ``size_shape_calculate_advanced=True`` adds 53
-    moment/inertia columns. Shape measurements ignore the image mask and
-    keep every value in the row of its own object ID: IDs with no pixels are
-    NaN, and no row is shifted. 3D shape requests raise errors, not
-    substitute columns.
+    ``families=["object_size_shape"]`` explicitly for shape measurements.
+    For 2D labels, ``size_shape_calculate_zernikes=True`` adds 30 Zernike
+    columns to the 25 standard columns. ``size_shape_calculate_advanced=True``
+    adds 53 moment/inertia columns. For 3D ZYX labels, the 17 standard columns
+    use unit voxel spacing. The Zernike flag has no effect in 3D. The advanced
+    flag adds ``AreaShape_Solidity`` (object volume divided by convex hull
+    volume). Objects with coplanar voxel centers return positive infinity.
+
+    Shape measurements ignore the image mask and keep each value in the row
+    of its own object ID. IDs with no pixels have NaN values.
 
     ``neighbors_scopes`` selects which object set(s) ``MeasureObjectNeighbors``
     runs against itself. Defaults to ``("Cells",)`` when the

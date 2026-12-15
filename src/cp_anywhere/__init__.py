@@ -61,6 +61,7 @@ from .segment import (
     object_shape_summary,
 )
 from .texture import TextureResult, measure_texture
+from .watershed import distance_watershed, marker_watershed
 
 __all__ = [
     "ColocalizationResult",
@@ -96,6 +97,7 @@ __all__ = [
     "apply_illumination",
     "calculate_illumination",
     "calculate_illumination_across",
+    "distance_watershed",
     "estimate_object_diameter",
     "estimate_object_size_um",
     "evaluate_thresholds",
@@ -106,6 +108,7 @@ __all__ = [
     "load_array",
     "load_pipeline",
     "load_plate_illumination_pipeline",
+    "marker_watershed",
     "measure",
     "measure_colocalization",
     "measure_files",

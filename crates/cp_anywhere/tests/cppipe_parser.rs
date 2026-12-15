@@ -81,8 +81,13 @@ fn header_and_block_parsing_preserves_positional_values_and_skipped_order() {
         parse(&original).unwrap()
     );
     let empty = parse(&original.replace("ModuleCount:1", "ModuleCount:0")).unwrap();
-    assert_eq!(empty.as_object().unwrap().len(), 18);
-    assert!(empty.as_object().unwrap().values().all(|v| *v == json!([])));
+    assert_eq!(empty.as_object().unwrap().len(), 20);
+    assert!(empty["voxel_spacing_zyx"].is_null());
+    assert!(empty
+        .as_object()
+        .unwrap()
+        .iter()
+        .all(|(key, value)| { key == "voxel_spacing_zyx" || *value == json!([]) }));
 }
 
 #[test]

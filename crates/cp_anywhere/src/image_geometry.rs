@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::size_shape::perimeter;
+use crate::size_shape::{classic_surface_area, perimeter};
 
 fn image_size(shape: &[usize], len: usize) -> Result<(usize, usize), String> {
     match shape {
@@ -13,8 +13,39 @@ fn image_size(shape: &[usize], len: usize) -> Result<(usize, usize), String> {
     }
 }
 
-/// Count occupied pixels and estimate the perimeter of a 2D binary image.
+/// Count occupied pixels and measure perimeter (2D) or surface area (3D).
+/// Three-dimensional measurements use unit voxel spacing.
 pub fn binary_area(shape: &[usize], pixels: &[f64]) -> Result<(f64, f64, f64), String> {
+    binary_area_with_spacing(shape, pixels, [1.0; 3])
+}
+
+/// Measure binary area with spacing in ZYX order; only 3D surface area uses it.
+pub fn binary_area_with_spacing(
+    shape: &[usize],
+    pixels: &[f64],
+    spacing: [f64; 3],
+) -> Result<(f64, f64, f64), String> {
+    if let [z, y, x] = *shape {
+        if spacing
+            .iter()
+            .any(|&value| !value.is_finite() || value <= 0.0)
+        {
+            return Err("voxel spacing must be finite and positive".into());
+        }
+        let shape = volume_shape([z, y, x], pixels.len())?;
+        let mut count = 0;
+        for &value in pixels {
+            match value {
+                0.0 => (),
+                1.0 => count += 1,
+                _ => return Err("requires a binary image containing only zero and one".into()),
+            }
+        }
+        let area = volume_surface(shape, count, pixels.len(), [0; 3], shape, spacing, |i| {
+            pixels[i] != 0.0
+        })?;
+        return Ok((count as f64, area, pixels.len() as f64));
+    }
     let (rows, cols) = image_size(shape, pixels.len())?;
     if pixels.iter().any(|&value| value != 0.0 && value != 1.0) {
         return Err("requires a binary image containing only zero and one".into());
@@ -28,8 +59,11 @@ pub fn binary_area(shape: &[usize], pixels: &[f64]) -> Result<(f64, f64, f64), S
     ))
 }
 
-/// Count occupied pixels and sum the rounded perimeters of labeled 2D regions.
+/// Count occupied pixels and sum rounded perimeters (2D) or surfaces (3D).
 pub fn object_area(shape: &[usize], labels: &[u32]) -> Result<(f64, f64, f64), String> {
+    if let [z, y, x] = *shape {
+        return object_volume(volume_shape([z, y, x], labels.len())?, labels);
+    }
     let (_, cols) = image_size(shape, labels.len())?;
     let mut indices: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     let mut count = 0;
@@ -54,6 +88,65 @@ pub fn object_area(shape: &[usize], labels: &[u32]) -> Result<(f64, f64, f64), S
         length += perimeter(&mask, height, width).round_ties_even();
     }
     Ok((count as f64, length, labels.len() as f64))
+}
+
+fn volume_shape(shape: [usize; 3], len: usize) -> Result<[usize; 3], String> {
+    if shape.contains(&0) || shape.into_iter().try_fold(1, usize::checked_mul) != Some(len) {
+        return Err("expected a nonempty 3D grid matching the data length".into());
+    }
+    Ok(shape)
+}
+
+fn volume_surface(
+    shape: [usize; 3],
+    count: usize,
+    len: usize,
+    low: [usize; 3],
+    high: [usize; 3],
+    spacing: [f64; 3],
+    foreground: impl Fn(usize) -> bool,
+) -> Result<f64, String> {
+    if count == 0 {
+        return Ok(0.0);
+    }
+    if shape.contains(&1) || count == len {
+        return Err(
+            "surface area requires foreground and background and at least two voxels per axis"
+                .into(),
+        );
+    }
+    Ok(classic_surface_area(shape, low, high, spacing, foreground))
+}
+
+fn object_volume(shape: [usize; 3], labels: &[u32]) -> Result<(f64, f64, f64), String> {
+    let mut bounds = BTreeMap::new();
+    let mut count = 0;
+    for (i, &id) in labels.iter().enumerate().filter(|(_, id)| **id != 0) {
+        let xyz = crate::coords(i, &shape);
+        let (count_for_id, low, high) = bounds.entry(id).or_insert((0, xyz, xyz));
+        *count_for_id += 1;
+        count += 1;
+        for (axis, &coord) in xyz.iter().enumerate() {
+            low[axis] = low[axis].min(coord);
+            high[axis] = high[axis].max(coord);
+        }
+    }
+    let mut surface = 0.0;
+    for (id, (count_for_id, low, high)) in bounds {
+        // Include the cubes immediately before the bounding box. Do not pad
+        // the image itself: the reference does not add faces at the edges.
+        surface += volume_surface(
+            shape,
+            count_for_id,
+            labels.len(),
+            low.map(|v| v.saturating_sub(1)),
+            high.map(|v| v + 1),
+            [1.0; 3],
+            |i| labels[i] == id,
+        )?
+        .round_ties_even();
+    }
+    Ok((count as f64, surface, labels.len() as f64))
 }
 
 /// Count branch pixels and endpoints on a prepared 2D or 3D skeleton.

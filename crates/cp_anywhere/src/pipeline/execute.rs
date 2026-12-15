@@ -456,7 +456,8 @@ fn segmentation_config(
     build_config(&config)
 }
 
-const PRODUCERS: [(&str, &str); 3] = [
+const PRODUCERS: [(&str, &str); 4] = [
+    ("watershed_steps", "Watershed"),
     ("segmentation_steps", "IdentifyPrimaryObjects"),
     ("secondary_steps", "IdentifySecondaryObjects"),
     ("tertiary_steps", "IdentifyTertiaryObjects"),
@@ -477,6 +478,19 @@ fn check_object_dependencies(plan: &Value, state: &State) -> Result<(), String> 
                     "Supplied object set {name:?} is produced by {module}"
                 ));
             }
+        }
+    }
+    for step in steps(plan, "watershed_steps") {
+        let name = text(step, "output_object")?;
+        if !available.insert(name)
+            || PRODUCERS.iter().any(|&(field, _)| {
+                field != "watershed_steps"
+                    && steps(plan, field).any(|s| s["output_object"].as_str() == Some(name))
+            })
+        {
+            return Err(format!(
+                "Object set {name:?} is already produced by the pipeline"
+            ));
         }
     }
     for step in steps(plan, "segmentation_steps") {
@@ -548,6 +562,111 @@ fn check_object_dependencies(plan: &Value, state: &State) -> Result<(), String> 
         }
     }
     Ok(())
+}
+
+fn run_watershed(plan: &Value, state: &mut State) -> Result<(), String> {
+    use crate::segmentation::advanced_watershed::{
+        refine_distance, Declump, DeclumpPass, Reference,
+    };
+    use crate::segmentation::distance_watershed::distance_watershed_with_options;
+
+    let module = "Watershed";
+    for step in steps(plan, "watershed_steps") {
+        let image = require_image(state, module, text(step, "input_image")?)?;
+        let shape: [usize; 3] = image
+            .shape
+            .as_slice()
+            .try_into()
+            .map_err(|_| "Watershed requires a 3D ZYX surface")?;
+        let declump = &step["declump"];
+        let settings: Option<Declump> =
+            serde_json::from_value(declump.clone()).map_err(|e| format!("Watershed: {e}"))?;
+        let reference = if let Some(name) = declump["reference_image"].as_str() {
+            let reference = require_image(state, module, name)?;
+            if reference.shape != image.shape {
+                return Err("Watershed reference image must have the surface shape".into());
+            }
+            Some((
+                reference.converted(),
+                !matches!(reference.dtype, Dtype::Bool),
+            ))
+        } else {
+            None
+        };
+        let connectivity = size(step, "connectivity")?;
+        let pass = settings.as_ref().map(|settings| DeclumpPass {
+            settings,
+            connectivity,
+            reference: reference.as_ref().map(|(pixels, float32)| Reference {
+                pixels,
+                float32: *float32,
+            }),
+        });
+        let labels = if step["distance_footprint"].is_null() {
+            run_marker_watershed(step, state, image, &shape, pass)?
+        } else {
+            let pixels = image.converted();
+            let footprint = size(step, "distance_footprint")?;
+            let downsample = size(step, "downsample")?;
+            let float32 = !matches!(image.dtype, Dtype::Bool);
+            match pass {
+                None => distance_watershed_with_options(
+                    &pixels, &shape, footprint, downsample, float32,
+                )?,
+                Some(pass) => {
+                    refine_distance(&pixels, &shape, footprint, downsample, float32, pass)
+                        .map_err(|e| format!("Watershed: {e}"))?
+                }
+            }
+        };
+        let name = text(step, "output_object")?.to_owned();
+        state.shapes.insert(name.clone(), shape.to_vec());
+        state.raw_labels.insert(name, labels);
+    }
+    Ok(())
+}
+
+fn run_marker_watershed(
+    step: &Value,
+    state: &State,
+    image: &Plane,
+    shape: &[usize; 3],
+    pass: Option<crate::segmentation::advanced_watershed::DeclumpPass<'_>>,
+) -> Result<Vec<u32>, String> {
+    use crate::segmentation::advanced_watershed::refine_markers;
+    use crate::segmentation::watershed::{marker_watershed, MarkerWatershedOptions};
+
+    let module = "Watershed";
+    let markers = require_image(state, module, text(step, "markers_image")?)?;
+    if markers.shape != image.shape
+        || !matches!(markers.dtype, Dtype::Uint8 | Dtype::Uint16 | Dtype::Uint32)
+    {
+        return Err("Watershed requires an integer marker image with the surface shape".into());
+    }
+    let seeds = markers.labels().map_err(|e| format!("Watershed: {e}"))?;
+    let mask = if let Some(name) = step["mask_image"].as_str() {
+        let mask = require_image(state, module, name)?;
+        if mask.shape != image.shape {
+            return Err("Watershed mask must have the surface shape".into());
+        }
+        Some(mask.values.iter().map(|&v| v != 0.0).collect::<Vec<_>>())
+    } else {
+        None
+    };
+    let options = MarkerWatershedOptions {
+        connectivity: size(step, "connectivity")?,
+        compactness: number(step, "compactness")?,
+        watershed_line: boolean(step, "watershed_line")?,
+    };
+    let pixels = image.converted();
+    let first = marker_watershed(&pixels, &seeds, mask.as_deref(), shape, options)
+        .map_err(|e| format!("Watershed: {e}"))?;
+    match pass {
+        None => Ok(first),
+        Some(pass) => {
+            refine_markers(&pixels, &first, shape, pass).map_err(|e| format!("Watershed: {e}"))
+        }
+    }
 }
 
 fn run_segmentation(plan: &Value, state: &mut State) -> Result<(), String> {
@@ -693,6 +812,54 @@ fn input_labels(name: &str, plane: &Plane) -> Result<Vec<u32>, String> {
         ));
     }
     Ok(labels)
+}
+
+fn watershed_measurements(
+    plan: &Value,
+    state: &State,
+    table: &mut Option<crate::ResultTable>,
+) -> Result<(), String> {
+    for step in steps(plan, "watershed_steps") {
+        let name = text(step, "output_object")?;
+        let (shape, labels) = state
+            .objects(name)
+            .ok_or_else(|| missing_objects("Watershed", name))?;
+        let count = labels.iter().copied().max().unwrap_or(0);
+        let mut sums = vec![([0.0; 3], 0usize); count as usize];
+        for (i, &label) in labels.iter().enumerate() {
+            if label == 0 {
+                continue;
+            }
+            let (coordinates, size) = &mut sums[label as usize - 1];
+            for (sum, coord) in coordinates.iter_mut().zip(crate::coords(i, shape)) {
+                *sum += coord as f64;
+            }
+            *size += 1;
+        }
+        let table = table.get_or_insert_with(empty_table);
+        table.features.entry("Image".into()).or_default().insert(
+            format!("Count_{name}"),
+            crate::Column::Float(vec![f64::from(count)]),
+        );
+        let columns = table.features.entry(name.to_owned()).or_default();
+        for (axis, name) in ["Z", "Y", "X"].into_iter().enumerate() {
+            columns.insert(
+                format!("Location_Center_{name}"),
+                crate::Column::Float(
+                    sums.iter()
+                        .map(|(sum, size)| sum[axis] / *size as f64)
+                        .collect(),
+                ),
+            );
+        }
+        let ids: Vec<i64> = (1..=i64::from(count)).collect();
+        columns.insert(
+            "Number_Object_Number".into(),
+            crate::Column::Int(ids.clone()),
+        );
+        table.object_ids.insert(name.to_owned(), ids);
+    }
+    Ok(())
 }
 
 fn empty_table() -> crate::ResultTable {
@@ -843,15 +1010,18 @@ pub(super) fn run(
     }
     state.masks = masks_by_name;
     let mut columns = ImageColumns::new();
-    let skipped = run_preprocessing(plan, &mut state, &names, &scaling, &mut columns)?;
+    let skipped_before_analysis =
+        run_preprocessing(plan, &mut state, &names, &scaling, &mut columns)?;
     let mut measurements = None;
-    if !skipped {
+    if !skipped_before_analysis {
         if let Some(error) = object_order_error {
             return Err(error.into());
         }
         check_object_dependencies(plan, &state)?;
+        run_watershed(plan, &mut state)?;
         run_segmentation(plan, &mut state)?;
         measurements = measure::measure(plan, &mut state)?;
+        watershed_measurements(plan, &state, &mut measurements)?;
         super::overlay::run(plan, &mut state)?;
     }
     if !columns.is_empty() {
@@ -863,9 +1033,20 @@ pub(super) fn run(
             .extend(columns);
     }
     // FlagImage steps placed after the measurement modules read that table.
-    let skipped = skipped || run_late_flags(plan, &state, &mut measurements)?;
+    let skipped = skipped_before_analysis || run_late_flags(plan, &state, &mut measurements)?;
+    let watershed = steps(plan, "watershed_steps")
+        .filter(|_| !skipped_before_analysis)
+        .filter_map(|step| {
+            let name = step["output_object"].as_str()?;
+            state
+                .raw_labels
+                .remove(name)
+                .map(|labels| (name.to_owned(), labels))
+        })
+        .collect();
     Ok(RunResult {
         skipped,
+        watershed,
         primary: state.primary,
         secondary: state.secondary,
         tertiary: state.tertiary,

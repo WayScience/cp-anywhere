@@ -66,5 +66,12 @@ This software is based in part on the work of the Independent JPEG Group.
 It also writes PNG with the `png` crate and zlib streams with `miniz_oxide`
 (both MIT or Apache-2.0).
 
+## Volumetric Watershed
+
+The marker-controlled flood follows scikit-image v0.21.0. See
+`crates/cp_anywhere/LICENSE-scikit-image` for the BSD-3-Clause notice.
+Distance-mode peak detection and flooding follow mahotas v1.4.18; see
+`crates/cp_anywhere/LICENSE-mahotas` for the MIT and BSD notices.
+
 Dependency notices remain in their package distributions and lockfiles.
 Fixture-specific source and redistribution terms are recorded alongside fixture provenance.

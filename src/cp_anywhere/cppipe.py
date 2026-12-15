@@ -38,6 +38,7 @@ supplies already-loaded image arrays by the same names the pipeline's
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import asdict, dataclass, field, replace
 from math import isfinite
@@ -89,6 +90,7 @@ from cp_anywhere.segment import (
     identify_tertiary_objects,
 )
 from cp_anywhere.texture import measure_texture
+from cp_anywhere.watershed import VOLUME_NDIM, marker_watershed
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
@@ -110,6 +112,9 @@ _THRESHOLD_SETTING_VERSION = 12
 _MEASURE_OBJECT_INTENSITY_REVISION = 4
 _MEASURE_IMAGE_INTENSITY_REVISION = 4
 _MEASURE_OBJECT_NEIGHBORS_REVISION = 3
+_NAMES_AND_TYPES_REVISION = 8
+_NAMES_AND_TYPES_SPACING_START = 9
+_NAMES_AND_TYPES_SPACING_STOP = 13
 _ISO_REVISION = 10
 _ITO_REVISION = 3
 _MOSS_REVISION = 3
@@ -478,6 +483,84 @@ class SegmentationStep:
     input_image: str
     output_object: str
     config: dict[str, object]
+
+
+@dataclass(frozen=True)
+class WatershedStep:
+    """Distance or marker-controlled Watershed on a named volume."""
+
+    input_image: str
+    output_object: str
+    markers_image: str | None = None
+    mask_image: str | None = None
+    connectivity: int = 1
+    compactness: float = 0.0
+    watershed_line: bool = False
+    distance_footprint: int | None = None
+    downsample: int = 1
+    declump: dict[str, object] | None = None
+
+    def _declump_inputs(
+        self, images: Mapping[str, np.ndarray], shape: tuple[int, ...]
+    ) -> tuple[int, str, tuple[np.ndarray, bool] | None] | None:
+        if self.declump is None:
+            return None
+        reference = None
+        name = self.declump.get("reference_image")
+        if isinstance(name, str):
+            _require(name in images, f"Watershed needs reference image {name!r}")
+            image = images[name]
+            _require(
+                image.shape == shape,
+                "Watershed reference image must have the surface shape",
+            )
+            reference = (_cp_converted_pixels(image).ravel(), image.dtype != np.bool_)
+        return self.connectivity, json.dumps(self.declump), reference
+
+    def run(self, images: Mapping[str, np.ndarray]) -> np.ndarray:
+        for name in (self.input_image, self.markers_image, self.mask_image):
+            _require(name is None or name in images, f"Watershed needs image {name!r}")
+        pixels = _cp_converted_pixels(images[self.input_image])
+        declump = self._declump_inputs(images, pixels.shape)
+        if self.distance_footprint is not None:
+            _require(pixels.ndim == VOLUME_NDIM, "Watershed requires a 3D ZYX surface")
+            try:
+                return _native.distance_watershed_volume(
+                    pixels.ravel(),
+                    pixels.shape,
+                    self.distance_footprint,
+                    self.downsample,
+                    images[self.input_image].dtype != np.bool_,
+                    declump,
+                ).reshape(pixels.shape)
+            except ValueError as error:
+                raise CppipeError(f"Watershed: {error}") from error
+        assert self.markers_image is not None
+        markers = images[self.markers_image]
+        _require(
+            markers.dtype.kind == "u"
+            and markers.dtype.itemsize <= np.dtype(np.uint32).itemsize,
+            "Watershed requires a uint8, uint16 or uint32 marker image",
+        )
+        try:
+            first = marker_watershed(
+                pixels,
+                markers,
+                mask=None if self.mask_image is None else images[self.mask_image] != 0,
+                connectivity=self.connectivity,
+                compactness=self.compactness,
+                watershed_line=self.watershed_line,
+            )
+            if declump is None:
+                return first
+            return _native.refine_watershed_markers(
+                pixels.ravel(),
+                first.ravel(),
+                pixels.shape,
+                declump,
+            ).reshape(first.shape)
+        except ValueError as error:
+            raise CppipeError(f"Watershed: {error}") from error
 
 
 @dataclass(frozen=True)
@@ -954,6 +1037,144 @@ def _translate_threshold_tail(values: dict[str, str]) -> dict[str, object]:
             values["number_of_deviations"]
         )
     return config
+
+
+def _translate_watershed(raw: _RawModule) -> WatershedStep:
+    revision, settings = 3, 19
+    _require(
+        raw.variable_revision_number == revision,
+        f"Watershed requires variable_revision_number={revision}",
+    )
+    _require(len(raw.settings) == settings, f"Watershed requires {settings} settings")
+    (
+        source,
+        output,
+        advanced,
+        mode,
+        markers,
+        mask,
+        conn,
+        compact,
+        footprint,
+        downsample,
+        line,
+        *declump,
+    ) = raw.settings
+    _require(
+        advanced in _YES_NO and mode in ("Distance", "Markers"),
+        "Watershed supports only Distance and Markers modes",
+    )
+    _require(
+        all(name and name != "None" for name in (source, output)),
+        "Watershed requires named input and output",
+    )
+    if mode == "Distance":
+        step = _translate_distance_watershed(source, output, footprint, downsample)
+        if advanced == "Yes":
+            return replace(
+                step,
+                connectivity=_watershed_connectivity(conn),
+                declump=_translate_watershed_declump(declump),
+            )
+        return step
+    _require(
+        all(name and name != "None" for name in (source, output, markers)),
+        "Watershed requires named input, output, and markers",
+    )
+    try:
+        compactness = float(compact)
+    except ValueError as error:
+        raise CppipeError("Watershed requires numeric compactness") from error
+    connectivity = _watershed_connectivity(conn)
+    _require(
+        np.isfinite(compactness) and compactness >= 0,
+        "Watershed compactness must be finite and nonnegative",
+    )
+    _require(line in _YES_NO, "Watershed Separate watershed labels requires Yes or No")
+    return WatershedStep(
+        source,
+        output,
+        markers,
+        None if mask == "Leave blank" else mask,
+        connectivity,
+        compactness,
+        _YES_NO[line],
+        declump=_translate_watershed_declump(declump) if advanced == "Yes" else None,
+    )
+
+
+def _watershed_connectivity(value: str) -> int:
+    try:
+        connectivity = int(value)
+    except ValueError as error:
+        raise CppipeError("Watershed requires integer connectivity") from error
+    _require(connectivity in (1, 2, 3), "Watershed connectivity must be 1, 2 or 3")
+    return connectivity
+
+
+def _translate_watershed_declump(settings: list[str]) -> dict[str, object]:
+    method, reference, sigma, spacing, threshold, border, limit, strel = settings
+    _require(
+        method in ("Shape", "Intensity"),
+        "Advanced Watershed requires Shape or Intensity declumping",
+    )
+    if method == "Intensity":
+        _require(
+            reference not in ("", "None", "Leave blank"),
+            "Intensity declumping requires a named reference image",
+        )
+    footprint, _, width = strel.partition(",")
+    footprint = footprint.lower()
+    _require(
+        footprint in ("ball", "cube", "octahedron"),
+        "Watershed requires Ball, Cube or Octahedron for advanced seed dilation",
+    )
+    try:
+        blur, relative = float(sigma), float(threshold)
+        distance, margin, count, size = map(int, (spacing, border, limit, width))
+    except ValueError as error:
+        raise CppipeError("Watershed requires numeric advanced settings") from error
+    max_int = np.iinfo(np.int32).max
+    _require(
+        0 <= blur <= max_int / 4
+        and np.isfinite(relative)
+        and relative >= 0
+        and 0 <= distance <= max_int
+        and 0 <= margin <= max_int
+        and -1 <= count <= max_int
+        and 1 <= size <= max_int,
+        "Watershed has invalid advanced settings",
+    )
+    return {
+        "sigma": blur,
+        "threshold_rel": relative,
+        "min_distance": distance,
+        "exclude_border": margin,
+        "max_seeds": None if count == -1 else count,
+        "footprint": footprint,
+        "footprint_size": size,
+        "reference_image": reference if method == "Intensity" else None,
+    }
+
+
+def _translate_distance_watershed(
+    source: str, output: str, footprint: str, downsample: str
+) -> WatershedStep:
+    try:
+        width, factor = int(footprint), int(downsample)
+    except ValueError as error:
+        raise CppipeError(
+            "Distance Watershed requires integer footprint and downsample"
+        ) from error
+    _require(
+        0 < factor <= np.iinfo(np.int32).max,
+        "Distance Watershed requires a positive downsample factor fitting int32",
+    )
+    _require(
+        0 < width <= np.iinfo(np.int32).max,
+        "Distance Watershed requires a positive footprint fitting int32",
+    )
+    return WatershedStep(source, output, distance_footprint=width, downsample=factor)
 
 
 def _translate_identify_primary_objects(raw: _RawModule) -> SegmentationStep:
@@ -2504,33 +2725,42 @@ def _measure_area_occupied(
     step: MeasurementStep,
     images: Mapping[str, np.ndarray],
     objects: Mapping[str, np.ndarray],
+    spacing: tuple[float, float, float] | None,
 ) -> dict[str, float]:
     columns = {}
     try:
         for name in step.images:
             _require(name in images, f"{step.module_name} needs image {name!r}")
             area, perimeter, total = _native.measure_binary_area(
-                np.ascontiguousarray(images[name], dtype=np.float64)
+                np.ascontiguousarray(images[name], dtype=np.float64), spacing
             )
-            columns.update(_area_columns(name, area, perimeter, total))
+            columns.update(
+                _area_columns(name, images[name].ndim, area, perimeter, total)
+            )
         for name in step.objects:
             _require(name in objects, _missing_objects(step.module_name, name))
             area, perimeter, total = _native.measure_object_area(
                 np.ascontiguousarray(objects[name], dtype=np.uint32)
             )
-            columns.update(_area_columns(name, area, perimeter, total))
+            columns.update(
+                _area_columns(name, objects[name].ndim, area, perimeter, total)
+            )
     except ValueError as error:
         raise CppipeError(f"{step.module_name}: {error}") from error
     return columns
 
 
 def _area_columns(
-    name: str, area: float, perimeter: float, total: float
+    name: str, ndim: int, area: float, perimeter: float, total: float
 ) -> dict[str, float]:
+    keys = (
+        ("AreaOccupied", "Perimeter", "TotalArea")
+        if ndim == _IMAGE_NDIM
+        else ("VolumeOccupied", "SurfaceArea", "TotalVolume")
+    )
     return {
-        f"AreaOccupied_AreaOccupied_{name}": area,
-        f"AreaOccupied_Perimeter_{name}": perimeter,
-        f"AreaOccupied_TotalArea_{name}": total,
+        f"AreaOccupied_{key}_{name}": value
+        for key, value in zip(keys, (area, perimeter, total), strict=True)
     }
 
 
@@ -2583,6 +2813,7 @@ def _translate_measure_image_area_occupied(raw: _RawModule) -> MeasurementStep:
 
 
 _TRANSLATORS = {
+    "Watershed": _translate_watershed,
     "MeasureImageAreaOccupied": _translate_measure_image_area_occupied,
     "MeasureImageSkeleton": _translate_measure_image_skeleton,
     "MeasureImageOverlap": _translate_overlap,
@@ -2648,6 +2879,7 @@ class Pipeline:
     """
 
     segmentation_steps: list[SegmentationStep] = field(default_factory=list)
+    watershed_steps: list[WatershedStep] = field(default_factory=list)
     secondary_steps: list[SecondaryObjectsStep] = field(default_factory=list)
     tertiary_steps: list[TertiaryObjectsStep] = field(default_factory=list)
     measurement_steps: list[MeasurementStep] = field(default_factory=list)
@@ -2669,6 +2901,7 @@ class Pipeline:
     image_step_order: list[str] = field(default_factory=list)
     flag_image_steps: list[FlagImageStep] = field(default_factory=list)
     image_quality_steps: list[ImageQualityStep] = field(default_factory=list)
+    voxel_spacing_zyx: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
         # Keep validation metadata and the Python-only rules texts out of the
@@ -2788,7 +3021,7 @@ class Pipeline:
         )
         return result.primary, result.secondary, result.measurements
 
-    def run_detailed(  # noqa: PLR0913
+    def run_detailed(  # noqa: C901, PLR0913 -- keep run and skip ordering explicit
         self,
         images: Mapping[str, np.ndarray],
         *,
@@ -2827,13 +3060,22 @@ class Pipeline:
                 prepared_masks[name] = plane != 0
         primary, secondary, measured = {}, {}, None
         skeleton_graphs: list[SkeletonGraph] = []
+        watershed_labels: dict[str, np.ndarray] = {}
         if not skipped:
             if self._object_order_error is not None:
                 raise CppipeError(self._object_order_error)
             self._check_object_dependencies(all_images, supplied, diagnostics)
+            for step in self.watershed_steps:
+                watershed_labels[step.output_object] = step.run(all_images)
             primary, secondary, measured = self._run_prepared(
-                all_images, supplied, diagnostics, skeleton_graphs, prepared_masks
+                all_images,
+                supplied | watershed_labels,
+                diagnostics,
+                skeleton_graphs,
+                prepared_masks,
             )
+        if watershed_labels:
+            measured = _watershed_measurements(watershed_labels, measured)
         if columns:
             if measured is None:
                 measured = MeasurementResult("Image", {}, {}, [])
@@ -2867,6 +3109,7 @@ class Pipeline:
             },
             skipped,
             skeleton_graphs,
+            watershed_labels,
         )
 
     def _check_object_dependencies(
@@ -2877,16 +3120,24 @@ class Pipeline:
     ) -> None:
         producers = (
             *self.segmentation_steps,
+            *self.watershed_steps,
             *self.secondary_steps,
             *self.tertiary_steps,
         )
+        seen = set(objects)
         for step in producers:
-            if step.output_object in objects:
+            if step.output_object in seen and (
+                step.output_object in objects
+                or any(
+                    w.output_object == step.output_object for w in self.watershed_steps
+                )
+            ):
                 raise CppipeError(
                     f"Object set {step.output_object!r} is already produced "
                     "by the pipeline"
                 )
-        available = set(objects)
+            seen.add(step.output_object)
+        available = set(objects) | {step.output_object for step in self.watershed_steps}
         full = set(diagnostics)
         for step in self.segmentation_steps:
             available.add(step.output_object)
@@ -3183,7 +3434,10 @@ class Pipeline:
                 )
             elif geometry_step.family == "image_area_occupied":
                 image_geometry = _measure_area_occupied(
-                    geometry_step, measurement_images, all_object_labels
+                    geometry_step,
+                    measurement_images,
+                    all_object_labels,
+                    self.voxel_spacing_zyx,
                 )
             else:
                 image_geometry = _measure_overlap(
@@ -3483,6 +3737,27 @@ class PipelineRunResult:
     derived_images: dict[str, np.ndarray]
     skipped: bool
     skeleton_graphs: list[SkeletonGraph] = field(default_factory=list)
+    watershed: dict[str, np.ndarray] = field(default_factory=dict)
+
+
+def _watershed_measurements(
+    objects: Mapping[str, np.ndarray], measured: MeasurementResult | None
+) -> MeasurementResult:
+    table = measured if measured is not None else MeasurementResult("Image", {}, {}, [])
+    counts = table.features.setdefault("Image", {})
+    for name, labels in objects.items():
+        z, y, x = np.nonzero(labels)
+        selected = labels[z, y, x]
+        sizes = np.bincount(selected, minlength=1)[1:]
+        ids = np.arange(1, len(sizes) + 1, dtype=np.int64)
+        columns = table.features.setdefault(name, {})
+        for axis, coords in zip("ZYX", (z, y, x), strict=True):
+            moments = np.bincount(selected, weights=coords, minlength=1)[1:]
+            columns[f"Location_Center_{axis}"] = moments / sizes
+        columns["Number_Object_Number"] = ids
+        table.object_ids[name] = ids
+        counts[f"Count_{name}"] = float(len(ids))
+    return table
 
 
 def _missing_objects(module: str, name: str) -> str:
@@ -3642,10 +3917,11 @@ def _image_math(pixels: np.ndarray, step: ImageMathStep) -> np.ndarray:
     return result
 
 
-def _append_step(
+def _append_step(  # noqa: C901 -- explicit routing by translated step type
     pipeline: Pipeline,
     step: (
         SegmentationStep
+        | WatershedStep
         | SecondaryObjectsStep
         | TertiaryObjectsStep
         | GranularityStep
@@ -3681,6 +3957,8 @@ def _append_step(
         _append_output_step(pipeline, step)
     elif isinstance(step, SegmentationStep):
         pipeline.segmentation_steps.append(step)
+    elif isinstance(step, WatershedStep):
+        pipeline.watershed_steps.append(step)
     elif isinstance(step, SecondaryObjectsStep):
         pipeline.secondary_steps.append(step)
     elif isinstance(step, TertiaryObjectsStep):
@@ -3823,15 +4101,22 @@ def inspect_pipeline(
                 raw.name, step, available, full, non_seeds
             )
             if detail is None and isinstance(
-                step, (SegmentationStep, SecondaryObjectsStep, TertiaryObjectsStep)
+                step,
+                (
+                    SegmentationStep,
+                    WatershedStep,
+                    SecondaryObjectsStep,
+                    TertiaryObjectsStep,
+                ),
             ):
                 name = step.output_object
                 if name in external:
                     detail = f"Object set {name!r} is already produced by {raw.name}"
                 else:
                     available.add(name)
-                    full.add(name)
-                    if isinstance(step, SegmentationStep):
+                    if not isinstance(step, WatershedStep):
+                        full.add(name)
+                    if isinstance(step, (SegmentationStep, WatershedStep)):
                         non_seeds.discard(name)
                     else:
                         non_seeds.add(name)
@@ -3915,7 +4200,13 @@ def _forward_object_reference(translated: Iterable[tuple[str, object]]) -> str |
     positions: dict[str, int] = {}
     for position, (_, step) in enumerate(steps):
         if isinstance(
-            step, (SegmentationStep, SecondaryObjectsStep, TertiaryObjectsStep)
+            step,
+            (
+                SegmentationStep,
+                WatershedStep,
+                SecondaryObjectsStep,
+                TertiaryObjectsStep,
+            ),
         ):
             positions.setdefault(step.output_object, position)
     for position, (module, step) in enumerate(steps):
@@ -3954,6 +4245,28 @@ def _run_radial_groups(
     return columns
 
 
+def _names_and_types_spacing(raw: _RawModule) -> tuple[float, float, float] | None:
+    fields = raw.settings[_NAMES_AND_TYPES_SPACING_START:_NAMES_AND_TYPES_SPACING_STOP]
+    if len(fields) != _NAMES_AND_TYPES_SPACING_STOP - _NAMES_AND_TYPES_SPACING_START:
+        return None
+    enabled, *xyz = fields
+    if enabled != "Yes":
+        return None
+    try:
+        x, y, z = map(float, xyz)
+        # CP 4.2.8 passes (Z, X, Y) to Image; Image normalizes by X.
+        spacing = z / x, 1.0, y / x
+    except (ValueError, ZeroDivisionError) as error:
+        raise CppipeError(
+            "NamesAndTypes: voxel spacing must be finite and positive"
+        ) from error
+    _require(
+        isfinite(x) and x > 0 and all(isfinite(v) and v > 0 for v in spacing),
+        "NamesAndTypes: voxel spacing must be finite and positive",
+    )
+    return spacing
+
+
 def load_pipeline(
     path: str | Path, *, rules_directory: str | Path | None = None
 ) -> Pipeline:
@@ -3979,6 +4292,12 @@ def load_pipeline(
     late_started = False
     for raw in _parse_text(text):
         module = raw.name
+        if (
+            raw.enabled
+            and module == "NamesAndTypes"
+            and raw.variable_revision_number == _NAMES_AND_TYPES_REVISION
+        ):
+            pipeline.voxel_spacing_zyx = _names_and_types_spacing(raw)
         translator = _TRANSLATORS.get(raw.name)
         if translator is None or not raw.enabled:
             pipeline.skipped_modules.append(module)
@@ -3999,6 +4318,7 @@ def load_pipeline(
             step,
             (
                 SegmentationStep,
+                WatershedStep,
                 SecondaryObjectsStep,
                 TertiaryObjectsStep,
                 MeasurementStep,

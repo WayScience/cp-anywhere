@@ -1,6 +1,7 @@
 {
   "fixtures/colocalization/flag_off_do_manders.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -34,10 +35,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/colocalization/objects_both_varied_sizes.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -73,7 +76,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/adaptive_otsu.cppipe": {
     "segmentation_steps": [
@@ -105,6 +109,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -175,7 +180,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/adaptive_sauvola.cppipe": {
     "segmentation_steps": [
@@ -207,6 +213,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -277,7 +284,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/declump_shape_propagate_manual_smoothing.cppipe": {
     "segmentation_steps": [
@@ -309,6 +317,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -379,7 +388,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/export_to_database/all_objects_overwrite_schema.cppipe": {
     "segmentation_steps": [
@@ -411,6 +421,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -482,7 +493,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/export_to_database/select_objects_never_overwrite.cppipe": {
     "segmentation_steps": [
@@ -514,6 +526,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -587,7 +600,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/fill_holes_border_limit.cppipe": {
     "segmentation_steps": [
@@ -619,6 +633,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -689,10 +704,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/illumination/illumination_calculate_apply.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -739,10 +756,12 @@
       "CorrectIlluminationApply"
     ],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/illumination/image_math_order.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -814,10 +833,12 @@
       "CorrectIlluminationApply"
     ],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/illumination/save_images.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -847,10 +868,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/image_quality/flag_all.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -905,10 +928,12 @@
         "late": false
       }
     ],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/image_quality/flag_any.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -963,10 +988,12 @@
         "late": false
       }
     ],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/image_quality/quality_flag.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -1042,7 +1069,8 @@
           }
         ]
       }
-    ]
+    ],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/li.cppipe": {
     "segmentation_steps": [
@@ -1074,6 +1102,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1144,7 +1173,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/manual.cppipe": {
     "segmentation_steps": [
@@ -1176,6 +1206,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1246,7 +1277,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/neighbors_excluded_border_object.cppipe": {
     "segmentation_steps": [
@@ -1278,6 +1310,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1348,7 +1381,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/neighbors_expand_until_adjacent.cppipe": {
     "segmentation_steps": [
@@ -1380,6 +1414,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1450,7 +1485,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/otsu_three_class_background.cppipe": {
     "segmentation_steps": [
@@ -1483,6 +1519,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1553,10 +1590,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/overlay_outlines/overlay.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -1811,7 +1850,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/robust_background.cppipe": {
     "segmentation_steps": [
@@ -1848,6 +1888,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -1918,7 +1959,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/secondary_border_discard/propagation.cppipe": {
     "segmentation_steps": [
@@ -1950,6 +1992,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -1988,7 +2031,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/secondary_border_discard/watershed_image.cppipe": {
     "segmentation_steps": [
@@ -2020,6 +2064,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -2057,7 +2102,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/secondary_regressions/pipeline_border_distance_n.cppipe": {
     "segmentation_steps": [
@@ -2089,6 +2135,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -2134,7 +2181,8 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/cppipe/size_shape/shrink.cppipe": {
     "segmentation_steps": [
@@ -2166,6 +2214,7 @@
         }
       }
     ],
+    "watershed_steps": [],
     "secondary_steps": [
       {
         "input_image": "Stain",
@@ -2281,10 +2330,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/granularity/defaults.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -2316,10 +2367,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/granularity/uneven.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -2351,10 +2404,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/intensity_distribution/high_bins_high_degree.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -2386,10 +2441,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "fixtures/texture/multi_scale.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [],
@@ -2422,10 +2479,12 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
   },
   "reference/pipelines/intensity_neighbors.cppipe": {
     "segmentation_steps": [],
+    "watershed_steps": [],
     "secondary_steps": [],
     "tertiary_steps": [],
     "measurement_steps": [
@@ -2499,6 +2558,145 @@
     "image_math_steps": [],
     "image_step_order": [],
     "flag_image_steps": [],
-    "image_quality_steps": []
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
+  },
+  "crates/cp_anywhere/tests/data/watershed_volume.cppipe": {
+    "segmentation_steps": [],
+    "watershed_steps": [
+      {
+        "input_image": "Surface",
+        "output_object": "Cells",
+        "markers_image": "Seeds",
+        "mask_image": "Mask",
+        "connectivity": 2,
+        "compactness": 0.25,
+        "watershed_line": true,
+        "distance_footprint": null,
+        "downsample": 1,
+        "declump": null
+      }
+    ],
+    "secondary_steps": [],
+    "tertiary_steps": [],
+    "measurement_steps": [
+      {
+        "module_name": "MeasureObjectIntensity",
+        "family": "object_intensity",
+        "images": [
+          "Surface"
+        ],
+        "objects": [
+          "Cells"
+        ],
+        "calculate_zernikes": true,
+        "calculate_advanced": false,
+        "wants_excluded_objects": false,
+        "wants_expand": false,
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
+      }
+    ],
+    "granularity_steps": [],
+    "intensity_distribution_steps": [],
+    "texture_steps": [],
+    "colocalization_steps": [],
+    "export_steps": [],
+    "illumination_calculate_steps": [],
+    "illumination_apply_steps": [],
+    "save_images_steps": [],
+    "overlay_outlines_steps": [],
+    "skipped_modules": [],
+    "image_math_steps": [],
+    "image_step_order": [],
+    "flag_image_steps": [],
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
+  },
+  "crates/cp_anywhere/tests/data/watershed_distance_volume.cppipe": {
+    "segmentation_steps": [],
+    "watershed_steps": [
+      {
+        "input_image": "Surface",
+        "output_object": "Cells",
+        "markers_image": null,
+        "mask_image": null,
+        "connectivity": 1,
+        "compactness": 0.0,
+        "watershed_line": false,
+        "distance_footprint": 8,
+        "downsample": 1,
+        "declump": null
+      }
+    ],
+    "secondary_steps": [],
+    "tertiary_steps": [],
+    "measurement_steps": [],
+    "granularity_steps": [],
+    "intensity_distribution_steps": [],
+    "texture_steps": [],
+    "colocalization_steps": [],
+    "export_steps": [],
+    "illumination_calculate_steps": [],
+    "illumination_apply_steps": [],
+    "save_images_steps": [],
+    "overlay_outlines_steps": [],
+    "skipped_modules": [],
+    "image_math_steps": [],
+    "image_step_order": [],
+    "flag_image_steps": [],
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": null
+  },
+  "fixtures/cppipe/area_occupied_volume/area_calibrated.cppipe": {
+    "segmentation_steps": [],
+    "watershed_steps": [],
+    "secondary_steps": [],
+    "tertiary_steps": [],
+    "measurement_steps": [
+      {
+        "module_name": "MeasureImageAreaOccupied",
+        "family": "image_area_occupied",
+        "images": [
+          "Binary"
+        ],
+        "objects": [
+          "Cells"
+        ],
+        "calculate_zernikes": true,
+        "calculate_advanced": false,
+        "wants_excluded_objects": false,
+        "wants_expand": false,
+        "neighbors_distance": null,
+        "skeleton_max_hole": null,
+        "overlap_emd": null,
+        "skeleton_branchpoint_name": null,
+        "skeleton_graph_intensity": null
+      }
+    ],
+    "granularity_steps": [],
+    "intensity_distribution_steps": [],
+    "texture_steps": [],
+    "colocalization_steps": [],
+    "export_steps": [],
+    "illumination_calculate_steps": [],
+    "illumination_apply_steps": [],
+    "save_images_steps": [],
+    "overlay_outlines_steps": [],
+    "skipped_modules": [
+      "NamesAndTypes"
+    ],
+    "image_math_steps": [],
+    "image_step_order": [],
+    "flag_image_steps": [],
+    "image_quality_steps": [],
+    "voxel_spacing_zyx": [
+      3.714285714285715,
+      1.0,
+      1.8571428571428574
+    ]
   }
 }

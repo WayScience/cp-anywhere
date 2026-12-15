@@ -22,6 +22,8 @@ File-matching/organization modules (`Images`, `Metadata`,
 `NamesAndTypes`, `Groups`, and anything else not explicitly listed
 above) are recognized and skipped -- reported in
 `Pipeline.skipped_modules`, never silently dropped -- not executed.
+For 3D binary surface area, the importer reads voxel spacing from
+`NamesAndTypes` revision 8 without running that module.
 The caller supplies already-loaded image arrays by the same names the
 pipeline's own modules reference (`cp_anywhere.io`/`cp_anywhere.cli`
 already handle loading files by name; replicating CellProfiler's own
@@ -425,13 +427,19 @@ an explicit `SaveImagesStep.write` can then save a supplied overlay array.
 ## `MeasureImageAreaOccupied` and `MeasureImageSkeleton`
 
 `MeasureImageAreaOccupied` revision 5 reads the mode and two name lists.
-Supported modes are `Binary Image`, `Objects`, and `Both` on 2D arrays.
+Supported modes are `Binary Image`, `Objects`, and `Both` on 2D arrays and
+3D ZYX volumes.
 Binary images must have zero and one as their prepared pixel values.
 Object sets use retained labels and may have sparse IDs. The outputs are
 `AreaOccupied_AreaOccupied_<name>`, `AreaOccupied_Perimeter_<name>`, and
 `AreaOccupied_TotalArea_<name>` under `Image`. The object mode rounds each
 label's perimeter before summing. This is distinct from merging all
-objects into one binary image. Volumes and parent-image masks are outside scope.
+objects into one binary image. The 3D features are `VolumeOccupied`,
+`SurfaceArea`, and `TotalVolume` with the same prefix and suffix. Volume
+columns count voxels. For binary images, surface area uses the pipeline's
+relative spacing or defaults to unit spacing. Object surfaces use unit
+spacing and are rounded for each label before summing. Object parent-image
+spacing and masks are outside scope.
 
 `MeasureImageSkeleton` revision 1 takes a named, prepared 2D or 3D skeleton
 image. It measures the foreground as supplied; it does not thin an image

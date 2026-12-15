@@ -2968,10 +2968,13 @@ mod tests {
     }
 }
 
+#[cfg(feature = "pipeline")]
+pub mod advanced_watershed;
 #[cfg(feature = "cellpose-model")]
 pub mod cellpose;
 pub mod declump;
 mod diagnostics;
+pub mod distance_watershed;
 mod holes;
 #[cfg(feature = "instanseg-model")]
 pub mod instanseg;
@@ -2983,6 +2986,7 @@ pub mod stardist;
 #[cfg(feature = "stardist-model")]
 pub mod stardist_model;
 pub mod tertiary;
+pub mod watershed;
 
 pub use diagnostics::{IntensityScale, SegmentationWarning};
 pub use size::{

@@ -13,6 +13,7 @@ use super::{pixel_count, Plane, State};
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct MeasurementPlan {
+    voxel_spacing_zyx: Option<[f64; 3]>,
     measurement_steps: Vec<MeasurementStep>,
     granularity_steps: Vec<GranularityStep>,
     intensity_distribution_steps: Vec<IntensityDistributionStep>,
@@ -184,7 +185,12 @@ pub(crate) fn measure(plan: &Value, state: &mut State) -> Result<Option<ResultTa
         .iter()
         .filter(|step| step.family == Family::ImageAreaOccupied)
     {
-        measure_area_occupied(step, state, &mut table)?;
+        measure_area_occupied(
+            step,
+            state,
+            &mut table,
+            plan.voxel_spacing_zyx.unwrap_or([1.0; 3]),
+        )?;
     }
     for step in &plan.measurement_steps {
         if matches!(step.family, Family::ImageOverlap | Family::ObjectOverlap) {
@@ -613,17 +619,21 @@ fn measure_area_occupied(
     step: &MeasurementStep,
     state: &State,
     table: &mut Option<ResultTable>,
+    spacing: [f64; 3],
 ) -> Result<(), String> {
     let module = &step.module_name;
-    let mut write = |name, values: Result<(f64, f64, f64), String>| {
+    let mut write = |name, ndim, values: Result<(f64, f64, f64), String>| {
         let (area, perimeter, total) = values.map_err(|error| format!("{module}: {error}"))?;
+        let keys = if ndim == 3 {
+            ["VolumeOccupied", "SurfaceArea", "TotalVolume"]
+        } else {
+            ["AreaOccupied", "Perimeter", "TotalArea"]
+        };
         merge_image(
             table,
-            [
-                (format!("AreaOccupied_AreaOccupied_{name}"), area),
-                (format!("AreaOccupied_Perimeter_{name}"), perimeter),
-                (format!("AreaOccupied_TotalArea_{name}"), total),
-            ],
+            keys.into_iter()
+                .zip([area, perimeter, total])
+                .map(|(key, value)| (format!("AreaOccupied_{key}_{name}"), value)),
         );
         Ok::<_, String>(())
     };
@@ -631,12 +641,21 @@ fn measure_area_occupied(
         let plane = image(state, module, name)?;
         write(
             name,
-            core::image_geometry::binary_area(&plane.shape, &plane.converted()),
+            plane.shape.len(),
+            core::image_geometry::binary_area_with_spacing(
+                &plane.shape,
+                &plane.converted(),
+                spacing,
+            ),
         )?;
     }
     for name in &step.objects {
         let (shape, labels) = object(state, module, name)?;
-        write(name, core::image_geometry::object_area(shape, labels))?;
+        write(
+            name,
+            shape.len(),
+            core::image_geometry::object_area(shape, labels),
+        )?;
     }
     Ok(())
 }

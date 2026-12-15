@@ -166,6 +166,7 @@ pub struct RunResult {
     pub primary: BTreeMap<String, SegmentationResult>,
     pub secondary: BTreeMap<String, SecondaryObjectsResult>,
     pub tertiary: BTreeMap<String, TertiaryObjectsResult>,
+    pub watershed: BTreeMap<String, Vec<u32>>,
     pub derived_images: BTreeMap<String, Plane>,
     pub skeleton_graphs: Vec<crate::object_skeleton::Graph>,
     pub object_shapes: BTreeMap<String, Vec<usize>>,
