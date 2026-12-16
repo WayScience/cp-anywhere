@@ -1246,6 +1246,77 @@ export function measureJson(input) {
 }
 
 /**
+ * Embed every object of every compartment through the pinned MorphEm
+ * ViT-Small graph (the caller passes the pinned ONNX bytes; the package
+ * ships no weights). `shape` is the shared grid; `image_names`/`images`
+ * and `object_names`/`objects` are flat row-major buffers, one buffer
+ * per named channel / compartment, on the camera's 16-bit scale
+ * (saturated pixels are exactly 65535). `crop_size` and `seed` match
+ * the Python API (`seed` is a 32-bit integer). Returns JSON-encoded
+ * `{"image_id": ..., "features": {scope: {column: [values]}},
+ * "object_ids": {scope: [ids]}, "feature_names": [...]}` -- the same
+ * per-object column shape the Python `MeasurementResult` holds, so the
+ * pinned-graph parity already proven in the Rust kernel's fixtures
+ * carries straight into the browser.
+ * @param {Uint32Array | number[]} shape
+ * @param {string[]} image_names
+ * @param {Float64Array | number[]} images
+ * @param {string[]} object_names
+ * @param {Uint32Array | number[]} objects
+ * @param {Uint8Array | number[]} model
+ * @param {number} crop_size
+ * @param {number} seed
+ * @param {string} image_id
+ * @returns {string}
+ */
+export function measureMorphem(shape, image_names, images, object_names, objects, model, crop_size, seed, image_id) {
+    let deferred11_0;
+    let deferred11_1;
+    try {
+        const val8 = +crop_size;
+        const val9 = +seed;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6;
+        try {
+            ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayJsValueToWasm0(image_names, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(images, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayJsValueToWasm0(object_names, wasm.__wbindgen_malloc_command_export);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArray32ToWasm0(objects, wasm.__wbindgen_malloc_command_export);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArray8ToWasm0(model, wasm.__wbindgen_malloc_command_export);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = passStringToWasm0(image_id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len6 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr6) { wasm.__wbindgen_free_command_export(ptr6, len6 * 1, 1); }
+            if (ptr5) { wasm.__wbindgen_free_command_export(ptr5, len5 * 1, 1); }
+            if (ptr4) { wasm.__wbindgen_free_command_export(ptr4, len4 * 4, 4); }
+            if (ptr3) { wasm.__externref_drop_slice_command_export(ptr3, len3); wasm.__wbindgen_free_command_export(ptr3, len3 * 4, 4); }
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__externref_drop_slice_command_export(ptr1, len1); wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.measureMorphem(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, val8, val9, ptr6, len6);
+        var ptr10 = ret[0];
+        var len10 = ret[1];
+        if (ret[3]) {
+            ptr10 = 0; len10 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred11_0 = ptr10;
+        deferred11_1 = len10;
+        return getStringFromWasm0(ptr10, len10);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred11_0, deferred11_1, 1);
+    }
+}
+
+/**
  * Run CellProfiler's 2D Haralick texture measurements on typed-array/
  * JSON input -- the same oracle-verified `cp_anywhere::texture`
  * core the Python binding (`cp_anywhere_python`) calls. Returns a JSON

@@ -432,6 +432,26 @@ each 2D channel and returns whole-image quality columns in the
 </div>
 <p>Without the extras installed, both functions raise an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that
 names the missing extra.</p>
+<p>MorphEm embeddings are a third optional family, but they are not an
+extra: the native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo
+feature (never downloaded or shipped unless you ask), and the pinned
+MorphEm graph comes to <code class="docutils literal notranslate"><span class="pre">measure_morphem</span></code> from your own path or the
+verified <code class="docutils literal notranslate"><span class="pre">fetch_morphem_model</span></code> helper. One 384-dim vector per channel
+per object, stored like every other family (<code class="docutils literal notranslate"><span class="pre">to_parquet</span></code> with
+<code class="docutils literal notranslate"><span class="pre">mode=&quot;array&quot;</span></code> reads the whole embedding back as one dense array). The
+same kernel runs in the browser, so native, WASM, Python, and the
+pinned oracle fixtures agree:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_morphem</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_16bit</span><span class="p">},</span>  <span class="c1"># camera-scale pixels; 65535 means saturated</span>
+    <span class="p">{</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">:</span> <span class="n">nuclei_labels</span><span class="p">},</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;morphem-vit-s.onnx&quot;</span><span class="p">,</span>
+    <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Without the feature, <code class="docutils literal notranslate"><span class="pre">measure_morphem</span></code> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming
+the rebuild command; without a graph, a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the pinned
+files.</p>
 </section>
 <section id="segmentation">
 <h3>Segmentation<a class="headerlink" href="#segmentation" title="Link to this heading">#</a></h3>
@@ -609,6 +629,12 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 </li>
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#cp-anywhere-dog">cp_anywhere.dog</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.dog.measure_dog"><code class="docutils literal notranslate"><span class="pre">measure_dog()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#cp-anywhere-morphem">cp_anywhere.morphem</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.morphem.MORPHEM_GRAPH_SHA256"><code class="docutils literal notranslate"><span class="pre">MORPHEM_GRAPH_SHA256</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.morphem.fetch_morphem_model"><code class="docutils literal notranslate"><span class="pre">fetch_morphem_model()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.morphem.measure_morphem"><code class="docutils literal notranslate"><span class="pre">measure_morphem()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#image-quality-gate">Image quality gate</a><ul>

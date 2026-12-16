@@ -134,6 +134,24 @@ whole-image quality columns (``DoG_<Measure>_<ImageName>``) in a
 ```
 
 ```{eval-rst}
+cp_anywhere.morphem
+-------------------
+Optional MorphEm embeddings: :func:`cp_anywhere.measure_morphem` embeds
+every object of every compartment through the pinned MorphEm ViT-Small
+graph (one 384-dim vector per channel per object) into a
+:class:`MeasurementResult`. Nothing ships or downloads the model: the
+native kernel is behind the opt-in ``morphem-model`` Cargo feature and
+the pinned graph comes from your own path or
+:func:`cp_anywhere.fetch_morphem_model`. The same native kernel backs
+WASM, so native, browser, oracle fixtures, and Python agree within the
+fixtures' cross-engine gate. Install the feature with
+``maturin develop --features morphem-model`` in a checkout.
+
+.. automodule:: src.cp_anywhere.morphem
+   :members:
+```
+
+```{eval-rst}
 Image quality gate
 ------------------
 Stage 0 of AutoSegment: every image is compared against a ``QcProfile``

@@ -2863,6 +2863,120 @@ columns as plain floats; there are no per-object scopes.</p>
 </dd></dl>
 
 </section>
+<section id="cp-anywhere-morphem">
+<h2>cp_anywhere.morphem<a class="headerlink" href="#cp-anywhere-morphem" title="Link to this heading">#</a></h2>
+<p>Optional MorphEm embeddings: <code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.measure_morphem()</span></code> embeds
+every object of every compartment through the pinned MorphEm ViT-Small
+graph (one 384-dim vector per channel per object) into a
+<code class="xref py py-class docutils literal notranslate"><span class="pre">MeasurementResult</span></code>. Nothing ships or downloads the model: the
+native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo feature and
+the pinned graph comes from your own path or
+<code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.fetch_morphem_model()</span></code>. The same native kernel backs
+WASM, so native, browser, oracle fixtures, and Python agree within the
+fixtures’ cross-engine gate. Install the feature with
+<code class="docutils literal notranslate"><span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">morphem-model</span></code> in a checkout.</p>
+<p id="module-src.cp_anywhere.morphem">Optional MorphEm ViT-Small per-object embeddings.</p>
+<p>MorphEm (<cite>CaicedoLab/MorphEm</cite>, a ViT-Small “Bag of Channels” DINO model)
+embeds one image channel at a time into a 384-dim CLS-token vector. For
+every object in a compartment <a class="reference internal" href="#src.cp_anywhere.morphem.measure_morphem" title="src.cp_anywhere.morphem.measure_morphem"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_morphem()</span></code></a> extracts one square
+crop per channel around the object’s centroid, applies the model card’s
+transform stack (8-bit rescale, seeded uniform noise on saturated pixels,
+per-crop instance normalization, bilinear upscale to 224x224), and embeds
+each crop. The features are packed into a
+<code class="xref py py-class docutils literal notranslate"><span class="pre">cp_anywhere.MeasurementResult</span></code> as one column per embedding
+dimension and channel, named <code class="docutils literal notranslate"><span class="pre">MorphEm_FeatureNNN_&lt;Channel&gt;</span></code> and aligned
+to <code class="docutils literal notranslate"><span class="pre">object_ids</span></code> like every other object feature family – <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_sqlite()</span></code>,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">to_duckdb()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_parquet()</span></code>, and <code class="xref py py-meth docutils literal notranslate"><span class="pre">rows()</span></code> all work unchanged
+(<code class="xref py py-meth docutils literal notranslate"><span class="pre">to_parquet()</span></code> with <code class="docutils literal notranslate"><span class="pre">mode=&quot;array&quot;</span></code> reads the whole embedding back
+as one dense array).</p>
+<p>The numeric kernel is one Rust implementation behind the opt-in
+<code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo feature (tract ONNX, no torch). The native
+extension is rebuilt into the current environment with
+<code class="docutils literal notranslate"><span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">morphem-model</span></code>; when it is missing,
+<a class="reference internal" href="#src.cp_anywhere.morphem.measure_morphem" title="src.cp_anywhere.morphem.measure_morphem"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_morphem()</span></code></a> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming that command
+rather than falling back. The same kernel backs the WASM runtime, so
+native, browser, and the pinned ONNX oracle stay close to each other
+(the fixture’s cross-engine gate is 5e-5 absolute plus 1e-5 relative;
+see <code class="docutils literal notranslate"><span class="pre">crates/cp_anywhere/tests/morphem_fixtures/</span></code>).</p>
+<p>Nothing downloads unless you ask: the graph is never shipped with the
+package. Pass <code class="docutils literal notranslate"><span class="pre">model</span></code> as bytes or a graph file path, or leave <code class="docutils literal notranslate"><span class="pre">None</span></code>
+to use the cached default graph, which by convention lives at
+<code class="docutils literal notranslate"><span class="pre">~/.cache/cp_anywhere/morphem/morphem-vit-s.onnx</span></code> on macOS and Linux
+and <code class="docutils literal notranslate"><span class="pre">%LOCALAPPDATA%/cp_anywhere/morphem/morphem-vit-s.onnx</span></code> on Windows
+(when the file is absent, <a class="reference internal" href="#src.cp_anywhere.morphem.measure_morphem" title="src.cp_anywhere.morphem.measure_morphem"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_morphem()</span></code></a> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
+naming the missing path). <a class="reference internal" href="#src.cp_anywhere.morphem.fetch_morphem_model" title="src.cp_anywhere.morphem.fetch_morphem_model"><code class="xref py py-func docutils literal notranslate"><span class="pre">fetch_morphem_model()</span></code></a> downloads the
+pinned revision’s graph once into a directory you choose (defaulting to
+that cache), verifies its SHA-256 before saving, and never overwrites an
+existing file.</p>
+<p>Crop values keep the camera’s 16-bit scale: pixels at <code class="docutils literal notranslate"><span class="pre">65535</span></code> are
+camera-saturated and rescale to exactly <code class="docutils literal notranslate"><span class="pre">255.0</span></code>, everything else maps
+linearly below it, and per-crop instance normalization absorbs any
+remaining linear scale. The saturation noise is seeded with the
+caller’s integer <code class="docutils literal notranslate"><span class="pre">seed</span></code> (default 7) through a portable MT19937 stream,
+one fresh generator per crop, so results are reproducible without
+torch’s own RNG.</p>
+<p>Usage:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_morphem</span><span class="p">,</span> <span class="n">fetch_morphem_model</span>
+
+<span class="n">graph</span> <span class="o">=</span> <span class="n">fetch_morphem_model</span><span class="p">(</span><span class="n">URL</span><span class="p">,</span> <span class="n">SHA256</span><span class="p">)</span>  <span class="c1"># explicit download, verified</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">measure_morphem</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_image</span><span class="p">,</span> <span class="s2">&quot;Actin&quot;</span><span class="p">:</span> <span class="n">actin_image</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">:</span> <span class="n">nuclei_labels</span><span class="p">},</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">graph</span><span class="p">,</span>
+    <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">features</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">][</span><span class="s2">&quot;MorphEm_Feature000_DNA&quot;</span><span class="p">]</span>
+<span class="n">result</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="s2">&quot;field.parquet&quot;</span><span class="p">,</span> <span class="n">mode</span><span class="o">=</span><span class="s2">&quot;array&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="src.cp_anywhere.morphem.MORPHEM_GRAPH_SHA256">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.morphem.</span></span><span class="sig-name descname"><span class="pre">MORPHEM_GRAPH_SHA256</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'b3aa5f4889a00eacf993bd85931383376edad1d091cd4515d1e0588fc3492881'</span></span><a class="headerlink" href="#src.cp_anywhere.morphem.MORPHEM_GRAPH_SHA256" title="Link to this definition">#</a></dt>
+<dd><p>SHA-256 of the pinned MorphEm ViT-Small ONNX graph (opset 18,
+weights inlined). See <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/morphem/NOTICE.md</span></code>.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.morphem.fetch_morphem_model">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.morphem.</span></span><span class="sig-name descname"><span class="pre">fetch_morphem_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sha256</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">destination</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Path</span></span></span><a class="reference internal" href="_modules/src/cp_anywhere/morphem.html#fetch_morphem_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.morphem.fetch_morphem_model" title="Link to this definition">#</a></dt>
+<dd><p>Download the pinned MorphEm graph and verify it before saving.</p>
+<p>Streams <code class="docutils literal notranslate"><span class="pre">url</span></code>, computes the SHA-256 of the downloaded bytes, and
+only writes <code class="docutils literal notranslate"><span class="pre">destination</span></code> (default: <code class="docutils literal notranslate"><span class="pre">&lt;default</span> <span class="pre">cache</span>
+<span class="pre">directory&gt;/&lt;url</span> <span class="pre">file</span> <span class="pre">name&gt;</span></code>) when the digest matches <code class="docutils literal notranslate"><span class="pre">sha256</span></code>
+exactly. It refuses a mismatch with the computed hash in the
+message and never overwrites an existing file, so a partial or
+tampered download cannot replace a good graph.</p>
+<p>Returns the path of the saved graph.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>FileExistsError</strong> – <code class="docutils literal notranslate"><span class="pre">destination</span></code> (or the default path) already exists.</p></li>
+<li><p><strong>ValueError</strong> – The download’s SHA-256 does not match <code class="docutils literal notranslate"><span class="pre">sha256</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.morphem.measure_morphem">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.morphem.</span></span><span class="sig-name descname"><span class="pre">measure_morphem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">objects</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">bytes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">crop_size</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">96</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">int</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">7</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#src.cp_anywhere.api.MeasurementResult" title="src.cp_anywhere.api.MeasurementResult"><span class="pre">MeasurementResult</span></a></span></span><a class="reference internal" href="_modules/src/cp_anywhere/morphem.html#measure_morphem"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.morphem.measure_morphem" title="Link to this definition">#</a></dt>
+<dd><p>Embed every object of every compartment through MorphEm.</p>
+<p><code class="docutils literal notranslate"><span class="pre">images</span></code> maps channel names to 2D arrays on one shared grid,
+keeping the camera’s 16-bit scale (see the module docstring).
+<code class="docutils literal notranslate"><span class="pre">objects</span></code> maps compartment names to matching 2D label arrays
+(positive object IDs, zero for background); each compartment’s
+crops are centered on its own labels. <code class="docutils literal notranslate"><span class="pre">model</span></code> is the pinned ONNX
+graph as bytes or a file path; <code class="docutils literal notranslate"><span class="pre">None</span></code> uses the cached default
+graph and raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the missing file when it is
+not there. <code class="docutils literal notranslate"><span class="pre">crop_size</span></code> is the square crop side (96 by the model
+card’s convention) and <code class="docutils literal notranslate"><span class="pre">seed</span></code> starts the saturation-noise stream.</p>
+<p>Returns one feature scope per compartment: the 384 embedding
+dimensions per channel as <code class="docutils literal notranslate"><span class="pre">MorphEm_FeatureNNN_&lt;Channel&gt;</span></code> columns
+(one column per feature, aligned to <code class="docutils literal notranslate"><span class="pre">result.object_ids</span></code>, which is
+ascending per compartment), and no relationships.</p>
+</dd></dl>
+
+</section>
 <section id="image-quality-gate">
 <h2>Image quality gate<a class="headerlink" href="#image-quality-gate" title="Link to this heading">#</a></h2>
 <p>Stage 0 of AutoSegment: every image is compared against a <code class="docutils literal notranslate"><span class="pre">QcProfile</span></code>
