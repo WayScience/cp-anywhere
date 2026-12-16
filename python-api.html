@@ -2704,6 +2704,159 @@ copying input arrays to workers. Results are copied back to the caller.</p></li>
 </dd></dl>
 
 </section>
+<section id="optional-feature-families">
+<h2>Optional feature families<a class="headerlink" href="#optional-feature-families" title="Link to this heading">#</a></h2>
+<p>Two feature families come from separate, optional Python packages:
+ZedProfiler for 3D (z-stack) per-object features, and DoGScope for
+whole-image quality columns. Both are installed as extras
+(<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;cp-anywhere[zedprofiler]&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;cp-anywhere[dogscope]&quot;</span></code>) and raise an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>
+naming the extra when called without the package. They are not
+CellProfiler modules and carry no CellProfiler-parity claim, and they
+are Python-only by design – the feature source is itself a separate
+Python package, so there is no Rust core or WASM port (a named
+exception to this project’s cross-compatibility rule).</p>
+</section>
+<section id="cp-anywhere-volumetric">
+<h2>cp_anywhere.volumetric<a class="headerlink" href="#cp-anywhere-volumetric" title="Link to this heading">#</a></h2>
+<p><code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.measure_volumetric()</span></code> runs ZedProfiler’s 3D feature
+extractors – intensity, volume size and shape, neighbors, texture,
+granularity, and two-channel colocalization – over one field’s
+channels and compartments, and returns a <code class="xref py py-class docutils literal notranslate"><span class="pre">MeasurementResult</span></code> so
+the columns land in the same SQLite/DuckDB/Parquet tables as every
+other family.</p>
+<p id="module-src.cp_anywhere.volumetric">Optional 3D volumetric features, run through the external zedprofiler package.</p>
+<p><a class="reference external" href="https://github.com/WayScience/ZedProfiler">ZedProfiler</a> measures the
+morphology of objects inside 3D volumetric (z-stack) images: intensity,
+volume size and shape, neighbors, texture, granularity, and two-channel
+colocalization. This module is a thin adapter. It sends your channels
+and compartments to ZedProfiler and packs the per-object measurements
+into a <code class="xref py py-class docutils literal notranslate"><span class="pre">cp_anywhere.MeasurementResult</span></code>, so 3D features land in
+the same tables as every other family – <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_sqlite()</span></code>,
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">to_duckdb()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_parquet()</span></code>, and <code class="xref py py-meth docutils literal notranslate"><span class="pre">rows()</span></code> all work
+unchanged.</p>
+<p>The package is an optional dependency. Install it with the extra
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;cp-anywhere[zedprofiler]&quot;</span></code>; without it,
+<a class="reference internal" href="#src.cp_anywhere.volumetric.measure_volumetric" title="src.cp_anywhere.volumetric.measure_volumetric"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_volumetric()</span></code></a> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that names the
+extra. These features are ZedProfiler’s own, not CellProfiler
+measurements, and carry no CellProfiler-parity claim. Column names keep
+ZedProfiler’s own convention
+(<code class="docutils literal notranslate"><span class="pre">&lt;Compartment&gt;_&lt;Channel&gt;_&lt;FeatureType&gt;_&lt;Measurement&gt;</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">Cells_DNA_Intensity_MeanIntensity</span></code>) unchanged, so tables from this
+call can be matched against ZedProfiler’s own Parquet outputs.</p>
+<p>Channels and compartments are <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> arrays on one shared grid,
+and <code class="docutils literal notranslate"><span class="pre">spacing</span></code> is the <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> voxel size in one consistent unit.
+Every selected feature type runs once per channel and compartment,
+matching ZedProfiler’s own command-line dispatch. Volume size and shape
+values do not depend on the channel, so those columns repeat per
+channel name. Colocalization runs once per ordered channel pair.</p>
+<p>Python only: this family calls the external package directly and has
+no Rust core or WASM port. It is a named exception to the project’s
+cross-compatibility rule, chosen because the feature source is itself a
+separate Python package.</p>
+<p>Usage:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_volumetric</span>
+
+<span class="n">result</span> <span class="o">=</span> <span class="n">measure_volumetric</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_stack</span><span class="p">,</span> <span class="s2">&quot;Actin&quot;</span><span class="p">:</span> <span class="n">actin_stack</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cell_labels</span><span class="p">},</span>
+    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+    <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">mean</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Cells&quot;</span><span class="p">][</span><span class="s2">&quot;Cells_DNA_Intensity_MeanIntensity&quot;</span><span class="p">]</span>
+<span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;field.sqlite&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.volumetric.</span></span><span class="sig-name descname"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('intensity',</span> <span class="pre">'volume_size_shape',</span> <span class="pre">'neighbors',</span> <span class="pre">'texture',</span> <span class="pre">'granularity',</span> <span class="pre">'colocalization')</span></span><a class="headerlink" href="#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES" title="Link to this definition">#</a></dt>
+<dd><p>Feature types <a class="reference internal" href="#src.cp_anywhere.volumetric.measure_volumetric" title="src.cp_anywhere.volumetric.measure_volumetric"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_volumetric()</span></code></a> can run, in dispatch order.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.volumetric.measure_volumetric">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.volumetric.</span></span><span class="sig-name descname"><span class="pre">measure_volumetric</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">objects</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">spacing</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(1.0,</span> <span class="pre">1.0,</span> <span class="pre">1.0)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">feature_types</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Iterable</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#src.cp_anywhere.api.MeasurementResult" title="src.cp_anywhere.api.MeasurementResult"><span class="pre">MeasurementResult</span></a></span></span><a class="reference internal" href="_modules/src/cp_anywhere/volumetric.html#measure_volumetric"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.volumetric.measure_volumetric" title="Link to this definition">#</a></dt>
+<dd><p>Measure ZedProfiler’s 3D features for one field of view.</p>
+<p><code class="docutils literal notranslate"><span class="pre">images</span></code> maps channel names to <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> arrays and <code class="docutils literal notranslate"><span class="pre">objects</span></code>
+maps compartment names to matching 3D label arrays (positive object
+IDs, zero for background). <code class="docutils literal notranslate"><span class="pre">spacing</span></code> is the <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> voxel
+size; ZedProfiler uses it to correct anisotropic measurements.
+<code class="docutils literal notranslate"><span class="pre">feature_types</span></code> selects from <a class="reference internal" href="#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES" title="src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></code></a>
+(all of them by default).</p>
+<p>The result holds one feature scope per compartment, with the object
+IDs in <code class="docutils literal notranslate"><span class="pre">result.object_ids</span></code> aligned to every column, and column
+names exactly as ZedProfiler writes them.</p>
+</dd></dl>
+
+</section>
+<section id="cp-anywhere-dog">
+<h2>cp_anywhere.dog<a class="headerlink" href="#cp-anywhere-dog" title="Link to this heading">#</a></h2>
+<p><code class="xref py py-func docutils literal notranslate"><span class="pre">cp_anywhere.measure_dog()</span></code> runs DoGScope’s SIFT
+difference-of-Gaussians blob search over each 2D channel and returns
+whole-image quality columns (<code class="docutils literal notranslate"><span class="pre">DoG_&lt;Measure&gt;_&lt;ImageName&gt;</span></code>) in a
+<code class="xref py py-class docutils literal notranslate"><span class="pre">MeasurementResult</span></code> under the <code class="docutils literal notranslate"><span class="pre">&quot;Image&quot;</span></code> scope.</p>
+<p id="module-src.cp_anywhere.dog">Optional whole-image DoG quality features, run through the external dogscope package.</p>
+<p><a class="reference external" href="https://github.com/WayScience/DoGScope">DoGScope</a> finds blob-like
+structures with the difference-of-Gaussians extrema search of the
+Scale-Invariant Feature Transform (SIFT) and summarizes them into
+whole-image columns: how many bright and dark blobs were found, how
+dense they are, their mean response and scale, and how evenly they
+spread across the image. That makes it a whole-image feature family for
+image quality assessment – it needs no object labels and runs on plain
+2D channel images, before or instead of segmentation.</p>
+<p>This module is a thin adapter. It sends each channel to dogscope and
+packs the returned columns into a
+<code class="xref py py-class docutils literal notranslate"><span class="pre">cp_anywhere.MeasurementResult</span></code> under the <code class="docutils literal notranslate"><span class="pre">&quot;Image&quot;</span></code> scope, so
+the DoG family lands in the same tables as every other family –
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">to_sqlite()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_duckdb()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">to_parquet()</span></code>, and
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">rows()</span></code> all work unchanged. To combine it with other families,
+update the image features of an existing result:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">dog</span> <span class="o">=</span> <span class="n">measure_dog</span><span class="p">(</span><span class="n">images</span><span class="p">,</span> <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>The package is an optional dependency. Install it with the extra
+<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;cp-anywhere[dogscope]&quot;</span></code>; without it, <a class="reference internal" href="#src.cp_anywhere.dog.measure_dog" title="src.cp_anywhere.dog.measure_dog"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure_dog()</span></code></a>
+raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that names the extra. These features are
+dogscope’s own, not CellProfiler measurements, and carry no
+CellProfiler-parity claim. Column names keep dogscope’s own
+convention (<code class="docutils literal notranslate"><span class="pre">DoG_&lt;Measure&gt;_&lt;ImageName&gt;</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">DoG_BrightBlobCount_DNA</span></code>) unchanged.</p>
+<p>The blob detector is SIFT’s: D. G. Lowe, “Distinctive image features
+from scale-invariant keypoints”, International Journal of Computer
+Vision 60(2), 91-110, 2004, doi:10.1023/B:VISI.0000029664.99615.94,
+and D. G. Lowe, “Object recognition from local scale-invariant
+features”, ICCV 1999, doi:10.1109/ICCV.1999.790410 – cite them when
+you use these features.</p>
+<p>Python only: this family calls the external package directly and has no
+Rust core or WASM port. It is a named exception to the project’s
+cross-compatibility rule, chosen because the feature source is itself
+a separate Python package.</p>
+<p>Usage:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure_dog</span>
+
+<span class="n">dog</span> <span class="o">=</span> <span class="n">measure_dog</span><span class="p">({</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_image</span><span class="p">,</span> <span class="s2">&quot;Actin&quot;</span><span class="p">:</span> <span class="n">actin_image</span><span class="p">})</span>
+<span class="n">count</span> <span class="o">=</span> <span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">][</span><span class="s2">&quot;DoG_BrightBlobCount_DNA&quot;</span><span class="p">]</span>
+<span class="n">dog</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;quality.sqlite&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py function">
+<dt class="sig sig-object py" id="src.cp_anywhere.dog.measure_dog">
+<span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.dog.</span></span><span class="sig-name descname"><span class="pre">measure_dog</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">object</span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">dogscope.Settings</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">references</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dogscope.Reference</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">scale_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">image_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#src.cp_anywhere.api.MeasurementResult" title="src.cp_anywhere.api.MeasurementResult"><span class="pre">MeasurementResult</span></a></span></span><a class="reference internal" href="_modules/src/cp_anywhere/dog.html#measure_dog"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#src.cp_anywhere.dog.measure_dog" title="Link to this definition">#</a></dt>
+<dd><p>Measure dogscope’s whole-image DoG quality features for one field.</p>
+<p><code class="docutils literal notranslate"><span class="pre">images</span></code> maps channel names to 2D arrays. <code class="docutils literal notranslate"><span class="pre">settings</span></code> is an
+optional <code class="xref py py-class docutils literal notranslate"><span class="pre">dogscope.Settings</span></code>; <code class="docutils literal notranslate"><span class="pre">references</span></code> optionally maps
+channel names to <code class="xref py py-class docutils literal notranslate"><span class="pre">dogscope.Reference</span></code> spectra fit from
+acceptable images, which adds Jensen-Shannon distance columns.
+<code class="docutils literal notranslate"><span class="pre">scale_columns</span></code> additionally reports one blob count per scale.
+Every other input rule (2D shape, minimum image side for the
+octave count, finite values) is dogscope’s own and raises its own
+errors.</p>
+<p>The result’s <code class="docutils literal notranslate"><span class="pre">&quot;Image&quot;</span></code> scope holds the <code class="docutils literal notranslate"><span class="pre">DoG_&lt;Measure&gt;_&lt;ImageName&gt;</span></code>
+columns as plain floats; there are no per-object scopes.</p>
+</dd></dl>
+
+</section>
 <section id="image-quality-gate">
 <h2>Image quality gate<a class="headerlink" href="#image-quality-gate" title="Link to this heading">#</a></h2>
 <p>Stage 0 of AutoSegment: every image is compared against a <code class="docutils literal notranslate"><span class="pre">QcProfile</span></code>

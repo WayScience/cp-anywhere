@@ -406,6 +406,18 @@
 <span class="n">_FEATURE_NAMES_METADATA_KEY</span> <span class="o">=</span> <span class="sa">b</span><span class="s2">&quot;cp_anywhere.feature_names&quot;</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_quote_identifier</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Double-quote an SQL identifier, escaping embedded double quotes.</span>
+
+<span class="sd">    CellProfiler&#39;s own feature names never need this, but optional</span>
+<span class="sd">    feature families keep their source packages&#39; naming conventions,</span>
+<span class="sd">    which can include characters (ZedProfiler&#39;s ``-`` separators, for</span>
+<span class="sd">    example) that unquoted SQLite/DuckDB SQL would read as operators.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">escaped</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">&#39;&quot;&#39;</span><span class="p">,</span> <span class="s1">&#39;&quot;&quot;&#39;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">escaped</span><span class="si">}</span><span class="s1">&quot;&#39;</span>
+
+
 <div class="viewcode-block" id="MeasurementResult">
 <a class="viewcode-back" href="../../../python-api.html#src.cp_anywhere.api.MeasurementResult">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -831,7 +843,9 @@
                 <span class="p">)</span>
                 <span class="n">cursor</span> <span class="o">=</span> <span class="n">connection</span><span class="o">.</span><span class="n">cursor</span><span class="p">()</span>
                 <span class="k">if</span> <span class="n">if_exists</span> <span class="o">==</span> <span class="s2">&quot;replace&quot;</span><span class="p">:</span>
-                    <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;DROP TABLE IF EXISTS &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot;&#39;</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+                    <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
                 <span class="n">exists</span> <span class="o">=</span> <span class="p">(</span>
                     <span class="nb">len</span><span class="p">(</span>
                         <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
@@ -843,13 +857,14 @@
                     <span class="o">&gt;</span> <span class="mi">0</span>
                 <span class="p">)</span>
                 <span class="n">cursor</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;_cp_anywhere_rows&quot;</span><span class="p">,</span> <span class="n">arrow_table</span><span class="p">)</span>
+                <span class="n">quoted_table</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">exists</span><span class="p">:</span>
                     <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s1">&#39;INSERT INTO &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot; SELECT * FROM _cp_anywhere_rows&#39;</span>
+                        <span class="sa">f</span><span class="s2">&quot;INSERT INTO </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> SELECT * FROM _cp_anywhere_rows&quot;</span>
                     <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s1">&#39;CREATE TABLE &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot; AS &#39;</span>
+                        <span class="sa">f</span><span class="s2">&quot;CREATE TABLE </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> AS &quot;</span>
                         <span class="s2">&quot;SELECT * FROM _cp_anywhere_rows&quot;</span>
                     <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
                 <span class="n">cursor</span><span class="o">.</span><span class="n">unregister</span><span class="p">(</span><span class="s2">&quot;_cp_anywhere_rows&quot;</span><span class="p">)</span>
@@ -889,13 +904,15 @@
         <span class="n">connection</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="k">for</span> <span class="n">table_name</span><span class="p">,</span> <span class="n">columns</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_wide_tables</span><span class="p">():</span>
+                <span class="n">quoted_table</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">if_exists</span> <span class="o">==</span> <span class="s2">&quot;replace&quot;</span><span class="p">:</span>
-                    <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;DROP TABLE IF EXISTS &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot;&#39;</span><span class="p">)</span>
+                    <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;DROP TABLE IF EXISTS </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
                 <span class="n">column_defs</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">&quot; </span><span class="si">{</span><span class="n">sql_type</span><span class="si">}</span><span class="s1">&#39;</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">sql_type</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_quote_identifier</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">sql_type</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">sql_type</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
                 <span class="p">)</span>
                 <span class="n">connection</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;CREATE TABLE IF NOT EXISTS &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot; (</span><span class="si">{</span><span class="n">column_defs</span><span class="si">}</span><span class="s1">) STRICT&#39;</span>
+                    <span class="sa">f</span><span class="s2">&quot;CREATE TABLE IF NOT EXISTS </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">column_defs</span><span class="si">}</span><span class="s2">) STRICT&quot;</span>
                 <span class="p">)</span>
                 <span class="n">names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">columns</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
                 <span class="n">placeholders</span> <span class="o">=</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">&quot;?&quot;</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">names</span><span class="p">)</span>
@@ -903,7 +920,8 @@
                     <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">values</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
                 <span class="p">)</span>
                 <span class="n">connection</span><span class="o">.</span><span class="n">executemany</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s1">&#39;INSERT INTO &quot;</span><span class="si">{</span><span class="n">table_name</span><span class="si">}</span><span class="s1">&quot; (</span><span class="si">{</span><span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s1">) &#39;</span>
+                    <span class="sa">f</span><span class="s2">&quot;INSERT INTO </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="s1">&#39;, &#39;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_quote_identifier</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">name</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">names</span><span class="p">)</span><span class="si">}</span><span class="s2">) &quot;</span>
                     <span class="sa">f</span><span class="s2">&quot;VALUES (</span><span class="si">{</span><span class="n">placeholders</span><span class="si">}</span><span class="s2">)&quot;</span><span class="p">,</span>
                     <span class="n">rows_to_insert</span><span class="p">,</span>
                 <span class="p">)</span>

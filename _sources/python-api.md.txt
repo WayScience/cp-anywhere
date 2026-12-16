@@ -93,6 +93,47 @@ processing does not replace single-field or individual module calls.
 ```
 
 ```{eval-rst}
+Optional feature families
+--------------------------
+Two feature families come from separate, optional Python packages:
+ZedProfiler for 3D (z-stack) per-object features, and DoGScope for
+whole-image quality columns. Both are installed as extras
+(``pip install "cp-anywhere[zedprofiler]"`` and
+``pip install "cp-anywhere[dogscope]"``) and raise an ``ImportError``
+naming the extra when called without the package. They are not
+CellProfiler modules and carry no CellProfiler-parity claim, and they
+are Python-only by design -- the feature source is itself a separate
+Python package, so there is no Rust core or WASM port (a named
+exception to this project's cross-compatibility rule).
+```
+
+```{eval-rst}
+cp_anywhere.volumetric
+----------------------
+:func:`cp_anywhere.measure_volumetric` runs ZedProfiler's 3D feature
+extractors -- intensity, volume size and shape, neighbors, texture,
+granularity, and two-channel colocalization -- over one field's
+channels and compartments, and returns a :class:`MeasurementResult` so
+the columns land in the same SQLite/DuckDB/Parquet tables as every
+other family.
+
+.. automodule:: src.cp_anywhere.volumetric
+   :members:
+```
+
+```{eval-rst}
+cp_anywhere.dog
+---------------
+:func:`cp_anywhere.measure_dog` runs DoGScope's SIFT
+difference-of-Gaussians blob search over each 2D channel and returns
+whole-image quality columns (``DoG_<Measure>_<ImageName>``) in a
+:class:`MeasurementResult` under the ``"Image"`` scope.
+
+.. automodule:: src.cp_anywhere.dog
+   :members:
+```
+
+```{eval-rst}
 Image quality gate
 ------------------
 Stage 0 of AutoSegment: every image is compared against a ``QcProfile``

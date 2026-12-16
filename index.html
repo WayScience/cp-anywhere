@@ -402,6 +402,37 @@ DataFrame can be written the same way with <code class="docutils literal notrans
 entry point that returns a <code class="docutils literal notranslate"><span class="pre">MeasurementResult</span></code> instead of a <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>;
 it has matching <code class="docutils literal notranslate"><span class="pre">to_json</span></code>/<code class="docutils literal notranslate"><span class="pre">to_csv</span></code>/<code class="docutils literal notranslate"><span class="pre">to_arrow</span></code> methods
 (see the <a class="reference external" href="https://wayscience.github.io/cp-anywhere/python-api.html">Python API reference</a>).</p>
+<section id="optional-feature-families">
+<h3>Optional feature families<a class="headerlink" href="#optional-feature-families" title="Link to this heading">#</a></h3>
+<p>Two optional Python packages add feature families. Neither is a
+CellProfiler module, and both are Python-only (no Rust core or browser
+port). Install them as extras:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;cp-anywhere[zedprofiler]&quot;</span><span class="w">  </span><span class="c1"># 3D z-stack features</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;cp-anywhere[dogscope]&quot;</span><span class="w">     </span><span class="c1"># whole-image DoG quality features</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">measure_volumetric</span></code> extracts ZedProfiler’s 3D features for objects in a
+z-stack and returns the same <code class="docutils literal notranslate"><span class="pre">MeasurementResult</span></code> type, so the columns
+store in the same SQLite/DuckDB/Parquet tables as every other family:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_volumetric</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_stack</span><span class="p">},</span>  <span class="c1"># (z, y, x) arrays</span>
+    <span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cell_labels_3d</span><span class="p">},</span>
+    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+    <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;field.sqlite&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">measure_dog</span></code> runs DoGScope’s difference-of-Gaussians blob detector over
+each 2D channel and returns whole-image quality columns in the
+<code class="docutils literal notranslate"><span class="pre">&quot;Image&quot;</span></code> scope, ready to merge into an existing result:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">dog</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_dog</span><span class="p">({</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_image</span><span class="p">})</span>
+<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Without the extras installed, both functions raise an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that
+names the missing extra.</p>
+</section>
 <section id="segmentation">
 <h3>Segmentation<a class="headerlink" href="#segmentation" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">cp_anywhere.identify_primary_objects(...)</span></code> segments a 2D grayscale image
@@ -568,6 +599,16 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#batch-processing">Batch processing</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.batch.ImageSetResult"><code class="docutils literal notranslate"><span class="pre">ImageSetResult</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.batch.run_batch"><code class="docutils literal notranslate"><span class="pre">run_batch()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#optional-feature-families">Optional feature families</a></li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#cp-anywhere-volumetric">cp_anywhere.volumetric</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES"><code class="docutils literal notranslate"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.volumetric.measure_volumetric"><code class="docutils literal notranslate"><span class="pre">measure_volumetric()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#cp-anywhere-dog">cp_anywhere.dog</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.dog.measure_dog"><code class="docutils literal notranslate"><span class="pre">measure_dog()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#image-quality-gate">Image quality gate</a><ul>
