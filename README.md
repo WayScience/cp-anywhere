@@ -61,6 +61,43 @@ entry point that returns a `MeasurementResult` instead of a `DataFrame`;
 it has matching `to_json`/`to_csv`/`to_arrow` methods
 (see the [Python API reference](https://wayscience.github.io/cp-anywhere/python-api.html)).
 
+### Optional feature families
+
+Two optional Python packages add feature families. Neither is a
+CellProfiler module, and both are Python-only (no Rust core or browser
+port). Install them as extras:
+
+```sh
+pip install "cp-anywhere[zedprofiler]"  # 3D z-stack features
+pip install "cp-anywhere[dogscope]"     # whole-image DoG quality features
+```
+
+`measure_volumetric` extracts ZedProfiler's 3D features for objects in a
+z-stack and returns the same `MeasurementResult` type, so the columns
+store in the same SQLite/DuckDB/Parquet tables as every other family:
+
+```python
+result = cp_anywhere.measure_volumetric(
+    {"DNA": dna_stack},  # (z, y, x) arrays
+    {"Cells": cell_labels_3d},
+    spacing=(0.4, 1.0, 1.0),
+    image_id="PLATE01_A01_f1",
+)
+result.to_sqlite("field.sqlite")
+```
+
+`measure_dog` runs DoGScope's difference-of-Gaussians blob detector over
+each 2D channel and returns whole-image quality columns in the
+`"Image"` scope, ready to merge into an existing result:
+
+```python
+dog = cp_anywhere.measure_dog({"DNA": dna_image})
+result.features["Image"].update(dog.features["Image"])
+```
+
+Without the extras installed, both functions raise an `ImportError` that
+names the missing extra.
+
 ### Segmentation
 
 `cp_anywhere.identify_primary_objects(...)` segments a 2D grayscale image

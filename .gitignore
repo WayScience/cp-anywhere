@@ -75,6 +75,11 @@ docs/_build/
 # PyBuilder
 .pybuilder/
 target/
+# private CARGO_TARGET_DIR dirs used by feature worktrees (see the
+# cp-anywhere dev workflow: parallel worktrees must not share a target
+# dir for the extension or wasm build)
+target-py/
+target-wasm/
 
 # Jupyter Notebook
 .ipynb_checkpoints

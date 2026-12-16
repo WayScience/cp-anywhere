@@ -1,4 +1,3 @@
-# ty: ignore[import-not-found]
 """Generate oracle fixtures for real CellProfiler SaveImages' bit-depth
 conversion (skimage.util.img_as_ubyte/img_as_uint/img_as_float32), the
 exact functions cellprofiler.modules.saveimages.save_image calls before

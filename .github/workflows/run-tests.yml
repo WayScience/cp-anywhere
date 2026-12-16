@@ -139,6 +139,29 @@ jobs:
       - name: Run the opt-in Cellpose tests
         run: uv run --frozen poe test-cellpose
 
+  optional_families_check:
+    needs: pre_commit_checks
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: dtolnay/rust-toolchain@stable
+      # The extras group carries the optional zedprofiler and dogscope
+      # feature families (zedprofiler needs Python < 3.15, so this job
+      # stays on 3.11 and never runs on the version matrix).
+      - name: Run the optional 3D and DoG feature family tests
+        run: |
+          uv sync --all-groups --frozen
+          uv run --frozen maturin develop
+          uv run --frozen python -c "import zedprofiler, dogscope"
+          uv run --frozen pytest --no-cov \
+            tests/test_volumetric.py tests/test_dog.py
+
   wasm_build_and_browser_check:
     needs: pre_commit_checks
     runs-on: ubuntu-26.04

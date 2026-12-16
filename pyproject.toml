@@ -26,11 +26,18 @@ dependencies = [
   "pyarrow>=14",
   "tifffile>=2024.1",
 ]
+# Optional: whole-image DoG blob-quality feature family through the
+# external dogscope package -- see cp_anywhere.dog.
+optional-dependencies.dogscope = [ "dogscope>=0.0.2" ]
 # Optional: only needed for MeasurementResult.to_duckdb(). Parquet
 # (to_parquet) and SQLite STRICT tables (to_sqlite) need no extra
 # dependency -- pyarrow is already a core dependency, and SQLite is
 # Python's own stdlib sqlite3 module.
 optional-dependencies.duckdb = [ "duckdb>=1.1" ]
+# Optional: 3D (volumetric) per-object features through the external
+# zedprofiler package -- see cp_anywhere.volumetric. zedprofiler itself
+# supports Python < 3.15, so this extra is not installable on 3.15+.
+optional-dependencies.zedprofiler = [ "zedprofiler>=0.1.4" ]
 urls.Documentation = "https://wayscience.github.io/cp-anywhere/"
 urls.Issues = "https://github.com/wayscience/cp-anywhere/issues"
 urls.Source = "https://github.com/wayscience/cp-anywhere"
@@ -59,6 +66,15 @@ docs = [
 demo-assets = [
   "duckdb>=1.1",
   "onnx>=1.17",
+]
+# The two optional Python feature-family extras (zedprofiler, dogscope)
+# as one group, so CI and local checkouts can install and exercise them
+# together with "uv sync --all-groups --frozen". zedprofiler requires
+# Python < 3.15, so no job running on a 3.15 interpreter may sync this
+# group.
+extras = [
+  "dogscope>=0.0.2",
+  "zedprofiler>=0.1.4",
 ]
 
 [tool.maturin]
@@ -269,6 +285,11 @@ lint.per-file-ignores."src/cp_anywhere/colocalization.py" = [
   "PLC0415",
   "PLR0913",
 ]
+# Ignore `PLC0415` for the DoG feature family: the external dogscope
+# package is an optional dependency, so its import stays inside
+# `measure_dog` -- importing `cp_anywhere` must not require it -- and a
+# failed import raises an `ImportError` that names the extra.
+lint.per-file-ignores."src/cp_anywhere/dog.py" = [ "PLC0415" ]
 # Ignore `PLC0415` (deferred native-extension import, same reason as
 # api.py) and `PLR0913` (measure_granularity's keyword arguments each
 # name one of MeasureGranularity's own CellProfiler settings, not a
@@ -322,6 +343,11 @@ lint.per-file-ignores."src/cp_anywhere/segment.py" = [ "PLC0415", "PLR0911", "PL
 # one of MeasureTexture's own CellProfiler settings, not a function to
 # shrink).
 lint.per-file-ignores."src/cp_anywhere/texture.py" = [ "PLC0415", "PLR0913" ]
+# Ignore `PLC0415` for the 3D feature family: the external zedprofiler
+# package is an optional dependency, so its imports stay inside
+# `measure_volumetric` -- importing `cp_anywhere` must not require it --
+# and a failed import raises an `ImportError` that names the extra.
+lint.per-file-ignores."src/cp_anywhere/volumetric.py" = [ "PLC0415" ]
 lint.per-file-ignores."tests/cppipe/test_quality_thresholds.py" = [
   "PLR2004",
 ]
