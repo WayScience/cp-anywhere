@@ -106,6 +106,16 @@ def instanseg_segment(
     cleanup_fragments: bool = True,
 ) -> dict[str, Any]: ...
 
+# Only present in native builds that enable the morphem-model feature.
+def measure_morphem(
+    images: dict[str, np.ndarray],
+    objects: dict[str, np.ndarray],
+    model_bytes: bytes,
+    crop_size: int,
+    seed: int,
+    image_id: str = "",
+) -> dict[str, Any]: ...
+
 # Only present in native builds that enable the cellpose-model feature.
 def cellpose_segment(
     image: np.ndarray,

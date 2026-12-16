@@ -13,6 +13,8 @@ mod image_quality;
 mod image_quality_summary;
 #[cfg(feature = "instanseg-model")]
 mod instanseg;
+#[cfg(feature = "morphem-model")]
+mod morphem;
 mod object_export;
 mod outline_overlay;
 #[cfg(feature = "splinedist-model")]
@@ -1475,6 +1477,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     )?)?;
     #[cfg(feature = "instanseg-model")]
     module.add_function(wrap_pyfunction!(instanseg::instanseg_segment, module)?)?;
+    #[cfg(feature = "morphem-model")]
+    module.add_function(wrap_pyfunction!(morphem::measure_morphem, module)?)?;
     #[cfg(feature = "cellpose-model")]
     module.add_function(wrap_pyfunction!(cellpose::cellpose_segment, module)?)?;
     #[cfg(feature = "splinedist-model")]

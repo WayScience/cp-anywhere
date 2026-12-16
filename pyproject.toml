@@ -315,6 +315,19 @@ lint.per-file-ignores."src/cp_anywhere/intensity_distribution.py" = [
 # imports so loading one file format doesn't require the others, and
 # `measure_files` stays usable without pandas imported at module load.
 lint.per-file-ignores."src/cp_anywhere/io.py" = [ "PLC0415" ]
+# Ignore `PLC0415` for the MorphEm family: the optional native kernel is
+# feature-gated, so its deferred imports (urllib in the fetch helper,
+# the native symbol) stay inside the functions that need them, and a
+# missing build raises a precise ImportError instead of falling back.
+# `PLR0913`/`PLR0917` (measure_morphem's parameters are each an
+# independent, named part of its public contract -- images/objects/
+# model/crop_size/seed/image_id -- not incidental complexity to shrink);
+# `PLR0917` would not otherwise fire on this keyword-shaped API.
+lint.per-file-ignores."src/cp_anywhere/morphem.py" = [
+  "PLC0415",
+  "PLR0913",
+  "PLR0917",
+]
 # Ignore `PLC0415` for `object_export.py`, which defers `PIL`/`pyarrow`
 # imports into the export call path for the same reason `io.py` does:
 # the modules load only when an object-blob export actually runs, and
@@ -424,6 +437,19 @@ cargo test --locked -p cp-anywhere --features cellpose-model cellpose &&
 maturin develop --uv --locked --features cellpose-model &&
 python -c 'from cp_anywhere._native import cellpose_segment' &&
 pytest --no-cov tests/quality/test_autosegment.py -k cellpose
+"""
+# Exercise the opt-in MorphEm family with the pinned graph. The graph is
+# not committed (~86 MB): the task requires MORPHEM_ONNX and explains how
+# to produce the pinned file when it is missing.
+tasks.test-morphem.shell = """
+test -n "$MORPHEM_ONNX" || { echo "MORPHEM_ONNX must name the pinned
+MorphEm graph; build it with scripts/morphem/convert.py (see its
+docstring) or download it with cp_anywhere.fetch_morphem_model." >&2;
+exit 1; }
+cargo test --locked -p cp-anywhere --features morphem-model morphem &&
+maturin develop --uv --locked --features morphem-model &&
+python -c 'from cp_anywhere._native import measure_morphem' &&
+pytest --no-cov tests/test_morphem.py
 """
 tasks.lint.shell = """
 pre-commit run --all-files

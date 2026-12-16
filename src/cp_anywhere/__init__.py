@@ -40,6 +40,7 @@ from .intensity_distribution import (
     measure_intensity_distribution,
 )
 from .io import load_array, measure_files
+from .morphem import MORPHEM_GRAPH_SHA256, fetch_morphem_model, measure_morphem
 from .plate_illumination import (
     PlateIlluminationPipeline,
     load_plate_illumination_pipeline,
@@ -65,6 +66,7 @@ from .texture import TextureResult, measure_texture
 from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
 
 __all__ = [
+    "MORPHEM_GRAPH_SHA256",
     "VOLUMETRIC_FEATURE_TYPES",
     "ColocalizationResult",
     "ColocalizationStep",
@@ -102,6 +104,7 @@ __all__ = [
     "estimate_object_diameter",
     "estimate_object_size_um",
     "evaluate_thresholds",
+    "fetch_morphem_model",
     "identify_primary_objects",
     "identify_secondary_objects",
     "identify_tertiary_objects",
@@ -115,6 +118,7 @@ __all__ = [
     "measure_files",
     "measure_granularity",
     "measure_intensity_distribution",
+    "measure_morphem",
     "measure_texture",
     "measure_volumetric",
     "object_shape_summary",

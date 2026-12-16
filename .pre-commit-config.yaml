@@ -28,7 +28,8 @@ repos:
               .*\.cff |
               .*\.ipynb |
               fixtures/cppipe/flag_image/fuzzy\.json |  # Intentionally mutated names
-              fixtures/object_export/object_export\.json  # Base64-encoded pixel and label data
+              fixtures/object_export/object_export\.json |  # Base64-encoded pixel and label data
+              crates/cp_anywhere/tests/morphem_fixtures/.*\.json  # Base64-encoded crop and embedding data
           )$
 -   repo: https://github.com/executablebooks/mdformat
     rev: 1.0.0

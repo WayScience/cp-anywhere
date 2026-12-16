@@ -50,8 +50,8 @@ impl Mt19937 {
         Self::seed_array(words)
     }
 
-    /// Legacy NumPy `RandomState.seed(array)` (`init_by_array`). Unlike
-    /// `seed_words`, trailing zero words are part of the key.
+    /// Legacy NumPy `seed(array)` (`init_by_array`). Unlike `seed_words`,
+    /// trailing zero words are part of the key.
     pub(crate) fn seed_array(words: &[u32]) -> Self {
         let words = if words.is_empty() { &[0][..] } else { words };
         let mut rng = Self::seed(19_650_218);
@@ -72,6 +72,82 @@ impl Mt19937 {
         }
         rng.key[0] = 0x8000_0000;
         rng
+    }
+
+    /// Seeding state constructor matching NumPy's modern
+    /// `np.random.MT19937(seed)` (a `SeedSequence` with the given entropy
+    /// words, `spawn_key` empty): the entropy is mixed into a 4-word pool
+    /// and expanded into the 624-word key with `generate_state(624)`, then
+    /// the key's first word is reset to its most significant bit and the
+    /// generator starts at position 623, so the first raw draw tempers
+    /// `key[623]` (not `key[0]`). The MorphEm parity fixture pins this
+    /// stream (`seed=7`, first raw draws `1315568259, 1873995810,
+    /// 2718702504, 223734847`), which is what the morphem-model kernels
+    /// must replay. Entropy words are low word first, like NumPy's
+    /// `_int_to_uint32_array`; a seed that fits one word plus trailing
+    /// zero words hashes identically to the single word because the pool
+    /// is at least four words.
+    ///
+    /// Only the optional MorphEm kernel uses SeedSequence seeding today,
+    /// so this constructor compiles only with its feature.
+    #[cfg(feature = "morphem-model")]
+    pub(crate) fn seed_seed_sequence(entropy: &[u32]) -> Self {
+        const POOL_LEN: usize = 4;
+        const INIT_A: u32 = 0x43b0_d7e5;
+        const MULT_A: u32 = 0x931e_8875;
+        const INIT_B: u32 = 0x8b51_f9dd;
+        const MULT_B: u32 = 0x58f3_8ded;
+        const MIX_MULT_L: u32 = 0xca01_f9dd;
+        const MIX_MULT_R: u32 = 0x4973_f715;
+
+        fn hashmix(mut value: u32, multiplier: &mut u32) -> u32 {
+            value ^= *multiplier;
+            *multiplier = multiplier.wrapping_mul(MULT_A);
+            value = value.wrapping_mul(*multiplier);
+            value ^= value >> 16;
+            value
+        }
+        fn mix(x: u32, y: u32) -> u32 {
+            let mut result = MIX_MULT_L
+                .wrapping_mul(x)
+                .wrapping_sub(MIX_MULT_R.wrapping_mul(y));
+            result ^= result >> 16;
+            result
+        }
+
+        let mut pool = [0u32; POOL_LEN];
+        let mut multiplier = INIT_A;
+        for (i, slot) in pool.iter_mut().enumerate() {
+            let entropy = entropy.get(i).copied().unwrap_or(0);
+            *slot = hashmix(entropy, &mut multiplier);
+        }
+        for i_src in 0..POOL_LEN {
+            for i_dst in 0..POOL_LEN {
+                if i_src != i_dst {
+                    let hashed = hashmix(pool[i_src], &mut multiplier);
+                    pool[i_dst] = mix(pool[i_dst], hashed);
+                }
+            }
+        }
+        let mut key = [0u32; LEN];
+        let mut multiplier = INIT_B;
+        for (i, slot) in key.iter_mut().enumerate() {
+            let mut data = pool[i % POOL_LEN];
+            data ^= multiplier;
+            multiplier = multiplier.wrapping_mul(MULT_B);
+            data = data.wrapping_mul(multiplier);
+            data ^= data >> 16;
+            *slot = data;
+        }
+        // MSB is 1, assuring a non-zero initial array.
+        key[0] = 0x8000_0000;
+        // NumPy leaves `pos` one short of a full window, so the twist
+        // happens after the first draw, not before it.
+        Self {
+            key,
+            pos: LEN - 1,
+            cached_gauss: None,
+        }
     }
 
     fn twist(&mut self) {

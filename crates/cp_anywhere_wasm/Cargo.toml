@@ -28,4 +28,11 @@ stardist-model = ["cp-anywhere/stardist-model"]
 instanseg-model = ["cp-anywhere/instanseg-model"]
 cellpose-model = ["cp-anywhere/cellpose-model"]
 splinedist-model = ["cp-anywhere/splinedist-model"]
-pretrained = ["stardist-model", "instanseg-model", "cellpose-model", "splinedist-model"]
+morphem-model = ["cp-anywhere/morphem-model"]
+pretrained = [
+  "stardist-model",
+  "instanseg-model",
+  "cellpose-model",
+  "splinedist-model",
+  "morphem-model",
+]

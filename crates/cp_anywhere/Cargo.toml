@@ -21,6 +21,7 @@ exclude = [
     "tests/instanseg_fixtures/",
     "tests/splinedist_parity.rs",
     "tests/splinedist_fixtures/",
+    "tests/morphem_fixtures/",
     "tests/autosegment_review.rs",
     "tests/autosegment_documents.rs",
     "tests/cppipe_seed_oracle.rs",
@@ -71,6 +72,12 @@ splinedist-model = ["dep:tract-onnx", "dep:getrandom"]
 # for what the feature gates (the model runner AND the decode port,
 # which is only meaningful together with the model).
 cellpose-model = ["dep:tract-onnx", "dep:getrandom"]
+# Optional MorphEm ViT-Small per-object embeddings: same tract ONNX
+# runtime and the same wasm32 reasoning as `stardist-model` above --
+# see `segmentation::morphem_model` for what the feature gates (the
+# graph runner plus the crop/transform stack it feeds, both
+# feature-only because the model is never shipped with the package).
+morphem-model = ["dep:tract-onnx", "dep:getrandom"]
 
 [dev-dependencies]
 criterion = "0.8"
