@@ -694,6 +694,101 @@ pub fn sample_autosegment_parameters(
         .map_err(|error| JsValue::from_str(&error))
 }
 
+/// Embed every object of every compartment through the pinned MorphEm
+/// ViT-Small graph (the caller passes the pinned ONNX bytes; the package
+/// ships no weights). `shape` is the shared grid; `image_names`/`images`
+/// and `object_names`/`objects` are flat row-major buffers, one buffer
+/// per named channel / compartment, on the camera's 16-bit scale
+/// (saturated pixels are exactly 65535). `crop_size` and `seed` match
+/// the Python API (`seed` is a 32-bit integer). Returns JSON-encoded
+/// `{"image_id": ..., "features": {scope: {column: [values]}},
+/// "object_ids": {scope: [ids]}, "feature_names": [...]}` -- the same
+/// per-object column shape the Python `MeasurementResult` holds, so the
+/// pinned-graph parity already proven in the Rust kernel's fixtures
+/// carries straight into the browser.
+#[wasm_bindgen(js_name = measureMorphem)]
+#[cfg(feature = "morphem-model")]
+#[allow(clippy::too_many_arguments)] // The wasm-bindgen FFI boundary takes
+                                     // plain scalars/typed arrays, not a
+                                     // struct (see measureWithOptions).
+pub fn measure_morphem(
+    shape: Vec<u32>,
+    image_names: Vec<String>,
+    images: Vec<f64>,
+    object_names: Vec<String>,
+    objects: Vec<u32>,
+    model: Vec<u8>,
+    crop_size: u32,
+    seed: u32,
+    image_id: String,
+) -> Result<String, JsValue> {
+    use cp_anywhere::segmentation::morphem_model::{
+        measure_morphem as kernel_measure_morphem, MorphemImage, MorphemObjects,
+    };
+
+    let rows: usize = shape
+        .first()
+        .copied()
+        .ok_or_else(|| JsValue::from_str("shape must name the row/col grid"))?
+        as usize;
+    let cols: usize = *shape
+        .get(1)
+        .ok_or_else(|| JsValue::from_str("shape must name the row/col grid"))?
+        as usize;
+    let grid = rows * cols;
+    if image_names.is_empty() || images.len() != image_names.len() * grid {
+        return Err(JsValue::from_str(
+            "image buffer length does not match shape and names",
+        ));
+    }
+    if object_names.is_empty() || objects.len() != object_names.len() * grid {
+        return Err(JsValue::from_str(
+            "object buffer length does not match shape and names",
+        ));
+    }
+    // 16-bit-scale integers are exactly representable in the f32 the
+    // kernel wants, so this cast is lossless for real camera data.
+    let image_floats: Vec<Vec<f32>> = images
+        .chunks(grid)
+        .map(|buffer| buffer.iter().map(|&value| value as f32).collect())
+        .collect();
+    let image_views: Vec<MorphemImage<'_>> = image_names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| MorphemImage {
+            name: name.as_str(),
+            pixels: &image_floats[index],
+            rows,
+            cols,
+        })
+        .collect();
+    let object_views: Vec<MorphemObjects<'_>> = object_names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| MorphemObjects {
+            scope: name.as_str(),
+            labels: &objects[index * grid..(index + 1) * grid],
+            rows,
+            cols,
+        })
+        .collect();
+    let measured = kernel_measure_morphem(
+        &image_views,
+        &object_views,
+        &model,
+        crop_size as usize,
+        u64::from(seed),
+    )
+    .map_err(|error| JsValue::from_str(&error))?;
+    let payload = serde_json::json!({
+        "image_id": image_id,
+        "features": measured.features,
+        "object_ids": measured.object_ids,
+        "feature_names": measured.feature_names,
+    });
+    serde_json::to_string(&payload).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
 /// `instanceF1(predicted, reference, iouThreshold)`: the one-to-one
 /// instance F1 from `cp_anywhere::metrics`, flattened row-major label
 /// arrays, inclusive IoU threshold. Empty-vs-empty is 1.

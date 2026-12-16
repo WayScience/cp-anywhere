@@ -98,6 +98,29 @@ result.features.setdefault("Image", {}).update(dog.features["Image"])
 Without the extras installed, both functions raise an `ImportError` that
 names the missing extra.
 
+MorphEm embeddings are a third optional family, but they are not an
+extra: the native kernel is behind the opt-in `morphem-model` Cargo
+feature (never downloaded or shipped unless you ask), and the pinned
+MorphEm graph comes to `measure_morphem` from your own path or the
+verified `fetch_morphem_model` helper. One 384-dim vector per channel
+per object, stored like every other family (`to_parquet` with
+`mode="array"` reads the whole embedding back as one dense array). The
+same kernel runs in the browser, so native, WASM, Python, and the
+pinned oracle fixtures agree:
+
+```python
+result = cp_anywhere.measure_morphem(
+    {"DNA": dna_16bit},  # camera-scale pixels; 65535 means saturated
+    {"Nuclei": nuclei_labels},
+    model="morphem-vit-s.onnx",
+    image_id="PLATE01_A01_f1",
+)
+```
+
+Without the feature, `measure_morphem` raises an `ImportError` naming
+the rebuild command; without a graph, a `ValueError` naming the pinned
+files.
+
 ### Segmentation
 
 `cp_anywhere.identify_primary_objects(...)` segments a 2D grayscale image

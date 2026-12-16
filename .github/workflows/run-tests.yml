@@ -230,6 +230,28 @@ jobs:
         run: uv run --frozen python scripts/wasm/export_fixtures.py
       - name: Export segmentation golden fixtures for the browser demo
         run: uv run --frozen python scripts/wasm/export_segmentation_fixtures.py
+      # The pinned MorphEm graph is not committed (~86 MB): export it for
+      # the browser-entry parity check, exactly as
+      # scripts/morphem/convert.py documents.
+      - name: Fetch the pinned MorphEm upstream files
+        run: |
+          rev=0e8d58787421f83f975634d72420d85c5dfc9c2c
+          for file in config.json vision_transformer.py model.safetensors
+          do
+            curl -fsSL -o /tmp/morphem-upstream/"$file" \
+              "https://huggingface.co/CaicedoLab/MorphEm/resolve/$rev/$file"
+          done
+      - name: Export and verify the pinned MorphEm graph
+        run: |
+          uv venv /tmp/morphem-convert
+          uv pip install --python /tmp/morphem-convert/bin/python \
+            torch --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python /tmp/morphem-convert/bin/python \
+            transformers==4.46.3 safetensors onnx onnxruntime numpy
+          /tmp/morphem-convert/bin/python scripts/morphem/convert.py \
+            --model-dir /tmp/morphem-upstream \
+            --workdir /tmp/morphem-workdir \
+            --out /tmp/morphem-vit-s.onnx
       - name: Node setup
         uses: actions/setup-node@v7.1.0
         with:
@@ -245,6 +267,10 @@ jobs:
         run: node scripts/wasm/check_cell_compare.mjs
       - name: Check WASM object crops against the shared fixture
         run: node scripts/wasm/check_object_export.mjs
+      - name: Check the WASM MorphEm embedder against the oracle fixture
+        run: >-
+          node scripts/wasm/check_morphem.mjs crates/cp_anywhere_wasm/pkg
+          /tmp/morphem-vit-s.onnx
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium
