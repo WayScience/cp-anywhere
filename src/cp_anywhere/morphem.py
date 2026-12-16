@@ -169,7 +169,10 @@ def fetch_morphem_model(
             "fresh copy)"
         )
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(payload)
+    # Exclusive create: a concurrent fetch loses the race here rather
+    # than truncating the winner's file (write_bytes would).
+    with destination.open("xb") as stream:
+        stream.write(payload)
     return destination
 
 
@@ -334,3 +337,8 @@ def _validate_compartments(
             raise ValueError(f"compartment {scope!r} needs integer labels")
         if (np.asarray(array) < 0).any():
             raise ValueError(f"compartment {scope!r} labels must be positive")
+        if (np.asarray(array) > np.iinfo(np.uint32).max).any():
+            raise ValueError(
+                f"compartment {scope!r} labels must fit unsigned 32-bit "
+                "(a larger label would wrap and merge objects)"
+            )

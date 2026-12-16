@@ -735,13 +735,18 @@ pub fn measure_morphem(
         .get(1)
         .ok_or_else(|| JsValue::from_str("shape must name the row/col grid"))?
         as usize;
-    let grid = rows * cols;
-    if image_names.is_empty() || images.len() != image_names.len() * grid {
+    if rows == 0 || cols == 0 {
+        return Err(JsValue::from_str("shape must be a nonempty row/col grid"));
+    }
+    let grid = rows
+        .checked_mul(cols)
+        .ok_or_else(|| JsValue::from_str("shape overflows"))?;
+    if image_names.is_empty() || image_names.len().checked_mul(grid) != Some(images.len()) {
         return Err(JsValue::from_str(
             "image buffer length does not match shape and names",
         ));
     }
-    if object_names.is_empty() || objects.len() != object_names.len() * grid {
+    if object_names.is_empty() || object_names.len().checked_mul(grid) != Some(objects.len()) {
         return Err(JsValue::from_str(
             "object buffer length does not match shape and names",
         ));

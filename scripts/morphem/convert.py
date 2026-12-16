@@ -6,9 +6,11 @@ transformer whose embedding path inputs a single-channel ``float32`` image of
 shape ``(N, 1, 224, 224)`` and returns the ``x_norm_clstoken`` embeddings of
 shape ``(N, 384)`` from ``forward_features``. The upstream repository ships no
 ONNX file and no weights, so this script turns the pinned torch checkpoint into
-one (opset 18, dynamic batch axis) and generates the JSON parity fixtures under
+one (opset 18, dynamic batch axis). With ``--write-fixtures`` it also
+regenerates the JSON parity fixture under
 ``crates/cp_anywhere/tests/morphem_fixtures/`` that the Rust oracle test
-replays. See ``src/cp_anywhere/data/morphem/NOTICE.md`` for provenance,
+replays, from a fully verified export; an ordinary ``--out`` run touches
+only the graph. See ``src/cp_anywhere/data/morphem/NOTICE.md`` for provenance,
 licenses, and the artifact hashes.
 
 Use a disposable Python 3.11 environment. None of the conversion dependencies
@@ -16,9 +18,9 @@ are required by cp-anywhere at runtime:
 
     uv venv ~/.hermes/cache/scratch/morphem-convert-venv --python 3.11
     uv pip install --python ~/.hermes/cache/scratch/morphem-convert-venv/bin/python \\
-        'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+        'torch==2.6.0' 'torchvision==0.21.0' \\
+        --index-url https://download.pytorch.org/whl/cpu
     uv pip install --python ~/.hermes/cache/scratch/morphem-convert-venv/bin/python \\
-        'torchvision==0.21.0' --index-url https://download.pytorch.org/whl/cpu \\
         'transformers==4.46.3' safetensors onnx onnxruntime numpy
     ~/.hermes/cache/scratch/morphem-convert-venv/bin/python \\
         scripts/morphem/convert.py \\
@@ -27,7 +29,9 @@ are required by cp-anywhere at runtime:
         --out ~/.hermes/cache/scratch/morphem-vit-s.onnx
 
 ``--model-dir`` must hold the three pinned upstream files. The script never
-overwrites a file: both ``--out`` and the fixture are refused when they exist.
+overwrites a file: ``--out`` and the fixture are refused when they exist.
+Fixture generation needs the explicit ``--write-fixtures`` flag and writes
+to the committed fixture path (which must not exist yet).
 On a successful export it fills the ``graph sha256: <filled by convert.py
 run>`` placeholder line in the NOTICE from ``--out`` and touches nothing else
 there. Use ``--verify-only FILE`` in place of ``--out`` to compare an existing
@@ -772,9 +776,20 @@ def main() -> None:
     )
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--out", type=Path, help="write a new, verified ONNX file")
+    parser.add_argument(
+        "--write-fixtures",
+        action="store_true",
+        help="with --out: also (re)generate the JSON parity fixture; "
+        "requires the committed fixture path to be absent",
+    )
     action.add_argument("--verify-only", type=Path, help="check an existing ONNX file")
     args = parser.parse_args()
     out: Path | None = args.out
+    if args.write_fixtures and out is None:
+        parser.error(
+            "--write-fixtures requires --out (it regenerates the fixture "
+            "after a verified export)"
+        )
     if out is not None and (out.exists() or out.is_symlink()):
         parser.error(f"will not replace existing path: {out}")
 
@@ -802,18 +817,20 @@ def main() -> None:
         session = ort.InferenceSession(
             str(onnx_path), providers=["CPUExecutionProvider"]
         )
-        fixture = build_fixtures(model, wrapper, session)
-        if FIXTURE_PATH.exists() or FIXTURE_PATH.is_symlink():
-            parser.error(f"will not replace existing fixture: {FIXTURE_PATH}")
-        FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
-        _write_new_file(FIXTURE_PATH, json.dumps(fixture, indent=1).encode("utf-8"))
+        if args.write_fixtures:
+            if FIXTURE_PATH.exists() or FIXTURE_PATH.is_symlink():
+                parser.error(f"will not replace existing fixture: {FIXTURE_PATH}")
+            fixture = build_fixtures(model, wrapper, session)
+            FIXTURE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _write_new_file(FIXTURE_PATH, json.dumps(fixture, indent=1).encode("utf-8"))
         out.parent.mkdir(parents=True, exist_ok=True)
         _write_new_file(out, onnx_path.read_bytes())
 
     graph_sha256 = _sha256_file(out)
     _refresh_notice(graph_sha256)
     print(f"wrote {out} ({out.stat().st_size} bytes, sha256 {graph_sha256})")
-    print(f"wrote {FIXTURE_PATH}")
+    if args.write_fixtures:
+        print(f"wrote {FIXTURE_PATH}")
     print(
         f"initializer parameters: {weights['parameters']} in "
         f"{weights['tensor_count']} tensors, cross-engine max abs diff {cross_diff:.8g}"

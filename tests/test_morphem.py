@@ -76,10 +76,26 @@ def test_missing_native_build_raises_the_rebuild_hint(
         measure_morphem(images, objects, model=b"x")
 
 
-def test_missing_model_names_the_cache_path() -> None:
+def test_missing_model_names_the_cache_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # point the default cache at this test's own empty directory so the
+    # test stays independent of any graph the user may already have
+    monkeypatch.setattr(
+        "cp_anywhere.morphem.default_model_cache_dir",
+        lambda: tmp_path,
+    )
     images, objects = _small_field()
     with pytest.raises(ValueError, match="default cache has no file"):
         measure_morphem(images, objects)
+
+
+def test_rejects_labels_above_the_uint32_range() -> None:
+    images, _ = _small_field()
+    labels = np.zeros((32, 32), dtype=np.uint64)
+    labels[4:20, 4:20] = 4294967296  # one above uint32 max: would wrap to 0
+    with pytest.raises(ValueError, match="unsigned 32-bit"):
+        measure_morphem(images, {"Nuclei": labels}, model=b"x")
 
 
 def test_rejects_a_reserved_image_compartment() -> None:
