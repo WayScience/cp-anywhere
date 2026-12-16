@@ -1,4 +1,4 @@
-# ty: ignore[import-not-found]
+# ty: ignore[import-not-found, missing-attribute]
 """Run real CellProfiler MeasureObjectIntensityDistribution; capture fixtures.
 
 Compatibility adapter: CellProfiler 4.2.8 passes the removed ``selem``

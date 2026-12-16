@@ -1,4 +1,3 @@
-# ty: ignore[import-not-found]
 """Oracle for the 2D nearest-nonzero-label fill ("Voronoi expand")
 MeasureObjectNeighbors' "Expand until adjacent" distance method needs:
 every background pixel gets the label of its nearest foreground pixel,

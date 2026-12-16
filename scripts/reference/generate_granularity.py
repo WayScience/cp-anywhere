@@ -1,4 +1,4 @@
-# ty: ignore[import-not-found]
+# ty: ignore[import-not-found, missing-attribute]
 """Run real CellProfiler MeasureGranularity; capture 2D fixtures and Rust tests.
 
 Compatibility adapter: CellProfiler 4.2.8 passes the removed ``selem`` keyword.

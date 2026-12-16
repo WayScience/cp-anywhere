@@ -24,6 +24,7 @@ from .cppipe import (
     inspect_pipeline,
     load_pipeline,
 )
+from .dog import measure_dog
 from .granularity import GranularityResult, measure_granularity
 from .illumination import (
     apply_illumination,
@@ -61,8 +62,10 @@ from .segment import (
     object_shape_summary,
 )
 from .texture import TextureResult, measure_texture
+from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
 
 __all__ = [
+    "VOLUMETRIC_FEATURE_TYPES",
     "ColocalizationResult",
     "ColocalizationStep",
     "CppipeError",
@@ -108,10 +111,12 @@ __all__ = [
     "load_plate_illumination_pipeline",
     "measure",
     "measure_colocalization",
+    "measure_dog",
     "measure_files",
     "measure_granularity",
     "measure_intensity_distribution",
     "measure_texture",
+    "measure_volumetric",
     "object_shape_summary",
     "preview_segmentation",
     "read_parquet_feature_names",
