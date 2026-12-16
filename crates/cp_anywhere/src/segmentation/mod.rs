@@ -2975,6 +2975,8 @@ mod diagnostics;
 mod holes;
 #[cfg(feature = "instanseg-model")]
 pub mod instanseg;
+#[cfg(feature = "morphem-model")]
+pub mod morphem_model;
 pub mod secondary;
 mod size;
 #[cfg(feature = "splinedist-model")]

@@ -33,3 +33,7 @@ stardist-model = ["cp-anywhere/stardist-model"]
 instanseg-model = ["cp-anywhere/instanseg-model"]
 cellpose-model = ["cp-anywhere/cellpose-model"]
 splinedist-model = ["cp-anywhere/splinedist-model"]
+# Optional MorphEm ViT-Small embeddings, same opt-in reasoning as the
+# other model features: the graph is never shipped, so the binding is
+# compiled only under the feature.
+morphem-model = ["cp-anywhere/morphem-model"]
