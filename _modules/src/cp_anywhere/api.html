@@ -818,8 +818,10 @@
 <span class="sd">        ``if_exists=&quot;append&quot;`` (the default) adds this result&#39;s rows to</span>
 <span class="sd">        any existing tables at ``path`` -- the usual way to accumulate</span>
 <span class="sd">        one combined dataset across many images, since :func:`measure`</span>
-<span class="sd">        itself always processes one image at a time. ``&quot;replace&quot;``</span>
-<span class="sd">        drops and recreates every table first.</span>
+<span class="sd">        itself always processes one image at a time. Rows are matched</span>
+<span class="sd">        to existing columns by name, so feature order need not match</span>
+<span class="sd">        across images. ``&quot;replace&quot;`` drops and recreates every table</span>
+<span class="sd">        first.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">duckdb</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
@@ -860,7 +862,12 @@
                 <span class="n">quoted_table</span> <span class="o">=</span> <span class="n">_quote_identifier</span><span class="p">(</span><span class="n">table_name</span><span class="p">)</span>
                 <span class="k">if</span> <span class="n">exists</span><span class="p">:</span>
                     <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">&quot;INSERT INTO </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> SELECT * FROM _cp_anywhere_rows&quot;</span>
+                        <span class="c1"># BY NAME matches the appended columns against the</span>
+                        <span class="c1"># existing table by column name, so a later image</span>
+                        <span class="c1"># whose feature columns arrive in a different</span>
+                        <span class="c1"># order still stores under the right names</span>
+                        <span class="sa">f</span><span class="s2">&quot;INSERT INTO </span><span class="si">{</span><span class="n">quoted_table</span><span class="si">}</span><span class="s2"> BY NAME &quot;</span>
+                        <span class="s2">&quot;SELECT * FROM _cp_anywhere_rows&quot;</span>
                     <span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
                 <span class="k">else</span><span class="p">:</span>
                     <span class="n">cursor</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>

@@ -417,7 +417,7 @@ store in the same SQLite/DuckDB/Parquet tables as every other family:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_volumetric</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_stack</span><span class="p">},</span>  <span class="c1"># (z, y, x) arrays</span>
     <span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cell_labels_3d</span><span class="p">},</span>
-    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
     <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;field.sqlite&quot;</span><span class="p">)</span>
@@ -427,7 +427,7 @@ store in the same SQLite/DuckDB/Parquet tables as every other family:</p>
 each 2D channel and returns whole-image quality columns in the
 <code class="docutils literal notranslate"><span class="pre">&quot;Image&quot;</span></code> scope, ready to merge into an existing result:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">dog</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_dog</span><span class="p">({</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_image</span><span class="p">})</span>
-<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
+<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;Image&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
 </pre></div>
 </div>
 <p>Without the extras installed, both functions raise an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that

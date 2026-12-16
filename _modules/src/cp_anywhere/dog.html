@@ -397,7 +397,7 @@
 <span class="sd">update the image features of an existing result::</span>
 
 <span class="sd">    dog = measure_dog(images, image_id=&quot;PLATE01_A01_f1&quot;)</span>
-<span class="sd">    result.features[&quot;Image&quot;].update(dog.features[&quot;Image&quot;])</span>
+<span class="sd">    result.features.setdefault(&quot;Image&quot;, {}).update(dog.features[&quot;Image&quot;])</span>
 
 <span class="sd">The package is an optional dependency. Install it with the extra</span>
 <span class="sd">``pip install &quot;cp-anywhere[dogscope]&quot;``; without it, :func:`measure_dog`</span>

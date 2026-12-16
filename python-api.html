@@ -469,8 +469,10 @@ database file.</p>
 <p><code class="docutils literal notranslate"><span class="pre">if_exists=&quot;append&quot;</span></code> (the default) adds this result’s rows to
 any existing tables at <code class="docutils literal notranslate"><span class="pre">path</span></code> – the usual way to accumulate
 one combined dataset across many images, since <a class="reference internal" href="#src.cp_anywhere.api.measure" title="src.cp_anywhere.api.measure"><code class="xref py py-func docutils literal notranslate"><span class="pre">measure()</span></code></a>
-itself always processes one image at a time. <code class="docutils literal notranslate"><span class="pre">&quot;replace&quot;</span></code>
-drops and recreates every table first.</p>
+itself always processes one image at a time. Rows are matched
+to existing columns by name, so feature order need not match
+across images. <code class="docutils literal notranslate"><span class="pre">&quot;replace&quot;</span></code> drops and recreates every table
+first.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -2760,13 +2762,17 @@ separate Python package.</p>
 <span class="n">result</span> <span class="o">=</span> <span class="n">measure_volumetric</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_stack</span><span class="p">,</span> <span class="s2">&quot;Actin&quot;</span><span class="p">:</span> <span class="n">actin_stack</span><span class="p">},</span>
     <span class="p">{</span><span class="s2">&quot;Cells&quot;</span><span class="p">:</span> <span class="n">cell_labels</span><span class="p">},</span>
-    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">0.4</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span>
+    <span class="n">spacing</span><span class="o">=</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">),</span>
     <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">mean</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Cells&quot;</span><span class="p">][</span><span class="s2">&quot;Cells_DNA_Intensity_MeanIntensity&quot;</span><span class="p">]</span>
 <span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;field.sqlite&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">spacing</span></code> is the <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> voxel size; ZedProfiler’s anisotropy
+handling models one z over xy ratio, so the z size must be at least the
+transverse sizes and the two transverse sizes must be equal
+(<code class="docutils literal notranslate"><span class="pre">z</span> <span class="pre">&gt;=</span> <span class="pre">y</span> <span class="pre">==</span> <span class="pre">x</span></code>).</p>
 <dl class="py data">
 <dt class="sig sig-object py" id="src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES">
 <span class="sig-prename descclassname"><span class="pre">src.cp_anywhere.volumetric.</span></span><span class="sig-name descname"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('intensity',</span> <span class="pre">'volume_size_shape',</span> <span class="pre">'neighbors',</span> <span class="pre">'texture',</span> <span class="pre">'granularity',</span> <span class="pre">'colocalization')</span></span><a class="headerlink" href="#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES" title="Link to this definition">#</a></dt>
@@ -2780,9 +2786,9 @@ separate Python package.</p>
 <p><code class="docutils literal notranslate"><span class="pre">images</span></code> maps channel names to <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> arrays and <code class="docutils literal notranslate"><span class="pre">objects</span></code>
 maps compartment names to matching 3D label arrays (positive object
 IDs, zero for background). <code class="docutils literal notranslate"><span class="pre">spacing</span></code> is the <code class="docutils literal notranslate"><span class="pre">(z,</span> <span class="pre">y,</span> <span class="pre">x)</span></code> voxel
-size; ZedProfiler uses it to correct anisotropic measurements.
-<code class="docutils literal notranslate"><span class="pre">feature_types</span></code> selects from <a class="reference internal" href="#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES" title="src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></code></a>
-(all of them by default).</p>
+size; ZedProfiler uses it to correct anisotropic measurements and
+requires <code class="docutils literal notranslate"><span class="pre">z</span> <span class="pre">&gt;=</span> <span class="pre">y</span> <span class="pre">==</span> <span class="pre">x</span></code>. <code class="docutils literal notranslate"><span class="pre">feature_types</span></code> selects from
+<a class="reference internal" href="#src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES" title="src.cp_anywhere.volumetric.VOLUMETRIC_FEATURE_TYPES"><code class="xref py py-data docutils literal notranslate"><span class="pre">VOLUMETRIC_FEATURE_TYPES</span></code></a> (all of them by default).</p>
 <p>The result holds one feature scope per compartment, with the object
 IDs in <code class="docutils literal notranslate"><span class="pre">result.object_ids</span></code> aligned to every column, and column
 names exactly as ZedProfiler writes them.</p>
@@ -2812,7 +2818,7 @@ the DoG family lands in the same tables as every other family –
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">rows()</span></code> all work unchanged. To combine it with other families,
 update the image features of an existing result:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">dog</span> <span class="o">=</span> <span class="n">measure_dog</span><span class="p">(</span><span class="n">images</span><span class="p">,</span> <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">)</span>
-<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
+<span class="n">result</span><span class="o">.</span><span class="n">features</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">&quot;Image&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">dog</span><span class="o">.</span><span class="n">features</span><span class="p">[</span><span class="s2">&quot;Image&quot;</span><span class="p">])</span>
 </pre></div>
 </div>
 <p>The package is an optional dependency. Install it with the extra
