@@ -139,6 +139,45 @@ jobs:
       - name: Run the opt-in Cellpose tests
         run: uv run --frozen poe test-cellpose
 
+  morphem_native_check:
+    needs: pre_commit_checks
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: dtolnay/rust-toolchain@stable
+      # The pinned MorphEm graph is not committed (~86 MB): export it in
+      # a scratch torch venv, exactly as scripts/morphem/convert.py
+      # documents.
+      - name: Fetch the pinned MorphEm upstream files
+        run: |
+          rev=0e8d58787421f83f975634d72420d85c5dfc9c2c
+          for file in config.json vision_transformer.py model.safetensors
+          do
+            curl -fsSL -o /tmp/morphem-upstream/"$file" \
+              "https://huggingface.co/CaicedoLab/MorphEm/resolve/$rev/$file"
+          done
+      - name: Export and verify the pinned MorphEm graph
+        run: |
+          uv venv /tmp/morphem-convert
+          uv pip install --python /tmp/morphem-convert/bin/python \
+            torch --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python /tmp/morphem-convert/bin/python \
+            transformers==4.46.3 safetensors onnx onnxruntime numpy
+          /tmp/morphem-convert/bin/python scripts/morphem/convert.py \
+            --model-dir /tmp/morphem-upstream \
+            --workdir /tmp/morphem-workdir \
+            --out /tmp/morphem-vit-s.onnx
+      - name: Run the opt-in MorphEm tests
+        run: |
+          export MORPHEM_ONNX=/tmp/morphem-vit-s.onnx
+          uv run --frozen poe test-morphem
+
   optional_families_check:
     needs: pre_commit_checks
     runs-on: ubuntu-26.04
