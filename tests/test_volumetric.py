@@ -125,6 +125,61 @@ def test_rejects_bad_spacing() -> None:
         measure_volumetric(images, objects, spacing=(1.0, 1.0, 0.0))
 
 
+def test_rejects_a_finer_z_than_transverse_spacing() -> None:
+    images, objects = _field()
+    # zedprofiler's anisotropy model is a single z-over-xy ratio and
+    # also requires equal y/x spacing; this example runs locally but
+    # fails inside zedprofiler before anything is measured
+    with pytest.raises(ValueError, match=r"z >= y == x"):
+        measure_volumetric(images, objects, spacing=(0.4, 1.0, 1.0))
+    with pytest.raises(ValueError, match=r"z >= y == x"):
+        measure_volumetric(images, objects, spacing=(1.0, 0.4, 0.5))
+
+
+def test_rejects_a_reserved_image_compartment() -> None:
+    images, objects = _field()
+    with pytest.raises(ValueError, match="reserved whole-image scope"):
+        measure_volumetric(images, {"Image": objects["Cells"]})
+
+
+def test_rejects_duplicate_feature_types() -> None:
+    images, objects = _field()
+    with pytest.raises(ValueError, match="duplicate feature types"):
+        measure_volumetric(images, objects, feature_types=["intensity", "intensity"])
+
+
+def test_rejects_a_selection_with_nothing_runnable() -> None:
+    images, objects = _field()
+    with pytest.raises(ValueError, match="at least one feature type"):
+        measure_volumetric(images, objects, feature_types=[])
+    with pytest.raises(ValueError, match="nothing runnable"):
+        measure_volumetric(
+            {"DNA": images["DNA"]}, objects, feature_types=["colocalization"]
+        )
+
+
+def test_a_metadata_compartment_keeps_its_features() -> None:
+    """Bookkeeping columns are dropped by exact name, not by prefix: a
+    compartment genuinely named "Metadata" names real features such as
+    ``Metadata_DNA_Intensity_MeanIntensity``, and those must survive."""
+    images, _ = _field()
+    labels = np.zeros((_Z, _Y, _X), dtype=np.uint16)
+    labels[1:5, 2:8, 2:8] = 1
+    labels[2:6, 8:14, 8:14] = 2
+    result = measure_volumetric(
+        images, {"Metadata": labels}, feature_types=["intensity"]
+    )
+    columns = result.features["Metadata"]
+    assert "Metadata_DNA_Intensity_MeanIntensity" in columns
+    bookkeeping = {
+        "Metadata_Object_ObjectID",
+        "Metadata_Experiment_ImageSet",
+        "Metadata_Imaging_ImageID",
+    }
+    assert not bookkeeping & set(columns)
+    assert result.object_ids["Metadata"].tolist() == [1, 2]
+
+
 def test_missing_package_error_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     # nulling only the top module is not enough: submodules already
     # imported by earlier tests stay in sys.modules and satisfy the

@@ -420,8 +420,10 @@ class MeasurementResult:
         ``if_exists="append"`` (the default) adds this result's rows to
         any existing tables at ``path`` -- the usual way to accumulate
         one combined dataset across many images, since :func:`measure`
-        itself always processes one image at a time. ``"replace"``
-        drops and recreates every table first.
+        itself always processes one image at a time. Rows are matched
+        to existing columns by name, so feature order need not match
+        across images. ``"replace"`` drops and recreates every table
+        first.
         """
         import duckdb
         import pyarrow as pa
@@ -462,7 +464,12 @@ class MeasurementResult:
                 quoted_table = _quote_identifier(table_name)
                 if exists:
                     cursor.execute(
-                        f"INSERT INTO {quoted_table} SELECT * FROM _cp_anywhere_rows"
+                        # BY NAME matches the appended columns against the
+                        # existing table by column name, so a later image
+                        # whose feature columns arrive in a different
+                        # order still stores under the right names
+                        f"INSERT INTO {quoted_table} BY NAME "
+                        "SELECT * FROM _cp_anywhere_rows"
                     ).fetchall()
                 else:
                     cursor.execute(

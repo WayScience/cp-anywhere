@@ -18,7 +18,7 @@ the DoG family lands in the same tables as every other family --
 update the image features of an existing result::
 
     dog = measure_dog(images, image_id="PLATE01_A01_f1")
-    result.features["Image"].update(dog.features["Image"])
+    result.features.setdefault("Image", {}).update(dog.features["Image"])
 
 The package is an optional dependency. Install it with the extra
 ``pip install "cp-anywhere[dogscope]"``; without it, :func:`measure_dog`

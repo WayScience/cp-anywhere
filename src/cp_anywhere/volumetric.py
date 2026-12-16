@@ -39,11 +39,16 @@ Usage::
     result = measure_volumetric(
         {"DNA": dna_stack, "Actin": actin_stack},
         {"Cells": cell_labels},
-        spacing=(0.4, 1.0, 1.0),
+        spacing=(1.0, 0.4, 0.4),
         image_id="PLATE01_A01_f1",
     )
     mean = result.features["Cells"]["Cells_DNA_Intensity_MeanIntensity"]
     result.to_sqlite("field.sqlite")
+
+``spacing`` is the ``(z, y, x)`` voxel size; ZedProfiler's anisotropy
+handling models one z over xy ratio, so the z size must be at least the
+transverse sizes and the two transverse sizes must be equal
+(``z >= y == x``).
 """
 
 from __future__ import annotations
@@ -79,7 +84,28 @@ _INSTALL_HINT = (
     "a checkout)."
 )
 _ID_COLUMN = "Metadata_Object_ObjectID"
-_METADATA_PREFIX = "Metadata_"
+# ZedProfiler's per-image bookkeeping columns, dropped by exact name
+# (not by prefix, so a compartment genuinely named "Metadata" keeps its
+# real features); the object-ID column is the merge key, not a feature.
+_BOOKKEEPING_COLUMNS = frozenset(
+    {
+        "Metadata_Object_ObjectID",
+        "Metadata_Experiment_ImageSet",
+        "Metadata_Imaging_ImageID",
+    }
+)
+_ID_COLUMN = "Metadata_Object_ObjectID"
+# ZedProfiler's per-image bookkeeping columns, dropped by exact name
+# (not by prefix, so a compartment genuinely named "Metadata" keeps its
+# real features); the object-ID column is the merge key, not a feature.
+_BOOKKEEPING_COLUMNS = frozenset(
+    {
+        "Metadata_Object_ObjectID",
+        "Metadata_Experiment_ImageSet",
+        "Metadata_Imaging_ImageID",
+    }
+)
+_RESERVED_COMPARTMENT = "Image"
 _EXPECTED_NDIM = 3
 _EXPECTED_SPACING_LENGTH = 3
 
@@ -97,9 +123,9 @@ def measure_volumetric(
     ``images`` maps channel names to ``(z, y, x)`` arrays and ``objects``
     maps compartment names to matching 3D label arrays (positive object
     IDs, zero for background). ``spacing`` is the ``(z, y, x)`` voxel
-    size; ZedProfiler uses it to correct anisotropic measurements.
-    ``feature_types`` selects from :data:`VOLUMETRIC_FEATURE_TYPES`
-    (all of them by default).
+    size; ZedProfiler uses it to correct anisotropic measurements and
+    requires ``z >= y == x``. ``feature_types`` selects from
+    :data:`VOLUMETRIC_FEATURE_TYPES` (all of them by default).
 
     The result holds one feature scope per compartment, with the object
     IDs in ``result.object_ids`` aligned to every column, and column
@@ -148,6 +174,15 @@ def measure_volumetric(
     features: dict[str, dict[str, float | int | np.ndarray]] = {}
     object_ids: dict[str, np.ndarray] = {}
     channels = list(image_arrays)
+    if not (
+        any(feature_type != "colocalization" for feature_type in requested)
+        or ("colocalization" in requested and len(channels) > 1)
+    ):
+        raise ValueError(
+            "feature_types selects nothing runnable: give at least one "
+            'single-channel type, or "colocalization" with at least two '
+            "channels"
+        )
     for compartment in object_arrays:
         frames = []
         for channel in channels:
@@ -186,33 +221,33 @@ def measure_volumetric(
 
 def _feature_columns(merged: pd.DataFrame) -> dict[str, float | int | np.ndarray]:
     """The merged table's feature columns as one ID-aligned column dict,
-    with ZedProfiler's per-image ``Metadata_*`` bookkeeping columns left
-    out (the image ID lives on the :class:`MeasurementResult`)."""
+    with ZedProfiler's per-image bookkeeping columns left out (the image
+    ID lives on the :class:`MeasurementResult` itself)."""
     return {
         column: merged[column].to_numpy(dtype=np.float64)
         for column in merged.columns
-        if not column.startswith(_METADATA_PREFIX)
+        if column not in _BOOKKEEPING_COLUMNS
     }
 
 
 def _merge_frames(frames: list[pd.DataFrame]) -> pd.DataFrame:
     """Outer-join every featurizer's table on the object ID column.
 
-    ZedProfiler's per-image ``Metadata_*`` columns are dropped first:
-    they repeat identically in every table (the image ID already lives
-    on the :class:`MeasurementResult` itself), and pandas refuses to
-    merge duplicate column names. Every featurizer iterates the same
-    compartment object list, so the join is one-to-one in practice; an
-    outer join keeps an object that one featurizer dropped, with NaN
-    where its value is missing, and ``sort=True`` keeps rows in
-    ascending object ID order.
+    ZedProfiler's per-image bookkeeping columns are dropped first, by
+    exact name: they repeat identically in every table (the image ID
+    already lives on the :class:`MeasurementResult` itself), and pandas
+    refuses to merge duplicate column names. Every featurizer iterates
+    the same compartment object list, so the join is one-to-one in
+    practice; an outer join keeps an object that one featurizer
+    dropped, with NaN where its value is missing, and ``sort=True``
+    keeps rows in ascending object ID order.
     """
     kept = [
         frame.drop(
             columns=[
                 column
                 for column in frame.columns
-                if column.startswith(_METADATA_PREFIX) and column != _ID_COLUMN
+                if column in _BOOKKEEPING_COLUMNS and column != _ID_COLUMN
             ]
         )
         for frame in frames
@@ -238,6 +273,11 @@ def _validate_inputs(
             "channel and compartment names must be distinct; "
             f"{sorted(shared)} are used as both"
         )
+    if _RESERVED_COMPARTMENT in objects:
+        raise ValueError(
+            '"Image" is MeasurementResult\'s reserved whole-image scope; '
+            'use a compartment name such as "Cells"'
+        )
     shape: tuple[int, ...] | None = None
     for kind, arrays in (("channel", images), ("compartment", objects)):
         for name, array in arrays.items():
@@ -251,18 +291,34 @@ def _validate_inputs(
                 raise ValueError(
                     f"{kind} {name!r} shape {array.shape} does not match {shape}"
                 )
+    _validate_spacing(spacing)
+
+
+def _validate_spacing(spacing: tuple[float, float, float]) -> None:
     if len(spacing) != _EXPECTED_SPACING_LENGTH or not all(
         np.isfinite(value) and value > 0 for value in spacing
     ):
         raise ValueError(
             f"spacing must be three positive (z, y, x) voxel sizes, got {spacing!r}"
         )
+    if spacing[0] < spacing[1] or spacing[1] != spacing[2]:
+        raise ValueError(
+            "ZedProfiler's anisotropy handling models a single z "
+            "over xy ratio and requires "
+            f"spacing[0] >= spacing[1] == spacing[2] (z >= y == x), "
+            f"got {spacing!r}"
+        )
 
 
 def _validate_feature_types(requested: tuple[str, ...]) -> None:
+    if not requested:
+        raise ValueError("feature_types must name at least one feature type")
     unknown = [name for name in requested if name not in VOLUMETRIC_FEATURE_TYPES]
     if unknown:
         raise ValueError(
             f"unknown feature types {unknown}; "
             f"choose from {list(VOLUMETRIC_FEATURE_TYPES)}"
         )
+    duplicates = sorted({name for name in requested if requested.count(name) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate feature types {duplicates}")

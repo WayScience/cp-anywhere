@@ -80,7 +80,7 @@ store in the same SQLite/DuckDB/Parquet tables as every other family:
 result = cp_anywhere.measure_volumetric(
     {"DNA": dna_stack},  # (z, y, x) arrays
     {"Cells": cell_labels_3d},
-    spacing=(0.4, 1.0, 1.0),
+    spacing=(1.0, 0.4, 0.4),
     image_id="PLATE01_A01_f1",
 )
 result.to_sqlite("field.sqlite")
@@ -92,7 +92,7 @@ each 2D channel and returns whole-image quality columns in the
 
 ```python
 dog = cp_anywhere.measure_dog({"DNA": dna_image})
-result.features["Image"].update(dog.features["Image"])
+result.features.setdefault("Image", {}).update(dog.features["Image"])
 ```
 
 Without the extras installed, both functions raise an `ImportError` that

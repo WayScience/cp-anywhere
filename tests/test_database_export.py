@@ -621,3 +621,38 @@ def test_sqlite_and_duckdb_quote_feature_names_with_special_characters(
     finally:
         connection.close()
     assert count == [(2.0,)]
+
+
+def test_to_duckdb_append_matches_columns_by_name(tmp_path: Path) -> None:
+    """A later image whose feature columns arrive in a different order
+    must still store under the right names: feature order is not part
+    of the result's contract (optional families keep their source
+    packages' column order)."""
+    first = MeasurementResult(
+        image_id="order",
+        features={"Image": {"a_feature": 1.0, "b_feature": 2.0}},
+        object_ids={},
+        relationships=[],
+    )
+    second = MeasurementResult(
+        image_id="order_2",
+        features={"Image": {"b_feature": 3.0, "a_feature": 4.0}},
+        object_ids={},
+        relationships=[],
+    )
+    path = tmp_path / "result.duckdb"
+    first.to_duckdb(path)
+    second.to_duckdb(path, if_exists="append")
+
+    duckdb = pytest.importorskip("duckdb")
+    connection = duckdb.connect(str(path))
+    try:
+        rows = connection.execute(
+            "SELECT image_id, a_feature, b_feature FROM Per_Image ORDER BY image_id"
+        ).fetchall()
+    finally:
+        connection.close()
+    assert rows == [
+        ("order", 1.0, 2.0),
+        ("order_2", 4.0, 3.0),
+    ]
