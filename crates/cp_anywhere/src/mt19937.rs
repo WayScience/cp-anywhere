@@ -87,6 +87,10 @@ impl Mt19937 {
     /// `_int_to_uint32_array`; a seed that fits one word plus trailing
     /// zero words hashes identically to the single word because the pool
     /// is at least four words.
+    ///
+    /// Only the optional MorphEm kernel uses SeedSequence seeding today,
+    /// so this constructor would be dead code in feature-off builds.
+    #[cfg_attr(not(feature = "morphem-model"), expect(dead_code))]
     pub(crate) fn seed_seed_sequence(entropy: &[u32]) -> Self {
         const POOL_LEN: usize = 4;
         const INIT_A: u32 = 0x43b0_d7e5;

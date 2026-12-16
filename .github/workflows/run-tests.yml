@@ -156,6 +156,7 @@ jobs:
       # documents.
       - name: Fetch the pinned MorphEm upstream files
         run: |
+          mkdir -p /tmp/morphem-upstream
           rev=0e8d58787421f83f975634d72420d85c5dfc9c2c
           for file in config.json vision_transformer.py model.safetensors
           do
@@ -235,6 +236,7 @@ jobs:
       # scripts/morphem/convert.py documents.
       - name: Fetch the pinned MorphEm upstream files
         run: |
+          mkdir -p /tmp/morphem-upstream
           rev=0e8d58787421f83f975634d72420d85c5dfc9c2c
           for file in config.json vision_transformer.py model.safetensors
           do
