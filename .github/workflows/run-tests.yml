@@ -167,7 +167,7 @@ jobs:
         run: |
           uv venv /tmp/morphem-convert
           uv pip install --python /tmp/morphem-convert/bin/python \
-            torch torchvision \
+            torch==2.6.0 torchvision==0.21.0 \
             --index-url https://download.pytorch.org/whl/cpu
           uv pip install --python /tmp/morphem-convert/bin/python \
             transformers==4.46.3 safetensors onnx onnxruntime numpy
@@ -248,7 +248,7 @@ jobs:
         run: |
           uv venv /tmp/morphem-convert
           uv pip install --python /tmp/morphem-convert/bin/python \
-            torch torchvision \
+            torch==2.6.0 torchvision==0.21.0 \
             --index-url https://download.pytorch.org/whl/cpu
           uv pip install --python /tmp/morphem-convert/bin/python \
             transformers==4.46.3 safetensors onnx onnxruntime numpy

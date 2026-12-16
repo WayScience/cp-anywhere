@@ -1040,25 +1040,40 @@ mod tests {
     fn multi_channel_call_matches_single_channel_calls() {
         // Regression for the channel-overwrite bug: a joined multi-channel
         // call must give each channel its own embeddings, exactly what a
-        // single-channel call produces for the same crop.
+        // single-channel call produces for the same crop. The two channels
+        // carry DIFFERENT crops, so the embeddings differ across channels
+        // and the earlier overwrite implementation fails this test.
         let Some(graph) = graph_bytes() else {
             return;
         };
         let Some(fixture) = load_fixture() else {
             return;
         };
-        let case = &fixture["cases"][0];
-        let (case_name, side) = case_geometry(case);
-        let crop = decode_crop(case, side);
-        let labels = vec![1u32; side * side];
+        let cases: Vec<&serde_json::Value> = fixture["cases"]
+            .as_array()
+            .expect("cases array")
+            .iter()
+            .filter(|case| {
+                case["name"].as_str() == Some("zero-no-saturation-24x24")
+                    || case["name"].as_str() == Some("checkerboard-saturation-24x24")
+            })
+            .collect();
+        assert_eq!(cases.len(), 2, "two distinct 24x24 fixture cases");
+        for case in &cases {
+            assert_eq!(case_geometry(case).1, 24, "24x24 fixture crops");
+        }
+        let dna_crop = decode_crop(cases[0], 24);
+        let actin_crop = decode_crop(cases[1], 24);
+        let labels = vec![1u32; 24 * 24];
+        let case_name = "distinct-channel-crops";
         let call = |channels: &[(&str, &Vec<f32>)]| -> MorphemMeasurements {
             let images: Vec<MorphemImage<'_>> = channels
                 .iter()
                 .map(|(name, pixels)| MorphemImage {
                     name,
                     pixels,
-                    rows: side,
-                    cols: side,
+                    rows: 24,
+                    cols: 24,
                 })
                 .collect();
             measure_morphem(
@@ -1066,18 +1081,28 @@ mod tests {
                 &[MorphemObjects {
                     scope: "Nuclei",
                     labels: &labels,
-                    rows: side,
-                    cols: side,
+                    rows: 24,
+                    cols: 24,
                 }],
                 &graph,
-                side,
+                24,
                 DEFAULT_SEED,
             )
             .unwrap_or_else(|e| panic!("{case_name}: {e}"))
         };
-        let dna_only = call(&[("DNA", &crop)]);
-        let actin_only = call(&[("Actin", &crop)]);
-        let joined = call(&[("DNA", &crop), ("Actin", &crop)]);
+        let dna_only = call(&[("DNA", &dna_crop)]);
+        let actin_only = call(&[("Actin", &actin_crop)]);
+        let joined = call(&[("DNA", &dna_crop), ("Actin", &actin_crop)]);
+        // The distinct crops must produce distinct embeddings in the
+        // single-channel calls, or the comparison below would be blind.
+        for dim in (0..MORPHEM_EMBEDDING_DIM).step_by(32) {
+            let dna = dna_only.features["Nuclei"][&format!("MorphEm_Feature{dim:03}_DNA")][0];
+            let actin = actin_only.features["Nuclei"][&format!("MorphEm_Feature{dim:03}_Actin")][0];
+            assert!(
+                (dna - actin).abs() > 1e-6,
+                "channels with different crops should embed differently: {dna} == {actin}"
+            );
+        }
         for (reference, channel) in [(&dna_only, "DNA"), (&actin_only, "Actin")] {
             for dim in 0..MORPHEM_EMBEDDING_DIM {
                 let name = format!("MorphEm_Feature{dim:03}_{channel}");
