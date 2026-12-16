@@ -21,6 +21,7 @@ exclude = [
     "tests/instanseg_fixtures/",
     "tests/splinedist_parity.rs",
     "tests/splinedist_fixtures/",
+    "tests/morphem_fixtures/",
     "tests/autosegment_review.rs",
     "tests/autosegment_documents.rs",
     "tests/cppipe_seed_oracle.rs",
