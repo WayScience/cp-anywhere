@@ -577,3 +577,47 @@ def test_to_sqlite_rejects_too_old_sqlite_for_strict_tables(
     monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 36, 0))
     with pytest.raises(RuntimeError, match=r"3\.37"):
         result.to_sqlite(tmp_path / "result.sqlite")
+
+
+def test_sqlite_and_duckdb_quote_feature_names_with_special_characters(
+    tmp_path: Path,
+) -> None:
+    """Optional feature families keep their source packages' column names,
+    which can contain characters (ZedProfiler's ``-`` separators, for
+    example) that unquoted SQL reads as operators -- both wide-table
+    exports must quote identifiers so those columns store."""
+    result = MeasurementResult(
+        image_id="hyphens",
+        features={
+            "Image": {"DoG_BrightBlobCount_DNA": 2.0},
+            "Cells": {
+                "Cells_DNA-Actin_Colocalization_Correlation": np.array([0.5, 0.25]),
+            },
+        },
+        object_ids={"Cells": np.array([1, 2], dtype=np.uint32)},
+        relationships=[],
+    )
+
+    sqlite_path = tmp_path / "result.sqlite"
+    result.to_sqlite(sqlite_path)
+    connection = sqlite3.connect(str(sqlite_path))
+    try:
+        correlation = connection.execute(
+            'SELECT "Cells_DNA-Actin_Colocalization_Correlation" FROM Per_Cells'
+        ).fetchall()
+    finally:
+        connection.close()
+    assert correlation == [(0.5,), (0.25,)]
+
+    duckdb_path = tmp_path / "result.duckdb"
+    result.to_duckdb(duckdb_path)
+    duckdb = pytest.importorskip("duckdb")
+
+    connection = duckdb.connect(str(duckdb_path))
+    try:
+        count = connection.execute(
+            'SELECT "DoG_BrightBlobCount_DNA" FROM Per_Image'
+        ).fetchall()
+    finally:
+        connection.close()
+    assert count == [(2.0,)]

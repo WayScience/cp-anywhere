@@ -27,6 +27,18 @@ _MAX_NEIGHBOR_DISTANCE = int(np.iinfo(np.uint32).max)
 _FEATURE_NAMES_METADATA_KEY = b"cp_anywhere.feature_names"
 
 
+def _quote_identifier(name: str) -> str:
+    """Double-quote an SQL identifier, escaping embedded double quotes.
+
+    CellProfiler's own feature names never need this, but optional
+    feature families keep their source packages' naming conventions,
+    which can include characters (ZedProfiler's ``-`` separators, for
+    example) that unquoted SQLite/DuckDB SQL would read as operators.
+    """
+    escaped = name.replace('"', '""')
+    return f'"{escaped}"'
+
+
 @dataclass(frozen=True)
 class MeasurementResult:
     """Typed feature columns and directed neighbor edges for one image."""
@@ -433,7 +445,9 @@ class MeasurementResult:
                 )
                 cursor = connection.cursor()
                 if if_exists == "replace":
-                    cursor.execute(f'DROP TABLE IF EXISTS "{table_name}"').fetchall()
+                    cursor.execute(
+                        f"DROP TABLE IF EXISTS {_quote_identifier(table_name)}"
+                    ).fetchall()
                 exists = (
                     len(
                         cursor.execute(
@@ -445,13 +459,14 @@ class MeasurementResult:
                     > 0
                 )
                 cursor.register("_cp_anywhere_rows", arrow_table)
+                quoted_table = _quote_identifier(table_name)
                 if exists:
                     cursor.execute(
-                        f'INSERT INTO "{table_name}" SELECT * FROM _cp_anywhere_rows'
+                        f"INSERT INTO {quoted_table} SELECT * FROM _cp_anywhere_rows"
                     ).fetchall()
                 else:
                     cursor.execute(
-                        f'CREATE TABLE "{table_name}" AS '
+                        f"CREATE TABLE {quoted_table} AS "
                         "SELECT * FROM _cp_anywhere_rows"
                     ).fetchall()
                 cursor.unregister("_cp_anywhere_rows")
@@ -488,13 +503,15 @@ class MeasurementResult:
         connection = sqlite3.connect(str(path))
         try:
             for table_name, columns in self._wide_tables():
+                quoted_table = _quote_identifier(table_name)
                 if if_exists == "replace":
-                    connection.execute(f'DROP TABLE IF EXISTS "{table_name}"')
+                    connection.execute(f"DROP TABLE IF EXISTS {quoted_table}")
                 column_defs = ", ".join(
-                    f'"{name}" {sql_type}' for name, (sql_type, _) in columns.items()
+                    f"{_quote_identifier(name)} {sql_type}"
+                    for name, (sql_type, _) in columns.items()
                 )
                 connection.execute(
-                    f'CREATE TABLE IF NOT EXISTS "{table_name}" ({column_defs}) STRICT'
+                    f"CREATE TABLE IF NOT EXISTS {quoted_table} ({column_defs}) STRICT"
                 )
                 names = list(columns.keys())
                 placeholders = ", ".join("?" for _ in names)
@@ -502,7 +519,8 @@ class MeasurementResult:
                     zip(*(values for _, values in columns.values()), strict=True)
                 )
                 connection.executemany(
-                    f'INSERT INTO "{table_name}" ({", ".join(names)}) '
+                    f"INSERT INTO {quoted_table} "
+                    f"({', '.join(_quote_identifier(name) for name in names)}) "
                     f"VALUES ({placeholders})",
                     rows_to_insert,
                 )
