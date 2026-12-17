@@ -794,6 +794,115 @@ pub fn measure_morphem(
     serde_json::to_string(&payload).map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
+/// Embed every object of every compartment through the pinned SAM-Med3D
+/// graph (the caller passes the pinned ONNX bytes; the package ships no
+/// weights). `shape` is the shared `(planes, rows, cols)` grid;
+/// `volume_names`/`volumes` and `object_names`/`objects` are flat
+/// plane-major buffers, one buffer per named channel / compartment, on
+/// the camera's 16-bit scale. `crop_size` and `seed` match the Python
+/// API (`seed` is a 32-bit integer). Returns JSON-encoded
+/// `{"image_id": ..., "features": {scope: {column: [values]}},
+/// "object_ids": {scope: [ids]}, "feature_names": [...]}` -- the same
+/// per-object column shape the Python `MeasurementResult` holds, so the
+/// pinned-graph parity already proven in the Rust kernel's fixtures
+/// carries straight into the browser.
+#[wasm_bindgen(js_name = measureSamMed3D)]
+#[cfg(feature = "sammed3d-model")]
+#[allow(clippy::too_many_arguments)] // The wasm-bindgen FFI boundary takes
+                                     // plain scalars/typed arrays, not a
+                                     // struct (see measureWithOptions).
+pub fn measure_sam_med3d(
+    shape: Vec<u32>,
+    volume_names: Vec<String>,
+    volumes: Vec<f64>,
+    object_names: Vec<String>,
+    objects: Vec<u32>,
+    model: Vec<u8>,
+    crop_size: u32,
+    seed: u32,
+    image_id: String,
+) -> Result<String, JsValue> {
+    use cp_anywhere::segmentation::sammed3d_model::{
+        measure_sammed3d as kernel_measure_sammed3d, Sam3DObjects, Sam3DVolume,
+    };
+
+    let planes: usize = shape
+        .first()
+        .copied()
+        .ok_or_else(|| JsValue::from_str("shape must name the plane/row/col grid"))?
+        as usize;
+    let rows: usize = *shape
+        .get(1)
+        .ok_or_else(|| JsValue::from_str("shape must name the plane/row/col grid"))?
+        as usize;
+    let cols: usize = *shape
+        .get(2)
+        .ok_or_else(|| JsValue::from_str("shape must name the plane/row/col grid"))?
+        as usize;
+    if planes == 0 || rows == 0 || cols == 0 {
+        return Err(JsValue::from_str(
+            "shape must be a nonempty plane/row/col grid",
+        ));
+    }
+    let grid = planes
+        .checked_mul(rows)
+        .and_then(|value| value.checked_mul(cols))
+        .ok_or_else(|| JsValue::from_str("shape overflows"))?;
+    if volume_names.is_empty() || volume_names.len().checked_mul(grid) != Some(volumes.len()) {
+        return Err(JsValue::from_str(
+            "volume buffer length does not match shape and names",
+        ));
+    }
+    if object_names.is_empty() || object_names.len().checked_mul(grid) != Some(objects.len()) {
+        return Err(JsValue::from_str(
+            "object buffer length does not match shape and names",
+        ));
+    }
+    // 16-bit-scale integers are exactly representable in the f32 the
+    // kernel wants, so this cast is lossless for real camera data.
+    let volume_floats: Vec<Vec<f32>> = volumes
+        .chunks(grid)
+        .map(|buffer| buffer.iter().map(|&value| value as f32).collect())
+        .collect();
+    let volume_views: Vec<Sam3DVolume<'_>> = volume_names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| Sam3DVolume {
+            name: name.as_str(),
+            voxels: &volume_floats[index],
+            planes,
+            rows,
+            cols,
+        })
+        .collect();
+    let object_views: Vec<Sam3DObjects<'_>> = object_names
+        .iter()
+        .enumerate()
+        .map(|(index, name)| Sam3DObjects {
+            scope: name.as_str(),
+            labels: &objects[index * grid..(index + 1) * grid],
+            planes,
+            rows,
+            cols,
+        })
+        .collect();
+    let measured = kernel_measure_sammed3d(
+        &volume_views,
+        &object_views,
+        &model,
+        crop_size as usize,
+        u64::from(seed),
+    )
+    .map_err(|error| JsValue::from_str(&error))?;
+    let payload = serde_json::json!({
+        "image_id": image_id,
+        "features": measured.features,
+        "object_ids": measured.object_ids,
+        "feature_names": measured.feature_names,
+    });
+    serde_json::to_string(&payload).map_err(|error| JsValue::from_str(&error.to_string()))
+}
+
 /// `instanceF1(predicted, reference, iouThreshold)`: the one-to-one
 /// instance F1 from `cp_anywhere::metrics`, flattened row-major label
 /// arrays, inclusive IoU threshold. Empty-vs-empty is 1.

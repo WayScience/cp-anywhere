@@ -1,10 +1,6 @@
 """CellProfiler-compatible native measurements."""
 
-from .api import (
-    MeasurementResult,
-    measure,
-    read_parquet_feature_names,
-)
+from .api import MeasurementResult, measure, read_parquet_feature_names
 from .batch import ImageSetResult, run_batch
 from .colocalization import ColocalizationResult, measure_colocalization
 from .cppipe import (
@@ -44,18 +40,17 @@ from .intensity_distribution import (
     measure_intensity_distribution,
 )
 from .io import load_array, measure_files
-from .morphem import (
-    MORPHEM_GRAPH_SHA256,
-    MorphemEmbeddings,
-    fetch_morphem_model,
-    measure_morphem,
-    read_morphem_embeddings,
-)
+from .morphem import MORPHEM_GRAPH_SHA256, fetch_morphem_model, measure_morphem
 from .plate_illumination import (
     PlateIlluminationPipeline,
     load_plate_illumination_pipeline,
 )
 from .preview import preview_segmentation
+from .sammed3d import (
+    SAMMED3D_GRAPH_SHA256,
+    fetch_sammed3d_model,
+    measure_sammed3d,
+)
 from .save_images import save_array
 from .segment import (
     SecondaryObjectsResult,
@@ -77,6 +72,7 @@ from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
 
 __all__ = [
     "MORPHEM_GRAPH_SHA256",
+    "SAMED3D_GRAPH_SHA256",
     "VOLUMETRIC_FEATURE_TYPES",
     "ColocalizationResult",
     "ColocalizationStep",
@@ -93,7 +89,6 @@ __all__ = [
     "IntensityDistributionStep",
     "MeasurementResult",
     "MeasurementStep",
-    "MorphemEmbeddings",
     "Pipeline",
     "PipelineModuleCheck",
     "PlateIlluminationPipeline",
@@ -116,6 +111,7 @@ __all__ = [
     "estimate_object_size_um",
     "evaluate_thresholds",
     "fetch_morphem_model",
+    "fetch_sammed3d_model",
     "identify_primary_objects",
     "identify_secondary_objects",
     "identify_tertiary_objects",
@@ -130,11 +126,11 @@ __all__ = [
     "measure_granularity",
     "measure_intensity_distribution",
     "measure_morphem",
+    "measure_sammed3d",
     "measure_texture",
     "measure_volumetric",
     "object_shape_summary",
     "preview_segmentation",
-    "read_morphem_embeddings",
     "read_parquet_feature_names",
     "run_batch",
     "save_array",

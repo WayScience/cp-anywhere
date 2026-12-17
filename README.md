@@ -98,6 +98,36 @@ result.features.setdefault("Image", {}).update(dog.features["Image"])
 Without the extras installed, both functions raise an `ImportError` that
 names the missing extra.
 
+SAM-Med3D token embeddings are a fourth optional family, also not an
+extra: the native kernel is behind the opt-in `sammed3d-model` Cargo
+feature, and the pinned `sam_med3d_turbo` graph (`uni-medical/SAM-Med3D`,
+Apache-2.0) comes to `measure_sammed3d` from your own path or
+`cp_anywhere.fetch_sammed3d_model(url, sha256)` (SHA-256 verified,
+never auto-downloaded). Per object it prompts the graph with one
+foreground point at the object's centroid and returns the decoder's five
+output-token embeddings plus its four IoU logits, named
+`SAM3D_FeatureNNNN_<Channel>` and `SAM3D_IoULogit{i}_<Channel>`, stored
+like any other family:
+
+```python
+result = cp_anywhere.measure_sammed3d(
+    {"DNA": dna_stack},  # (z, y, x) arrays on the camera's 16-bit scale
+    {"Nuclei": nuclei_labels_3d},
+    crop_size=96,
+    seed=7,
+    image_id="PLATE01_A01_f1",
+)
+result.to_sqlite("field.sqlite")
+```
+
+Crops are upstream-faithful: a clipped, zero-padded cube around each
+centroid (never resized, so `crop_size` is capped at the graph's 128
+cube), the 8-bit rescale with seeded noise on saturated voxels, and
+SAM-Med3D's own `(x - 123.675) / 58.395` normalization. Rebuild the
+extension with `maturin develop --features sammed3d-model` in a
+checkout; the pinned graph provenance lives in
+`src/cp_anywhere/data/sammed3d/NOTICE.md`.
+
 MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in `morphem-model` Cargo
 feature (never downloaded or shipped unless you ask), and the pinned
@@ -120,13 +150,6 @@ result = cp_anywhere.measure_morphem(
 Without the feature, `measure_morphem` raises an `ImportError` naming
 the rebuild command; without a graph, a `ValueError` naming the pinned
 files.
-
-For a wide shape, pass `wide=True`: the result carries one embedding
-column per channel (a fixed-size 384-vector per object) and
-`.to_parquet(dataset)` writes `Per_<scope>_<image_id>` files whose rows
-join to the measurement tables on `image_id` + `object_id`;
-`read_morphem_embeddings` reads them back. The default stays the
-per-dimension columns above.
 
 ### Segmentation
 

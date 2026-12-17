@@ -29,10 +29,12 @@ instanseg-model = ["cp-anywhere/instanseg-model"]
 cellpose-model = ["cp-anywhere/cellpose-model"]
 splinedist-model = ["cp-anywhere/splinedist-model"]
 morphem-model = ["cp-anywhere/morphem-model"]
+sammed3d-model = ["cp-anywhere/sammed3d-model"]
 pretrained = [
   "stardist-model",
   "instanseg-model",
   "cellpose-model",
   "splinedist-model",
   "morphem-model",
+  "sammed3d-model",
 ]

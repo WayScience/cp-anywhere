@@ -62,10 +62,8 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import os
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -90,13 +88,6 @@ _DEFAULT_GRAPH_FILENAME = "morphem-vit-s.onnx"
 _FEATURE_PREFIX = "MorphEm_Feature"
 _IMAGE_NDIM = 2
 _RESERVED_SCOPE = "Image"
-
-
-def _channel_of_feature_name(feature_name: str) -> str:
-    """The channel part of ``MorphEm_FeatureNNN_<Channel>`` (the last
-    ``_``-separated token; channel names must not contain ``_``)."""
-    return feature_name.rsplit("_", maxsplit=1)[-1]
-
 
 _BUILD_HINT = (
     "The native extension does not include MorphEm. Rebuild it with "
@@ -189,12 +180,10 @@ def measure_morphem(
     images: Mapping[str, object],
     objects: Mapping[str, object],
     model: str | Path | bytes | None = None,
-    *,
     crop_size: int = 96,
     seed: int = 7,
     image_id: str = "",
-    wide: bool = False,
-) -> MeasurementResult | MorphemEmbeddings:
+) -> MeasurementResult:
     """Embed every object of every compartment through MorphEm.
 
     ``images`` maps channel names to 2D arrays on one shared grid,
@@ -207,16 +196,10 @@ def measure_morphem(
     not there. ``crop_size`` is the square crop side (96 by the model
     card's convention) and ``seed`` starts the saturation-noise stream.
 
-    The default output is a :class:`~cp_anywhere.api.MeasurementResult`
-    holding one feature scope per compartment: the 384 embedding
+    Returns one feature scope per compartment: the 384 embedding
     dimensions per channel as ``MorphEm_FeatureNNN_<Channel>`` columns
     (one column per feature, aligned to ``result.object_ids``, which is
-    ascending per compartment), and no relationships. With
-    ``wide=True`` the same values are returned as a
-    :class:`MorphemEmbeddings` instead: one embedding column per
-    channel, each a fixed-size ``(384,)`` float vector per object, for
-    wide Per-compartment tables whose rows join to the measurement
-    tables on ``(image_id, object_id)``.
+    ascending per compartment), and no relationships.
     """
     kernel = _require_morphem()
 
@@ -239,32 +222,6 @@ def measure_morphem(
         seed,
         image_id,
     )
-    object_ids = {
-        scope: np.asarray(values, dtype=np.uint32)
-        for scope, values in raw["object_ids"].items()
-    }
-    if wide:
-        # One (object_count, 384) embedding per (scope, channel). The
-        # kernel's columns for one channel hold consecutive embedding
-        # dimensions (MorphEm_Feature000..., 001..., in order), so
-        # stacking them column-wise reconstructs each object's vector.
-        embeddings: dict[str, dict[str, np.ndarray]] = {}
-        for scope, columns in raw["features"].items():
-            channels: dict[str, np.ndarray] = {}
-            for name, column in columns.items():
-                channel = _channel_of_feature_name(name)
-                stacked = channels.setdefault(
-                    channel, np.empty((len(column), 0), dtype=np.float64)
-                )
-                channels[channel] = np.column_stack(
-                    (stacked, np.asarray(column, dtype=np.float64))
-                )
-            embeddings[scope] = channels
-        return MorphemEmbeddings(
-            image_id=image_id,
-            object_ids=object_ids,
-            embeddings=embeddings,
-        )
     return MeasurementResult(
         image_id=image_id,
         features={
@@ -274,7 +231,10 @@ def measure_morphem(
             }
             for scope, columns in raw["features"].items()
         },
-        object_ids=object_ids,
+        object_ids={
+            scope: np.asarray(values, dtype=np.uint32)
+            for scope, values in raw["object_ids"].items()
+        },
         relationships=[],
     )
 
@@ -382,131 +342,3 @@ def _validate_compartments(
                 f"compartment {scope!r} labels must fit unsigned 32-bit "
                 "(a larger label would wrap and merge objects)"
             )
-
-
-@dataclass(frozen=True)
-class MorphemEmbeddings:
-    """The wide format of one MorphEm run: one embedding column per channel.
-
-    ``embeddings`` maps each compartment scope to its channel names and
-    each channel to a ``(object_count, 384)`` float array whose rows
-    align to ``object_ids[scope]``. ``to_parquet`` writes the arrays as
-    fixed-size list columns, so every row is one object's full embedding
-    vector; the columns join to the same-named measurement tables on
-    ``(image_id, object_id)``.
-
-    This is the optional, wide shape of :func:`measure_morphem`'s output
-    (``wide=True``); the default stays a
-    :class:`~cp_anywhere.api.MeasurementResult` with one
-    ``MorphEm_FeatureNNN_<Channel>`` column per embedding dimension.
-    """
-
-    image_id: str
-    object_ids: dict[str, np.ndarray]
-    embeddings: dict[str, dict[str, np.ndarray]]
-
-    def to_parquet(self, path: str | Path, *, if_exists: str = "append") -> None:
-        """Write one ``Per_<scope>_<image_id>.parquet`` file per
-        compartment into the ``path`` dataset directory: ``image_id``,
-        ``object_id``, and one fixed-size list column
-        (``list<float64>[384]``) per channel named ``MorphEm_<Channel>``,
-        one row per object. Each embedding column's field metadata
-        carries its compartment, its ordered
-        ``MorphEm_FeatureNNN_<Channel>`` position names, and the model's
-        revision pin, so a file stays self-describing without a sidecar.
-
-        ``if_exists`` is ``"append"`` (the default: refuse to overwrite
-        an existing same-named image file) or ``"replace"`` (clear the
-        dataset directory first). Read a written file back with
-        :func:`read_morphem_embeddings`.
-        """
-
-        import pyarrow as pa
-        import pyarrow.parquet
-
-        if if_exists not in ("append", "replace"):
-            raise ValueError("if_exists must be 'append' or 'replace'")
-        dataset = Path(path)
-        if if_exists == "replace":
-            for child in dataset.glob("*"):
-                if child.is_file():
-                    child.unlink()
-        dataset.mkdir(parents=True, exist_ok=True)
-        safe_image_id = self.image_id.replace("/", "_")
-        for scope, channels in self.embeddings.items():
-            file_path = dataset / f"Per_{scope}_{safe_image_id}.parquet"
-            if file_path.exists() or file_path.is_symlink():
-                raise FileExistsError(
-                    f"refusing to overwrite an existing MorphEm wide file: "
-                    f"{file_path} (this image_id was already written; "
-                    "pass a new dataset or delete the file)"
-                )
-            fields = [
-                pa.field("image_id", pa.string()),
-                pa.field("object_id", pa.uint32()),
-            ]
-            arrays = {
-                "image_id": pa.array([self.image_id] * len(self.object_ids[scope])),
-                "object_id": pa.array(self.object_ids[scope], type=pa.uint32()),
-            }
-            for channel, values in channels.items():
-                width = values.shape[1]
-                dim_names = [
-                    f"MorphEm_Feature{position:03d}_{channel}"
-                    for position in range(width)
-                ]
-                fields.append(
-                    pa.field(
-                        f"MorphEm_{channel}",
-                        pa.list_(pa.float64(), width),
-                        metadata={
-                            b"cp_anywhere.morphem_scope": scope.encode("utf-8"),
-                            b"cp_anywhere.feature_names": json.dumps(dim_names).encode(
-                                "utf-8"
-                            ),
-                            b"cp_anywhere.morphem_graph_sha256": (
-                                MORPHEM_GRAPH_SHA256.encode("utf-8")
-                            ),
-                        },
-                    )
-                )
-                arrays[f"MorphEm_{channel}"] = pa.FixedSizeListArray.from_arrays(
-                    pa.array(values.reshape(-1), type=pa.float64()), width
-                )
-            pyarrow.parquet.write_table(
-                pa.table(arrays, schema=pa.schema(fields)),
-                str(file_path),
-                compression="zstd",
-            )
-
-
-def read_morphem_embeddings(path: str | Path) -> MorphemEmbeddings:
-    """Read one ``Per_<scope>_<image_id>.parquet`` file written by
-    :meth:`MorphemEmbeddings.to_parquet` back into the wide format. The
-    compartment, channel, and embedding position names come from the
-    file's own field metadata."""
-
-    import pyarrow.parquet
-
-    table = pyarrow.parquet.read_table(Path(path))
-    image_id = table.column("image_id").to_pylist()[0]
-    object_ids: dict[str, np.ndarray] = {}
-    embeddings: dict[str, dict[str, np.ndarray]] = {}
-    for field_name in table.schema.names:
-        if field_name in ("image_id", "object_id") or not field_name.startswith(
-            "MorphEm_"
-        ):
-            continue
-        field = table.schema.field(field_name)
-        metadata = field.metadata or {}
-        scope = metadata[b"cp_anywhere.morphem_scope"].decode("utf-8")
-        channel = field_name[len("MorphEm_") :]
-        width = len(json.loads(metadata[b"cp_anywhere.feature_names"].decode("utf-8")))
-        values = table.column(field_name).combine_chunks()
-        flat = np.asarray(values.flatten(), dtype=np.float64)
-        row_ids = table.column("object_id").to_pylist()
-        embeddings.setdefault(scope, {})[channel] = flat.reshape((-1, width))
-        object_ids.setdefault(scope, np.asarray(row_ids, dtype=np.uint32))
-    return MorphemEmbeddings(
-        image_id=image_id, object_ids=object_ids, embeddings=embeddings
-    )

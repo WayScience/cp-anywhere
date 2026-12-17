@@ -226,6 +226,26 @@ lint.per-file-ignores."scripts/reference/generate_image_threshold.py" = [
   "PLR0912",
   "PLR2004",
 ]
+# Ignore the same loose-signature set as the Cellpose conversion script
+# above for the SAM-Med3D conversion script: it is a finished one-off
+# (torch/onnx/tracer types stay lazy and loosely typed), not part of the
+# package, and its fixture checks carry tolerance literals.
+lint.per-file-ignores."scripts/sammed3d/convert.py" = [
+  "ANN001",
+  "C901",
+  "ANN201",
+  "ANN202",
+  "ANN204",
+  "ANN401",
+  "E501",
+  "F841",
+  "PLC0415",
+  "PLR0913",
+  "PLR0917",
+  # SAMMED3D_GRAPH_SHA256-style tolerance/threshold literals in the
+  # parity gates.
+  "PLR2004",
+]
 # Ignore `PLC0415` (deferred CellProfiler/skimage imports, reference-
 # environment-only), `PLR0913`/`PLR0917` (configure_module/fixture
 # kwargs intentionally mirror every Threshold/IdentifyPrimaryObjects
@@ -339,6 +359,13 @@ lint.per-file-ignores."src/cp_anywhere/object_export.py" = [ "PLC0415" ]
 # each name one independent profile property -- name/version/criteria/
 # combination/blur_scale/source -- not a function to shrink).
 lint.per-file-ignores."src/cp_anywhere/quality.py" = [ "PLC0415", "PLR0913" ]
+# SAMMed3D python-layer: deferred native import (same reason as morphem.py)
+# and the keyword-shaped measure_sammed3d contract (same naming reasoning).
+lint.per-file-ignores."src/cp_anywhere/sammed3d.py" = [
+  "PLC0415",
+  "PLR0913",
+  "PLR0917",
+]
 # Ignore `PLC0415` for `save_images.py`, same reason as `io.py` above:
 # defers `tifffile`/`PIL` imports so writing one file format doesn't
 # require the other.
@@ -368,6 +395,15 @@ lint.per-file-ignores."tests/cppipe/test_quality_thresholds.py" = [
 lint.per-file-ignores."tests/quality/test_{benchmark_report,candidate_results,cell_compare_parity,quality_tracks,segmentation_scores,selection_analysis,track_results}.py" = [
   "E501",
   "PLC0415",
+  "PLR2004",
+]
+# Optional SAM-Med3D fixture tests: the oracle fixture dict is loosely
+# typed (see the InstanSeg conversion looseness above); the family's
+# parity tests carry the same tolerance literals as the kernel's.
+lint.per-file-ignores."tests/test_sammed3d.py" = [
+  "ANN401",
+  "E501",
+  "F841",
   "PLR2004",
 ]
 
@@ -450,6 +486,16 @@ cargo test --locked -p cp-anywhere --features morphem-model morphem &&
 maturin develop --uv --locked --features morphem-model &&
 python -c 'from cp_anywhere._native import measure_morphem' &&
 pytest --no-cov tests/test_morphem.py
+"""
+tasks.test-sammed3d.shell = """
+test -n "$SAMMED3D_ONNX" || { echo "SAMMED3D_ONNX must name the pinned
+SAM-Med3D graph; build it with scripts/sammed3d/convert.py (see its
+docstring) or download it with cp_anywhere.fetch_sammed3d_model." >&2;
+exit 1; }
+cargo test --locked -p cp-anywhere --features sammed3d-model sammed3d &&
+maturin develop --uv --locked --features sammed3d-model &&
+python -c 'from cp_anywhere._native import measure_sammed3d' &&
+pytest --no-cov tests/test_sammed3d.py
 """
 tasks.lint.shell = """
 pre-commit run --all-files
