@@ -21,7 +21,9 @@ from cp_anywhere.warehouse import (
     write_warehouse,
 )
 
-_PILT_OBJECT_COUNT = 2
+_PILOT_OBJECT_COUNT = 2
+_PILOT_ID_COUNT = 2
+_EMBEDDING_OBJECT_COUNT = 3
 
 
 def small_result() -> cp_anywhere.api.MeasurementResult:
@@ -69,7 +71,7 @@ def test_warehouse_layout_namespaces_and_manifest(tmp_path: Path) -> None:
     assert nuclei_entry["join_keys"] == ["image_id", "object_id"]
     assert nuclei_entry["profile_level"] == "object"
     assert nuclei_entry["compartment"] == "Nuclei"
-    assert nuclei_entry["row_count"] == _PILT_OBJECT_COUNT
+    assert nuclei_entry["row_count"] == _PILOT_OBJECT_COUNT
     assert "object_id" in nuclei_entry["columns"]
 
 
@@ -78,7 +80,7 @@ def test_warehouse_tables_read_back_with_metadata(tmp_path: Path) -> None:
     write_warehouse(root, small_result(), joined=True)
 
     table = read_warehouse_table(root, "profiles.nuclei_profiles")
-    assert table.num_rows == _PILT_OBJECT_COUNT
+    assert table.num_rows == _PILOT_OBJECT_COUNT
     assert "image_id" in table.column_names
     assert "object_id" in table.column_names
 
@@ -90,7 +92,7 @@ def test_warehouse_tables_read_back_with_metadata(tmp_path: Path) -> None:
     assert schema.metadata[b"cp_anywhere.profile_level"] == b"image"
 
     joined = read_warehouse_table(root, "profiles.joined_profiles")
-    assert joined.num_rows == _PILT_OBJECT_COUNT
+    assert joined.num_rows == _PILOT_OBJECT_COUNT
     assert "Nuclei_" in joined.column_names[0] or any(
         name.startswith("Nuclei_") for name in joined.column_names
     )
@@ -116,8 +118,8 @@ def test_warehouse_accumulates_across_images(tmp_path: Path) -> None:
         for entry in manifest["tables"]
         if entry["table_name"] == "profiles.nuclei_profiles"
     )
-    assert nuclei_entry["row_count"] == 4
-    assert len(nuclei_entry["files"]) == 2
+    assert nuclei_entry["row_count"] == (_PILOT_OBJECT_COUNT * _PILOT_ID_COUNT)
+    assert len(nuclei_entry["files"]) == _PILOT_ID_COUNT
 
     table = read_warehouse_table(root, "profiles.nuclei_profiles")
     ids = table.column("image_id").to_pylist()
@@ -134,11 +136,11 @@ def test_warehouse_embeddings_table(tmp_path: Path) -> None:
     entry = entries["embeddings.nuclei_morphem_embeddings"]
     assert entry["role"] == "embeddings"
     assert entry["join_keys"] == ["image_id", "object_id"]
-    assert entry["row_count"] == 3
+    assert entry["row_count"] == _EMBEDDING_OBJECT_COUNT
     assert "MorphEm_DNA" in entry["columns"]
 
     table = read_warehouse_table(root, "embeddings.nuclei_morphem_embeddings")
-    assert table.num_rows == 3
+    assert table.num_rows == _EMBEDDING_OBJECT_COUNT
 
 
 def test_warehouse_extra_quality_control_table(tmp_path: Path) -> None:
@@ -151,7 +153,8 @@ def test_warehouse_extra_quality_control_table(tmp_path: Path) -> None:
                 name="quality_control.blur_flags",
                 data=[
                     {"image_id": "PLATE01_A01_f1", "passed": True},
-                    {"image_id": "PLATE01_A02_f1", "passed": False},
+                    {"image_id": "PLATE01_B02_f1", "passed": False},
+                    {"image_id": "PLATE01_C03_f1", "passed": True},
                 ],
             )
         ],
@@ -165,7 +168,8 @@ def test_warehouse_extra_quality_control_table(tmp_path: Path) -> None:
     assert entry["role"] == "quality_control"
     assert entry["join_keys"] == ["image_id"]
     table = read_warehouse_table(root, "quality_control.blur_flags")
-    assert table.num_rows == 2
+    qc_flag_count = 3
+    assert table.num_rows == qc_flag_count
 
 
 def test_validate_warehouse_returns_the_manifest(tmp_path: Path) -> None:
