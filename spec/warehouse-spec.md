@@ -1,21 +1,21 @@
 # Vendored copy: Cytomining Warehouse Specification
 
 This file is a point-in-time copy of the Cytomining Warehouse Specification,
-vendored so cp-anywhere's conformance layer (``src/cp_anywhere/warehouse.py``)
+vendored so cp-anywhere's conformance layer (`src/cp_anywhere/warehouse.py`)
 can track it as the ecosystem spec evolves.
 
-- Upstream source: WayScience/iceberg-bioimage ``docs/src/warehouse-spec.md``
-- Upstream revision: ``07279c13ab0ea1e4e787ea2dc6a733926e339b73``
+- Upstream source: WayScience/iceberg-bioimage `docs/src/warehouse-spec.md`
+- Upstream revision: `07279c13ab0ea1e4e787ea2dc6a733926e339b73`
   (committed 2026-04-20)
 - Spec status upstream: Draft, intended to be normative for the ecosystem
-- cp-anywhere's declared ``warehouse_spec_version`` for this revision:
-  ``0.1.0`` (see ``src/cp_anywhere/warehouse.py``)
+- cp-anywhere's declared `warehouse_spec_version` for this revision:
+  `0.1.0` (see `src/cp_anywhere/warehouse.py`)
 
 When upstream revises the spec, re-vendor the new text here, update the
 revision and the declared version above (bump per the specs own semantic
-versioning rules), and adjust ``src/cp_anywhere/warehouse.py`` to match.
+versioning rules), and adjust `src/cp_anywhere/warehouse.py` to match.
 
----
+______________________________________________________________________
 
 # Cytomining Warehouse Specification (RFC 2119)
 
