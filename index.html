@@ -459,6 +459,36 @@ SAM-Med3D’s own <code class="docutils literal notranslate"><span class="pre">(
 extension with <code class="docutils literal notranslate"><span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">sammed3d-model</span></code> in a
 checkout; the pinned graph provenance lives in
 <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/sammed3d/NOTICE.md</span></code>.</p>
+</section>
+<section id="warehouse-export">
+<h3>Warehouse export<a class="headerlink" href="#warehouse-export" title="Link to this heading">#</a></h3>
+<p>Results export to an <a class="reference external" href="https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md">iceberg-bioimage</a>-style
+warehouse: namespace-qualified directories (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>,
+<code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>, optionally the joined
+<code class="docutils literal notranslate"><span class="pre">profiles.joined_profiles</span></code>), MorphEm wide embeddings under
+<code class="docutils literal notranslate"><span class="pre">embeddings.*</span></code>, and a spec-conforming <code class="docutils literal notranslate"><span class="pre">warehouse_manifest.json</span></code>
+(<code class="docutils literal notranslate"><span class="pre">warehouse_spec_version</span></code>, per-table <code class="docutils literal notranslate"><span class="pre">role</span></code>/<code class="docutils literal notranslate"><span class="pre">format</span></code>/<code class="docutils literal notranslate"><span class="pre">join_keys</span></code>/
+<code class="docutils literal notranslate"><span class="pre">columns</span></code>/row counts, published last so readers never see a manifest
+for a partial warehouse):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cp_anywhere</span><span class="o">.</span><span class="n">write_warehouse</span><span class="p">(</span>
+    <span class="s2">&quot;warehouse_root&quot;</span><span class="p">,</span>
+    <span class="n">result</span><span class="p">,</span>
+    <span class="n">embeddings</span><span class="o">=</span><span class="n">embeddings</span><span class="p">,</span>  <span class="c1"># optional MorphemEmbeddings</span>
+    <span class="n">joined</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># also write profiles.joined_profiles</span>
+    <span class="n">extra_tables</span><span class="o">=</span><span class="p">[</span>
+        <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">WarehouseTable</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;quality_control.blur_flags&quot;</span><span class="p">,</span>  <span class="c1"># any namespace.* table</span>
+            <span class="n">data</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;image_id&quot;</span><span class="p">:</span> <span class="s2">&quot;...&quot;</span><span class="p">,</span> <span class="s2">&quot;passed&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">}],</span>
+        <span class="p">)</span>
+    <span class="p">],</span>
+<span class="p">)</span>
+<span class="n">cp_anywhere</span><span class="o">.</span><span class="n">validate_warehouse</span><span class="p">(</span><span class="s2">&quot;warehouse_root&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">validate_warehouse</span></code> checks the manifest’s required fields, the role
+vocabulary, and that every declared file matches the manifest’s
+<code class="docutils literal notranslate"><span class="pre">columns</span></code>; <code class="docutils literal notranslate"><span class="pre">read_warehouse_table(root,</span> <span class="pre">&quot;profiles.cells_profiles&quot;)</span></code>
+reads a table back.</p>
 <p>MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo
 feature (never downloaded or shipped unless you ask), and the pinned
@@ -479,6 +509,12 @@ pinned oracle fixtures agree:</p>
 <p>Without the feature, <code class="docutils literal notranslate"><span class="pre">measure_morphem</span></code> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming
 the rebuild command; without a graph, a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the pinned
 files.</p>
+<p>For a wide shape, pass <code class="docutils literal notranslate"><span class="pre">wide=True</span></code>: the result carries one embedding
+column per channel (a fixed-size 384-vector per object) and
+<code class="docutils literal notranslate"><span class="pre">.to_parquet(dataset)</span></code> writes <code class="docutils literal notranslate"><span class="pre">Per_&lt;scope&gt;_&lt;image_id&gt;</span></code> files whose rows
+join to the measurement tables on <code class="docutils literal notranslate"><span class="pre">image_id</span></code> + <code class="docutils literal notranslate"><span class="pre">object_id</span></code>;
+<code class="docutils literal notranslate"><span class="pre">read_morphem_embeddings</span></code> reads them back. The default stays the
+per-dimension columns above.</p>
 </section>
 <section id="segmentation">
 <h3>Segmentation<a class="headerlink" href="#segmentation" title="Link to this heading">#</a></h3>
