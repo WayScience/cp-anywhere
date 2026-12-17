@@ -72,7 +72,7 @@ from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
 
 __all__ = [
     "MORPHEM_GRAPH_SHA256",
-    "SAMED3D_GRAPH_SHA256",
+    "SAMMED3D_GRAPH_SHA256",
     "VOLUMETRIC_FEATURE_TYPES",
     "ColocalizationResult",
     "ColocalizationStep",

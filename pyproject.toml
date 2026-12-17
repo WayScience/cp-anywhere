@@ -232,11 +232,11 @@ lint.per-file-ignores."scripts/reference/generate_image_threshold.py" = [
 # package, and its fixture checks carry tolerance literals.
 lint.per-file-ignores."scripts/sammed3d/convert.py" = [
   "ANN001",
-  "C901",
   "ANN201",
   "ANN202",
   "ANN204",
   "ANN401",
+  "C901",
   "E501",
   "F841",
   "PLC0415",

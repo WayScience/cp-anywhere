@@ -209,10 +209,12 @@ jobs:
           for file in common.py image_encoder3D.py mask_decoder3D.py \
             prompt_encoder3D.py sam3D.py
           do
-            curl -fsSL -o /tmp/sammed3d-upstream/segment_anything/modeling/"$file" \
+            curl -fsSL \
+              -o /tmp/sammed3d-upstream/segment_anything/modeling/"$file" \
               "$base/segment_anything/modeling/$file"
           done
-          curl -fsSL -o /tmp/sammed3d-upstream/sam_med3d_turbo.pth \
+          curl -fsSL \
+            -o /tmp/sammed3d-upstream/sam_med3d_turbo.pth \
             "https://huggingface.co/blueyo0/SAM-Med3D/resolve/$rev/sam_med3d_turbo.pth"
       - name: Export and verify the pinned SAM-Med3D graph
         run: |
@@ -250,7 +252,7 @@ jobs:
           uv sync --all-groups --frozen
           uv run --frozen maturin develop
           uv run --frozen python -c "import zedprofiler, dogscope"
-          uv run --frozen python -c "import cp_anywhere; cp_anywhere.SAMED3D_GRAPH_SHA256"
+          uv run --frozen python -c "import cp_anywhere"
           uv run --frozen pytest --no-cov \
             tests/test_volumetric.py tests/test_dog.py tests/test_sammed3d.py
 

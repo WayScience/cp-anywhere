@@ -64,6 +64,7 @@ RECOMMENDED_MODEL_SOURCE = (
 )
 
 _INPUT_SIZE = 128
+_VOLUME_DIMS = 3
 _TOKEN_DIM = 384
 _TOKEN_COUNT = 5
 _IOU_LOGIT_COUNT = 4
@@ -283,11 +284,11 @@ def _validate_volumes(volumes: Mapping[str, np.ndarray]) -> None:
     channels = list(volumes.items())
     first_name, first_array = channels[0]
     grid_shape = np.asarray(first_array).shape
-    if np.asarray(first_array).ndim != 3:
-        raise ValueError(f"channel {first_name!r} must be a 3D volume")
+    if np.asarray(first_array).ndim != _VOLUME_DIMS:
+        raise ValueError(f"channel {first_name!r} must be a {_VOLUME_DIMS}D volume")
     for name, array in channels:
-        if np.asarray(array).ndim != 3:
-            raise ValueError(f"channel {name!r} must be a 3D volume")
+        if np.asarray(array).ndim != _VOLUME_DIMS:
+            raise ValueError(f"channel {name!r} must be a {_VOLUME_DIMS}D volume")
         if np.asarray(array).shape != grid_shape:
             raise ValueError(f"channel {name!r} must share the grid {grid_shape}")
         if not np.all(np.isfinite(np.asarray(array, dtype=np.float64))):
@@ -300,8 +301,10 @@ def _validate_objects(
 ) -> None:
     grid_shape = next(iter(volumes.values())).shape
     for scope, labels in objects.items():
-        if np.asarray(labels).ndim != 3:
-            raise ValueError(f"compartment {scope!r} must be a 3D label volume")
+        if np.asarray(labels).ndim != _VOLUME_DIMS:
+            raise ValueError(
+                f"compartment {scope!r} must be a {_VOLUME_DIMS}D label volume"
+            )
         if np.asarray(labels).shape != grid_shape:
             raise ValueError(
                 f"compartment {scope!r} must share the volume grid {grid_shape}"

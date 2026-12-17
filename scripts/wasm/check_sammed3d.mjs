@@ -15,7 +15,7 @@ if (typeof wasm.measureSamMed3D !== 'function') {
   throw new Error('the wasm package was not built with the sammed3d-model feature');
 }
 const fixturePath = resolve(
-  process.env.SAMED3D_FIXTURE
+  process.env.SAMMED3D_FIXTURE
     ?? new URL('../../crates/cp_anywhere/tests/sammed3d_fixtures/sammed3d_oracle.json',
       import.meta.url).pathname);
 const fixture = JSON.parse(await readFile(fixturePath, 'utf8'));

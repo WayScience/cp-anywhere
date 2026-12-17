@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import importlib
 import json
 import os
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -100,14 +102,18 @@ def test_parity_against_the_oracle_fixture() -> None:
             index = [int(v) for v in result.object_ids[SCOPE]].index(object_id)
             expected_tokens = decode_tokens(object_record)
             for position, want in enumerate(expected_tokens):
-                got = result.features[SCOPE][feature_name(position)][index]
+                column = np.asarray(result.features[SCOPE][feature_name(position)])
+                got = column[index]
                 tolerance = 5e-5 + 1e-5 * abs(want)
                 assert abs(got - want) <= tolerance, (
                     f"token {position} on {case['name']}: {got} vs {want}"
                 )
             expected_iou = decode_iou(object_record)
             for offset, want in enumerate(expected_iou):
-                got = result.features[SCOPE][feature_name(5 * 384 + offset)][index]
+                column = np.asarray(
+                    result.features[SCOPE][feature_name(5 * 384 + offset)]
+                )
+                got = column[index]
                 tolerance = 5e-5 + 1e-5 * abs(want)
                 assert abs(got - want) <= tolerance, (
                     f"iou {offset} on {case['name']}: {got} vs {want}"
@@ -133,8 +139,9 @@ def test_feature_layout_and_object_ids() -> None:
     object_ids = list(result.object_ids[SCOPE])
     assert object_ids == sorted(object_ids)
     assert 0 not in object_ids
-    for column in columns:
-        values = np.asarray(result.features[SCOPE][column])
+    for name in columns:
+        assert isinstance(result.features[SCOPE][name], np.ndarray)
+        values = np.asarray(result.features[SCOPE][name])
         assert values.dtype == np.float64
         assert values.shape == (len(object_ids),)
 
@@ -185,10 +192,8 @@ def test_missing_graph_names_the_fetch_path(
 def test_missing_extension_names_the_rebuild(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    import importlib
 
     monkeypatch.setenv("SAMMED3D_ONNX", str(tmp_path / "unused.onnx"))
-    import sys
 
     module = importlib.import_module("cp_anywhere.sammed3d")
     if "cp_anywhere._native" in sys.modules and hasattr(
@@ -211,16 +216,16 @@ def test_fetch_verifies_and_never_overwrites(
         def __init__(self, data: bytes) -> None:
             self.data = data
 
-        def __enter__(self):
+        def __enter__(self) -> "FakeResponse":
             return self
 
-        def __exit__(self, *args):
-            return False
-
-        def read(self, size):
-            data = self.data
+        def __exit__(self, *args: object) -> None:
             self.data = b""
-            return data[:size] if size else data
+
+        def read(self, size: int) -> bytes:
+            data = self.data[:size] if size else self.data
+            self.data = self.data[len(data) :]
+            return data
 
     # A mismatching download must be refused before any write happens.
     monkeypatch.setattr(

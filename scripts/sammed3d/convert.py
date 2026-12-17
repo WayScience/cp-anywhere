@@ -57,7 +57,6 @@ import json
 import sys
 import tempfile
 import types
-from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 from typing import Any
 
@@ -152,13 +151,17 @@ def _check_upstream_pins(model_dir: Path) -> None:
         print(f"upstream {name}: sha256 {expected} (verified)")
 
 
-def load_sam_med3d_modules(model_dir: Path) -> types.SimpleNamespace:
+def load_sam_med3d_modules(
+    model_dir: Path,
+) -> types.SimpleNamespace:
     """Load the pinned upstream model files without running their package __init__.
 
     The modeling modules are loaded directly from their pinned files into a
     synthetic ``segment_anything.modeling`` package; ``sam3D.py``'s relative
     sibling imports resolve to the same loaded objects.
     """
+    import importlib.util
+
     package = types.ModuleType("segment_anything.modeling")
     package.__path__ = []
     if "segment_anything.modeling" in sys.modules:
@@ -171,13 +174,15 @@ def load_sam_med3d_modules(model_dir: Path) -> types.SimpleNamespace:
         "mask_decoder3D",
         "sam3D",
     ):
-        module_spec = spec_from_file_location(
-            f"segment_anything.modeling.{name}",
-            model_dir / "segment_anything" / "modeling" / f"{name}.py",
+        module_path = model_dir / "segment_anything" / "modeling" / f"{name}.py"
+        spec = importlib.util.spec_from_file_location(
+            f"segment_anything.modeling.{name}", module_path
         )
-        module = module_from_spec(module_spec)
-        sys.modules[module_spec.name] = module
-        module_spec.loader.exec_module(module)
+        if spec is None or spec.loader is None:
+            raise SystemExit(f"{module_path} is not importable")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = module
+        spec.loader.exec_module(module)
         setattr(package, name, module)
     return types.SimpleNamespace(
         image_encoder=package.image_encoder3D,
@@ -722,7 +727,7 @@ def extract_crop(
     import numpy as np
 
     starts = tuple(
-        _window_start(int(round(center)), side, dim)
+        _window_start(round(center), side, dim)
         for center, dim in zip(com, volume.shape, strict=True)
     )
     shape = volume.shape
@@ -891,7 +896,7 @@ def build_fixtures(model: Any, wrapper: Any, session: Any) -> dict[str, Any]:
             com_shape = volume.shape
             coords = np.asarray(
                 [
-                    float(int(round(com[axis])) - int(starts[axis]))
+                    float(round(com[axis]) - starts[axis])
                     for axis in range(len(com_shape))
                 ],
                 dtype=np.float32,
