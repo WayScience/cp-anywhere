@@ -154,6 +154,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="apr.html">
+    Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="project-docs.html">
     Project documentation
   </a>
@@ -269,6 +276,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="python-api.html">
     Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="apr.html">
+    Adaptive particle image storage
   </a>
 </li>
 
@@ -459,6 +473,13 @@ SAM-Med3D’s own <code class="docutils literal notranslate"><span class="pre">(
 extension with <code class="docutils literal notranslate"><span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">sammed3d-model</span></code> in a
 checkout; the pinned graph provenance lives in
 <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/sammed3d/NOTICE.md</span></code>.</p>
+</section>
+<section id="adaptive-particle-storage">
+<h3>Adaptive particle storage<a class="headerlink" href="#adaptive-particle-storage" title="Link to this heading">#</a></h3>
+<p>Use <code class="docutils literal notranslate"><span class="pre">encode_apr</span></code> and <code class="docutils literal notranslate"><span class="pre">decode_apr</span></code> for optional adaptive storage of <code class="docutils literal notranslate"><span class="pre">uint16</span></code>
+planes and z-stacks. Rust, Python, and WebAssembly read and write the same
+CPA-APR bytes. See the <a class="reference external" href="https://wayscience.github.io/cp-anywhere/apr.html">APR guide</a>
+for examples, particle-based segmentation, and storage trade-offs.</p>
 </section>
 <section id="warehouse-export">
 <h3>Warehouse export<a class="headerlink" href="#warehouse-export" title="Link to this heading">#</a></h3>
@@ -736,6 +757,15 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.autosegment.summarize_field_review"><code class="docutils literal notranslate"><span class="pre">summarize_field_review()</span></code></a></li>
 </ul>
 </li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="apr.html">Adaptive particle image storage</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#store-and-segment-a-stack">Store and segment a stack</a></li>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#store-single-object-crops-in-a-table">Store single-object crops in a table</a></li>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#use-the-same-bytes-in-rust-and-webassembly">Use the same bytes in Rust and WebAssembly</a></li>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#store-cpa-apr-in-a-warehouse">Store CPA-APR in a warehouse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#storage-trade-offs-on-one-real-stack">Storage trade-offs on one real stack</a></li>
+<li class="toctree-l2"><a class="reference internal" href="apr.html#cpa-apr-v1-byte-layout">CPA-APR v1 byte layout</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html">Project documentation</a></li>

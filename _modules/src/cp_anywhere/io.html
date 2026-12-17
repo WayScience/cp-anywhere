@@ -152,6 +152,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../apr.html">
+    Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../project-docs.html">
     Project documentation
   </a>
@@ -267,6 +274,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../python-api.html">
     Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../apr.html">
+    Adaptive particle image storage
   </a>
 </li>
 
@@ -394,6 +408,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">measure</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cp_anywhere.apr</span><span class="w"> </span><span class="kn">import</span> <span class="n">decode_apr</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sequence</span>
@@ -412,8 +427,8 @@
 
 <span class="sd">    Dispatches on file suffix: ``.npy`` via :func:`numpy.load`, ``.tif``/</span>
 <span class="sd">    ``.tiff`` via ``tifffile``, and ``.png``/``.jpg``/``.jpeg``/``.bmp``/</span>
-<span class="sd">    ``.gif`` via Pillow. An already-loaded :class:`numpy.ndarray` is</span>
-<span class="sd">    returned unchanged.</span>
+<span class="sd">    ``.gif`` via Pillow, and ``.cpa-apr`` via the native APR codec.</span>
+<span class="sd">    An already-loaded :class:`numpy.ndarray` is returned unchanged.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">source</span>
@@ -424,6 +439,8 @@
         <span class="p">)</span>
     <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">source</span><span class="p">)</span>
     <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.cpa-apr&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">decode_apr</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span>
     <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">_NPY_SUFFIXES</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">allow_pickle</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">_TIFF_SUFFIXES</span><span class="p">:</span>
@@ -436,8 +453,8 @@
         <span class="k">with</span> <span class="n">Image</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">path</span><span class="p">)</span> <span class="k">as</span> <span class="n">image</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;unsupported file extension </span><span class="si">{</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">; use .npy, .tif/.tiff, &quot;</span>
-        <span class="s2">&quot;or .png/.jpg/.jpeg/.bmp/.gif, or pass an already-loaded array&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;unsupported file extension </span><span class="si">{</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">; use .npy, .cpa-apr, &quot;</span>
+        <span class="s2">&quot;.tif/.tiff, or .png/.jpg/.jpeg/.bmp/.gif, or pass an already-loaded array&quot;</span>
     <span class="p">)</span></div>
 
 

@@ -718,6 +718,52 @@ export function compile_cppipe(text) {
 }
 
 /**
+ * Reconstruct the uint16 samples in C order. Read dimensions with inspectApr.
+ * @param {Uint8Array | number[]} data
+ * @returns {Uint16Array}
+ */
+export function decodeApr(data) {
+    const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.decodeApr(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayU16FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 2, 2);
+    return v2;
+}
+
+/**
+ * Encode a plane (Y, X) or volume (Z, Y, X) in C order as CPA-APR bytes.
+ * @param {Uint32Array | number[]} shape
+ * @param {Uint16Array | number[]} samples
+ * @param {number} tolerance
+ * @returns {Uint8Array}
+ */
+export function encodeApr(shape, samples, tolerance) {
+    const val3 = +tolerance;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArray32ToWasm0(shape, wasm.__wbindgen_malloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArray16ToWasm0(samples, wasm.__wbindgen_malloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 2, 2); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.encodeApr(ptr0, len0, ptr1, len1, val3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+
+/**
  * Typical object diameter in pixels of a foreground mask (non-zero
  * bytes are foreground): the median equivalent diameter of its
  * 8-connected components, ignoring specks. `undefined` with fewer than
@@ -868,8 +914,9 @@ export function exportCppipe(configuration_json) {
  * `exportObjectCrops(requestJson, pixels, labels)`: crops and exact masks for
  * the requested objects. `pixels` holds each channel's little-endian samples
  * back to back, as bytes; `labels` holds each scope's label plane back to back.
- * The request names the image, size, format (`jpeg`, `png` or `tiff`), JPEG
- * quality, channels (name and dtype) and scopes (name and object ids).
+ * The request names the image, size, format (`jpeg`, `png`, `tiff` or `apr`),
+ * channels (name and dtype) and scopes (name and object ids). Use `jpeg_quality`
+ * for JPEG or `apr_tolerance` for CPA-APR (default 0, lossless).
  * @param {string} request_json
  * @param {Uint8Array | number[]} pixels
  * @param {Uint32Array | number[]} labels
@@ -1035,6 +1082,32 @@ export function identifyPrimaryObjectsU8(pixels, rows, cols, mask, config_json) 
         throw takeFromExternrefTable0(ret[1]);
     }
     return SegmentationResult.__wrap(ret[0]);
+}
+
+/**
+ * Read JSON with the original shape, tolerance, and particle count.
+ * @param {Uint8Array | number[]} data
+ * @returns {string}
+ */
+export function inspectApr(data) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.inspectApr(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**
@@ -1830,6 +1903,25 @@ export function searchClassical(request_json) {
 }
 
 /**
+ * Label face-connected particles at or above a uint16 threshold.
+ * @param {Uint8Array | number[]} data
+ * @param {number} threshold
+ * @returns {Uint32Array}
+ */
+export function segmentApr(data, threshold) {
+    const val2 = +threshold;
+    const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.segmentApr(ptr0, len0, val2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
+    return v3;
+}
+
+/**
  * `segmentationConfigJson(payloadJson)`: the `segmentation-config.json` text.
  * @param {string} payload_json
  * @returns {string}
@@ -1996,6 +2088,11 @@ function addToExternrefTable0(obj) {
 function getArrayF64FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
+}
+
+function getArrayU16FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint16ArrayMemory0().subarray(ptr / 2, ptr / 2 + len);
 }
 
 function getArrayU32FromWasm0(ptr, len) {

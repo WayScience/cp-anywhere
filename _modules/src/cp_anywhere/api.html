@@ -152,6 +152,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../apr.html">
+    Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../project-docs.html">
     Project documentation
   </a>
@@ -267,6 +274,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="../../../python-api.html">
     Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="../../../apr.html">
+    Adaptive particle image storage
   </a>
 </li>
 
@@ -948,18 +962,18 @@
         <span class="n">channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">image_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;jpeg&quot;</span><span class="p">,</span>
         <span class="n">jpeg_quality</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">85</span><span class="p">,</span>
+        <span class="n">apr_tolerance</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">if_exists</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;append&quot;</span><span class="p">,</span>
         <span class="n">max_rows_per_file</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write one Parquet row per object carrying its own visual</span>
-<span class="sd">        evidence: a JPEG-encoded crop of the selected image channel(s)</span>
-<span class="sd">        and an exact, compressed mask shape overlayable on that crop.</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write one Parquet row per object with an encoded image crop</span>
+<span class="sd">        and an exact, compressed mask over that crop.</span>
 
 <span class="sd">        One row per object id per measured scope. Each row stores:</span>
 <span class="sd">        ``image_id``/``scope``/``object_id``, the object&#39;s bounding box</span>
 <span class="sd">        (``row_min``/``row_max``/``col_min``/``col_max``, inclusive),</span>
 <span class="sd">        ``area_pixels``, the joined ``channels`` name</span>
-<span class="sd">        (``&quot;DNA&quot;``/``&quot;DNA+Actin+ER&quot;``), ``image_jpeg``, and ``mask_rle``.</span>
+<span class="sd">        (``&quot;DNA&quot;``/``&quot;DNA+Actin+ER&quot;``), the encoded image, and ``mask_rle``.</span>
 
 <span class="sd">        ``image_jpeg`` is the JPEG-encoded crop of the named channel(s)</span>
 <span class="sd">        over the bounding box -- 1 channel writes grayscale, 3 channels</span>
@@ -970,7 +984,8 @@
 <span class="sd">        feature columns. ``jpeg_quality`` sets the JPEG quality (1 to 100).</span>
 
 <span class="sd">        ``image_format`` selects the crop encoding, which also names its</span>
-<span class="sd">        binary column (``image_jpeg``/``image_tiff``/``image_png``):</span>
+<span class="sd">        binary column (``image_jpeg``, ``image_tiff``, ``image_png``,</span>
+<span class="sd">        or ``image_apr``):</span>
 <span class="sd">        ``&quot;jpeg&quot;`` (default) is the space-efficient lossy choice above;</span>
 <span class="sd">        ``&quot;tiff&quot;`` is the lossless alternative -- ANY</span>
 <span class="sd">        channel count (not just 1 or 3), the source dtype preserved</span>
@@ -978,18 +993,18 @@
 <span class="sd">        IEEE), deflate-compressed; ``&quot;png&quot;`` is lossless</span>
 <span class="sd">        for integer crops with 1-4 channels (grayscale/gray+alpha/RGB/</span>
 <span class="sd">        RGBA) and rejects float crops -- use ``&quot;tiff&quot;`` for those.</span>
-<span class="sd">        Both lossless formats stay exactly aligned with the exported</span>
-<span class="sd">        mask shapes: crop and mask come from the same bounding box, so</span>
-<span class="sd">        overlays need no rescaling or re-normalizing. The saved</span>
-<span class="sd">        column&#39;s binary blob decodes with that format&#39;s standard reader</span>
-<span class="sd">        (``tifffile.imread`` / ``PIL.Image.open`` / any JPEG reader).</span>
+<span class="sd">        ``&quot;apr&quot;`` stores a CPA-APR crop of one ``uint16`` channel without</span>
+<span class="sd">        rescaling. ``apr_tolerance=0`` preserves each pixel. A positive</span>
+<span class="sd">        tolerance bounds the error per pixel in raw intensity units.</span>
+<span class="sd">        Use :func:`cp_anywhere.apr.decode_apr` to read ``image_apr``.</span>
+<span class="sd">        Crop and mask always use the same bounding box.</span>
 
 <span class="sd">        ``mask_rle`` is the accuracy guarantee: the object&#39;s exact boolean</span>
 <span class="sd">        mask over the bounding box, bit-packed row-major and zlib</span>
 <span class="sd">        compressed (``cp_anywhere.object_export.decode_mask_rle``).</span>
 <span class="sd">        Decoding it yields the object&#39;s owned pixels pixel-for-pixel --</span>
 <span class="sd">        overlay :func:`decode_mask_rle`&#39;s result on</span>
-<span class="sd">        ``image_jpeg`` at ``(row_min, col_min)`` (e.g. as a boolean alpha</span>
+<span class="sd">        the decoded image crop at ``(row_min, col_min)`` (e.g. as a boolean alpha</span>
 <span class="sd">        layer) to reconstruct the segmentation exactly. Simplified</span>
 <span class="sd">        polygon/vector outlines are a declared gap; the mask is the</span>
 <span class="sd">        contract.</span>
@@ -1019,8 +1034,7 @@
         <span class="k">if</span> <span class="n">image_format</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">SUPPORTED_IMAGE_FORMATS</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">&quot;image_format must be one of </span><span class="si">{</span><span class="n">SUPPORTED_IMAGE_FORMATS</span><span class="si">}</span><span class="s2">, got &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">image_format</span><span class="si">!r}</span><span class="s2"> (&#39;jpeg&#39; is the space-efficient default; &quot;</span>
-                <span class="s2">&quot;&#39;tiff&#39;/&#39;png&#39; are the lossless alternatives)&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">image_format</span><span class="si">!r}</span><span class="s2">&quot;</span>
             <span class="p">)</span>
         <span class="n">channel_names</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_resolve_objects_parquet_channels</span><span class="p">(</span>
             <span class="n">images</span><span class="p">,</span> <span class="n">channels</span><span class="p">,</span> <span class="n">image_format</span>
@@ -1034,6 +1048,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">object_ids</span><span class="p">,</span>
             <span class="n">image_format</span><span class="o">=</span><span class="n">image_format</span><span class="p">,</span>
             <span class="n">jpeg_quality</span><span class="o">=</span><span class="n">jpeg_quality</span><span class="p">,</span>
+            <span class="n">apr_tolerance</span><span class="o">=</span><span class="n">apr_tolerance</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">write_objects_parquet</span><span class="p">(</span>
             <span class="n">rows</span><span class="p">,</span>
@@ -1111,6 +1126,7 @@
         <span class="n">channels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">image_format</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;jpeg&quot;</span><span class="p">,</span>
         <span class="n">jpeg_quality</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">85</span><span class="p">,</span>
+        <span class="n">apr_tolerance</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">if_exists</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;append&quot;</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Write the same rows as :meth:`to_objects_parquet` directly into</span>
@@ -1150,6 +1166,7 @@
             <span class="bp">self</span><span class="o">.</span><span class="n">object_ids</span><span class="p">,</span>
             <span class="n">image_format</span><span class="o">=</span><span class="n">image_format</span><span class="p">,</span>
             <span class="n">jpeg_quality</span><span class="o">=</span><span class="n">jpeg_quality</span><span class="p">,</span>
+            <span class="n">apr_tolerance</span><span class="o">=</span><span class="n">apr_tolerance</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="n">write_objects_duckdb</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">path</span><span class="p">,</span> <span class="n">image_format</span><span class="o">=</span><span class="n">image_format</span><span class="p">,</span> <span class="n">if_exists</span><span class="o">=</span><span class="n">if_exists</span><span class="p">)</span></div>
 
@@ -1195,8 +1212,7 @@
                 <span class="k">return</span> <span class="n">available</span>
             <span class="n">msg</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="s2">&quot;images provides more than one channel &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">available</span><span class="si">!r}</span><span class="s2">; pass channels (the JPEG format accepts &quot;</span>
-                <span class="s2">&quot;exactly 1 or 3 of them; tiff/png accept any count)&quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">available</span><span class="si">!r}</span><span class="s2">; pass channels to select which to export&quot;</span>
             <span class="p">)</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
         <span class="n">selected</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">channels</span><span class="p">)</span>
