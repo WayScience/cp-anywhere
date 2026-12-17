@@ -90,7 +90,7 @@ impl Mt19937 {
     ///
     /// Only the optional MorphEm kernel uses SeedSequence seeding today,
     /// so this constructor compiles only with its feature.
-    #[cfg(feature = "morphem-model")]
+    #[cfg(any(feature = "morphem-model", feature = "sammed3d-model"))]
     pub(crate) fn seed_seed_sequence(entropy: &[u32]) -> Self {
         const POOL_LEN: usize = 4;
         const INIT_A: u32 = 0x43b0_d7e5;

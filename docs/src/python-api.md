@@ -142,14 +142,21 @@ graph (one 384-dim vector per channel per object) into a
 :class:`MeasurementResult`. Nothing ships or downloads the model: the
 native kernel is behind the opt-in ``morphem-model`` Cargo feature and
 the pinned graph comes from your own path or
-:func:`cp_anywhere.fetch_morphem_model`.
-The same native kernel backs WASM, so native, browser, oracle fixtures,
-and Python agree within the fixtures' cross-engine gate. Install the
-feature with ``maturin develop --features morphem-model`` in a checkout. The default
-output carries one ``MorphEm_FeatureNNN_<Channel>`` column per embedding
-dimension; ``wide=True`` instead returns :class:`MorphemEmbeddings`, one
-fixed-size 384-vector column per channel with its own
-:func:`cp_anywhere.read_morphem_embeddings` Parquet round trip.
+:func:`cp_anywhere.fetch_morphem_model`. The same native kernel backs
+WASM, so native, browser, oracle fixtures, and Python agree within the
+fixtures' cross-engine gate. Install the feature with
+``maturin develop --features morphem-model`` in a checkout.
+
+:func:`cp_anywhere.measure_sammed3d` is the 3D analogue over the pinned
+SAM-Med3D ``sam_med3d_turbo`` graph (uni-medical, Apache-2.0), also
+behind the opt-in ``sammed3d-model`` Cargo feature and never downloaded
+unless you ask (``fetch_sammed3d_model`` verifies the SHA-256 before
+saving). Per labeled object it prompts the graph with a foreground point
+at the object centroid and returns the five output-token embeddings
+(``SAM3D_FeatureNNNN_<Channel>``) plus the four IoU logits
+(``SAM3D_IoULogit{i}_<Channel>``, see the
+:ref:`optional families section above for the family rules <optional
+feature families>`).
 
 .. automodule:: src.cp_anywhere.morphem
    :members:

@@ -17,6 +17,8 @@ mod instanseg;
 mod morphem;
 mod object_export;
 mod outline_overlay;
+#[cfg(feature = "sammed3d-model")]
+mod sammed3d;
 #[cfg(feature = "splinedist-model")]
 mod splinedist;
 #[cfg(feature = "stardist-model")]
@@ -1479,6 +1481,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(instanseg::instanseg_segment, module)?)?;
     #[cfg(feature = "morphem-model")]
     module.add_function(wrap_pyfunction!(morphem::measure_morphem, module)?)?;
+    #[cfg(feature = "sammed3d-model")]
+    module.add_function(wrap_pyfunction!(sammed3d::measure_sammed3d, module)?)?;
     #[cfg(feature = "cellpose-model")]
     module.add_function(wrap_pyfunction!(cellpose::cellpose_segment, module)?)?;
     #[cfg(feature = "splinedist-model")]

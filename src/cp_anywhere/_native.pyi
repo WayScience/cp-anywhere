@@ -116,6 +116,16 @@ def measure_morphem(
     image_id: str = "",
 ) -> dict[str, Any]: ...
 
+# Only present in native builds that enable the sammed3d-model feature.
+def measure_sammed3d(
+    volumes: dict[str, np.ndarray],
+    objects: dict[str, np.ndarray],
+    model_bytes: bytes,
+    crop_size: int,
+    seed: int,
+    image_id: str = "",
+) -> dict[str, Any]: ...
+
 # Only present in native builds that enable the cellpose-model feature.
 def cellpose_segment(
     image: np.ndarray,

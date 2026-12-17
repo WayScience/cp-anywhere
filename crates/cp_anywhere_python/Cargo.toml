@@ -37,3 +37,4 @@ splinedist-model = ["cp-anywhere/splinedist-model"]
 # other model features: the graph is never shipped, so the binding is
 # compiled only under the feature.
 morphem-model = ["cp-anywhere/morphem-model"]
+sammed3d-model = ["cp-anywhere/sammed3d-model"]

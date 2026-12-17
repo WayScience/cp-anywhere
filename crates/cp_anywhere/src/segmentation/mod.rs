@@ -2977,6 +2977,9 @@ mod holes;
 pub mod instanseg;
 #[cfg(feature = "morphem-model")]
 pub mod morphem_model;
+
+#[cfg(feature = "sammed3d-model")]
+pub mod sammed3d_model;
 pub mod secondary;
 mod size;
 #[cfg(feature = "splinedist-model")]
