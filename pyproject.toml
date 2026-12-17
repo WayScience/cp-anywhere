@@ -388,6 +388,15 @@ lint.per-file-ignores."src/cp_anywhere/texture.py" = [ "PLC0415", "PLR0913" ]
 # `measure_volumetric` -- importing `cp_anywhere` must not require it --
 # and a failed import raises an `ImportError` that names the extra.
 lint.per-file-ignores."src/cp_anywhere/volumetric.py" = [ "PLC0415" ]
+# Warehouse export: `PLC0415` defers the pyarrow import like `api.py`
+# (parquet is not needed for a plain measurement import), and
+# `PLR0913`'s private `_finish_table` keyword arguments each name one
+# manifest field the caller knows (table name/role/files/count), not
+# incidental complexity to bundle.
+lint.per-file-ignores."src/cp_anywhere/warehouse.py" = [
+  "PLC0415",
+  "PLR0913",
+]
 lint.per-file-ignores."tests/cppipe/test_quality_thresholds.py" = [
   "PLR2004",
 ]
