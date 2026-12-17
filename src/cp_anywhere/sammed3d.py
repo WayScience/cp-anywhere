@@ -186,7 +186,6 @@ def measure_sammed3d(
     columns (the raw IoU logits), aligned to ``result.object_ids``, which
     is ascending per compartment, and no relationships.
     """
-    kernel_path = _require_sammed3d  # resolved lazily below the model check
 
     volume_arrays = {name: np.asarray(value) for name, value in volumes.items()}
     object_arrays = {name: np.asarray(value) for name, value in objects.items()}

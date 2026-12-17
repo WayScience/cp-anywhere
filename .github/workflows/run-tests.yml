@@ -309,7 +309,6 @@ jobs:
             --model-dir /tmp/morphem-upstream \
             --workdir /tmp/morphem-workdir \
             --out /tmp/morphem-vit-s.onnx
-      - name: Node setup
 
       # The pinned SAM-Med3D graph is not committed (~397 MB): export it
       # for the browser-entry parity check, exactly as
