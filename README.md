@@ -128,6 +128,38 @@ extension with `maturin develop --features sammed3d-model` in a
 checkout; the pinned graph provenance lives in
 `src/cp_anywhere/data/sammed3d/NOTICE.md`.
 
+### Warehouse export
+
+Results export to an [iceberg-bioimage](https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md)-style
+warehouse: namespace-qualified directories (`profiles.image_profiles`,
+`profiles.cells_profiles`, optionally the joined
+`profiles.joined_profiles`), MorphEm wide embeddings under
+`embeddings.*`, and a spec-conforming `warehouse_manifest.json`
+(`warehouse_spec_version`, per-table `role`/`format`/`join_keys`/
+`columns`/row counts, published last so readers never see a manifest
+for a partial warehouse):
+
+```python
+cp_anywhere.write_warehouse(
+    "warehouse_root",
+    result,
+    embeddings=embeddings,  # optional MorphemEmbeddings
+    joined=True,  # also write profiles.joined_profiles
+    extra_tables=[
+        cp_anywhere.WarehouseTable(
+            name="quality_control.blur_flags",  # any namespace.* table
+            data=[{"image_id": "...", "passed": True}],
+        )
+    ],
+)
+cp_anywhere.validate_warehouse("warehouse_root")
+```
+
+`validate_warehouse` checks the manifest's required fields, the role
+vocabulary, and that every declared file matches the manifest's
+`columns`; `read_warehouse_table(root, "profiles.cells_profiles")`
+reads a table back.
+
 MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in `morphem-model` Cargo
 feature (never downloaded or shipped unless you ask), and the pinned
@@ -150,6 +182,13 @@ result = cp_anywhere.measure_morphem(
 Without the feature, `measure_morphem` raises an `ImportError` naming
 the rebuild command; without a graph, a `ValueError` naming the pinned
 files.
+
+For a wide shape, pass `wide=True`: the result carries one embedding
+column per channel (a fixed-size 384-vector per object) and
+`.to_parquet(dataset)` writes `Per_<scope>_<image_id>` files whose rows
+join to the measurement tables on `image_id` + `object_id`;
+`read_morphem_embeddings` reads them back. The default stays the
+per-dimension columns above.
 
 ### Segmentation
 

@@ -1,6 +1,10 @@
 """CellProfiler-compatible native measurements."""
 
-from .api import MeasurementResult, measure, read_parquet_feature_names
+from .api import (
+    MeasurementResult,
+    measure,
+    read_parquet_feature_names,
+)
 from .batch import ImageSetResult, run_batch
 from .colocalization import ColocalizationResult, measure_colocalization
 from .cppipe import (
@@ -40,7 +44,13 @@ from .intensity_distribution import (
     measure_intensity_distribution,
 )
 from .io import load_array, measure_files
-from .morphem import MORPHEM_GRAPH_SHA256, fetch_morphem_model, measure_morphem
+from .morphem import (
+    MORPHEM_GRAPH_SHA256,
+    MorphemEmbeddings,
+    fetch_morphem_model,
+    measure_morphem,
+    read_morphem_embeddings,
+)
 from .plate_illumination import (
     PlateIlluminationPipeline,
     load_plate_illumination_pipeline,
@@ -69,6 +79,13 @@ from .segment import (
 )
 from .texture import TextureResult, measure_texture
 from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
+from .warehouse import (
+    WarehouseTable,
+    read_warehouse_manifest,
+    read_warehouse_table,
+    validate_warehouse,
+    write_warehouse,
+)
 
 __all__ = [
     "MORPHEM_GRAPH_SHA256",
@@ -89,6 +106,7 @@ __all__ = [
     "IntensityDistributionStep",
     "MeasurementResult",
     "MeasurementStep",
+    "MorphemEmbeddings",
     "Pipeline",
     "PipelineModuleCheck",
     "PlateIlluminationPipeline",
@@ -104,6 +122,7 @@ __all__ = [
     "TertiaryObjectsStep",
     "TextureResult",
     "TextureStep",
+    "WarehouseTable",
     "apply_illumination",
     "calculate_illumination",
     "calculate_illumination_across",
@@ -131,9 +150,14 @@ __all__ = [
     "measure_volumetric",
     "object_shape_summary",
     "preview_segmentation",
+    "read_morphem_embeddings",
     "read_parquet_feature_names",
+    "read_warehouse_manifest",
+    "read_warehouse_table",
     "run_batch",
     "save_array",
     "summarize_batch_image_quality",
     "summarize_image_quality_thresholds",
+    "validate_warehouse",
+    "write_warehouse",
 ]
