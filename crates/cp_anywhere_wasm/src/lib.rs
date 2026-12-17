@@ -13,6 +13,7 @@
 //! surface via `cp_anywhere::segmentation::build_config` (not a separate,
 //! driftable reimplementation of the threshold/declump string mapping).
 
+mod apr;
 mod autosegment_docs;
 mod cell_compare;
 mod cppipe;

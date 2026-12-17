@@ -2,7 +2,7 @@
 //!
 //! This is the object-level companion to the measurement tables. Each row holds
 //! one object's bounding box, its crop of the chosen channels encoded as JPEG,
-//! PNG or TIFF, and its exact mask. One Rust core serves Rust, Python and
+//! PNG, TIFF or CPA-APR, and its exact mask. One Rust core serves Rust, Python and
 //! WebAssembly, so a given input gives the same bytes in all three.
 //!
 //! Encoding rules:
@@ -17,6 +17,8 @@
 //! * PNG keeps `uint8` or `uint16` values exactly, with 1 to 4 channels.
 //! * TIFF keeps the source type exactly (`uint8`, `uint16`, `float32`,
 //!   `float64`), with any channel count, deflate-compressed.
+//! * CPA-APR stores one `uint16` channel without rescaling, exactly at zero
+//!   tolerance or within the specified absolute error.
 //! * `mask_rle` is the exact mask over the box: pixels bit-packed row by row,
 //!   lowest bit first, then zlib-compressed.
 
@@ -94,15 +96,17 @@ pub enum ImageFormat {
     Jpeg { quality: u8 },
     Png,
     Tiff,
+    Apr { tolerance: u16 },
 }
 
 impl ImageFormat {
-    /// The image column: `image_jpeg`, `image_png` or `image_tiff`.
+    /// The binary image column for the selected format.
     pub fn column(self) -> &'static str {
         match self {
             Self::Jpeg { .. } => "image_jpeg",
             Self::Png => "image_png",
             Self::Tiff => "image_tiff",
+            Self::Apr { .. } => "image_apr",
         }
     }
 }
@@ -245,6 +249,17 @@ fn check_format(channels: &[Channel<'_>], format: ImageFormat) -> Result<(), Str
                 return Err("TIFF channels must all use one pixel type".to_owned());
             }
         }
+        ImageFormat::Apr { .. } => {
+            if channels.len() != 1 {
+                return Err("CPA-APR crops require exactly one channel".to_owned());
+            }
+            if channels[0].kind != PixelKind::U16 {
+                return Err(format!(
+                    "CPA-APR crops require uint16 pixels, got {}",
+                    channels[0].kind.name()
+                ));
+            }
+        }
     }
     Ok(())
 }
@@ -351,6 +366,16 @@ fn object_row(
         ImageFormat::Jpeg { quality } => encode_jpeg(&crops, width, height, quality)?,
         ImageFormat::Png => encode_png(&crops, width, height)?,
         ImageFormat::Tiff => encode_tiff(&crops, width, height)?,
+        ImageFormat::Apr { tolerance } => {
+            let height = u32::try_from(height).map_err(|_| "CPA-APR crop is too tall")?;
+            let width = u32::try_from(width).map_err(|_| "CPA-APR crop is too wide")?;
+            let samples: Vec<u16> = crops[0]
+                .bytes
+                .chunks_exact(2)
+                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                .collect();
+            crate::apr::encode(&[height, width], &samples, tolerance)?
+        }
     };
     Ok(ObjectRow {
         scope: scope.name.to_owned(),
@@ -647,6 +672,8 @@ struct Request {
     format: String,
     #[serde(default = "default_quality")]
     jpeg_quality: u8,
+    #[serde(default)]
+    apr_tolerance: u16,
     channels: Vec<RequestChannel>,
     scopes: Vec<RequestScope>,
 }
@@ -678,15 +705,21 @@ pub fn export_json(
 ) -> Result<ObjectTable, String> {
     let request: Request =
         serde_json::from_str(request_json).map_err(|error| format!("invalid request: {error}"))?;
+    if request.apr_tolerance != 0 && request.format != "apr" {
+        return Err("apr_tolerance can only be used with image_format='apr'".to_owned());
+    }
     let format = match request.format.as_str() {
         "jpeg" => ImageFormat::Jpeg {
             quality: request.jpeg_quality,
         },
         "png" => ImageFormat::Png,
         "tiff" => ImageFormat::Tiff,
+        "apr" => ImageFormat::Apr {
+            tolerance: request.apr_tolerance,
+        },
         other => {
             return Err(format!(
-                "image_format must be one of ('jpeg', 'tiff', 'png'), got {other:?}"
+                "image_format must be one of ('jpeg', 'tiff', 'png', 'apr'), got {other:?}"
             ))
         }
     };
@@ -1115,6 +1148,44 @@ mod tests {
         assert!(export_json(request, &image, &labels[..3])
             .unwrap_err()
             .contains("label buffer"));
+    }
+
+    #[test]
+    fn apr_crops_keep_the_exact_mask_and_use_the_standalone_codec() {
+        let samples = [0_u16, 0, 4, 0, 0, 1001, 1002, 0, 0, 1000, 1001, 9000];
+        let pixels: Vec<u8> = samples.into_iter().flat_map(u16::to_le_bytes).collect();
+        let labels = [0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 2];
+        let table = export_objects(
+            "field",
+            3,
+            4,
+            &[Channel {
+                name: "DNA",
+                kind: PixelKind::U16,
+                bytes: &pixels,
+            }],
+            &[Scope {
+                name: "Nuclei",
+                labels: &labels,
+                ids: &[1, 2],
+            }],
+            ImageFormat::Apr { tolerance: 1 },
+        )
+        .unwrap();
+        assert_eq!(table.image_column, "image_apr");
+        assert_eq!(table.rows.len(), 2);
+        assert_eq!(
+            table.rows[0].image,
+            crate::apr::encode(&[2, 2], &[1001, 1002, 1000, 1001], 1).unwrap()
+        );
+        assert_eq!(
+            table.rows[0].mask_rle,
+            encode_mask_rle(&[true, true, true, false])
+        );
+        assert_eq!(
+            table.rows[1].image,
+            crate::apr::encode(&[1, 1], &[9000], 1).unwrap()
+        );
     }
 
     #[test]

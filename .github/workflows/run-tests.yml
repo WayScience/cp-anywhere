@@ -360,6 +360,8 @@ jobs:
         run: node scripts/wasm/check_cell_compare.mjs
       - name: Check WASM object crops against the shared fixture
         run: node scripts/wasm/check_object_export.mjs
+      - name: Check WASM APR storage and segmentation parity
+        run: node scripts/wasm/check_apr.mjs
       - name: Check the WASM MorphEm embedder against the oracle fixture
         run: >-
           node scripts/wasm/check_morphem.mjs crates/cp_anywhere_wasm/pkg

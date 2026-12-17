@@ -4,6 +4,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+pub mod apr;
+
 pub const MAX_LABEL: u32 = 1_000_000;
 
 pub mod autosegment;

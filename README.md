@@ -128,6 +128,13 @@ extension with `maturin develop --features sammed3d-model` in a
 checkout; the pinned graph provenance lives in
 `src/cp_anywhere/data/sammed3d/NOTICE.md`.
 
+### Adaptive particle storage
+
+Use `encode_apr` and `decode_apr` for optional adaptive storage of `uint16`
+planes and z-stacks. Rust, Python, and WebAssembly read and write the same
+CPA-APR bytes. See the [APR guide](https://wayscience.github.io/cp-anywhere/apr.html)
+for examples, particle-based segmentation, and storage trade-offs.
+
 ### Warehouse export
 
 Results export to an

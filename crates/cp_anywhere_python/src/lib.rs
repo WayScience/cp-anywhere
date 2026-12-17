@@ -5,6 +5,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 
+mod apr;
 mod autosegment_docs;
 mod cell_compare;
 #[cfg(feature = "cellpose-model")]
@@ -1435,6 +1436,10 @@ fn measure_object_skeleton<'py>(
 
 #[pymodule]
 fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_function(wrap_pyfunction!(apr::encode_apr, module)?)?;
+    module.add_function(wrap_pyfunction!(apr::inspect_apr, module)?)?;
+    module.add_function(wrap_pyfunction!(apr::decode_apr, module)?)?;
+    module.add_function(wrap_pyfunction!(apr::segment_apr, module)?)?;
     module.add_function(wrap_pyfunction!(measure_object_skeleton, module)?)?;
     module.add_function(wrap_pyfunction!(measure_image_overlap, module)?)?;
     module.add_function(wrap_pyfunction!(measure_object_overlap, module)?)?;

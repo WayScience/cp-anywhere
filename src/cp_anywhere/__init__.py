@@ -5,6 +5,7 @@ from .api import (
     measure,
     read_parquet_feature_names,
 )
+from .apr import AprInfo, decode_apr, encode_apr, inspect_apr, segment_apr
 from .batch import ImageSetResult, run_batch
 from .colocalization import ColocalizationResult, measure_colocalization
 from .cppipe import (
@@ -91,6 +92,7 @@ __all__ = [
     "MORPHEM_GRAPH_SHA256",
     "SAMMED3D_GRAPH_SHA256",
     "VOLUMETRIC_FEATURE_TYPES",
+    "AprInfo",
     "ColocalizationResult",
     "ColocalizationStep",
     "CppipeError",
@@ -126,6 +128,8 @@ __all__ = [
     "apply_illumination",
     "calculate_illumination",
     "calculate_illumination_across",
+    "decode_apr",
+    "encode_apr",
     "estimate_object_diameter",
     "estimate_object_size_um",
     "evaluate_thresholds",
@@ -134,6 +138,7 @@ __all__ = [
     "identify_primary_objects",
     "identify_secondary_objects",
     "identify_tertiary_objects",
+    "inspect_apr",
     "inspect_pipeline",
     "load_array",
     "load_pipeline",
@@ -156,6 +161,7 @@ __all__ = [
     "read_warehouse_table",
     "run_batch",
     "save_array",
+    "segment_apr",
     "summarize_batch_image_quality",
     "summarize_image_quality_thresholds",
     "validate_warehouse",

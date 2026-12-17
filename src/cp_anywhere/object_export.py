@@ -23,12 +23,15 @@ encoded by the Rust core, so Python, Rust and WASM write the same bytes.
 from __future__ import annotations
 
 import json
+import os
 import uuid
 import zlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+
+from cp_anywhere.apr import _uint16
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -41,10 +44,7 @@ _PLANE_NDIM = 2
 # Pixel types the Rust core reads (little-endian). JPEG also takes any other
 # numeric type, scaled through float64.
 _NATIVE_PIXEL_TYPES = ("uint8", "uint16", "float32", "float64")
-# The image-blob formats the object export supports (see
-# encode_object_image): "jpeg" is the space-efficient default, "tiff"
-# and "png" are the lossless alternatives.
-SUPPORTED_IMAGE_FORMATS = ("jpeg", "tiff", "png")
+SUPPORTED_IMAGE_FORMATS = ("jpeg", "tiff", "png", "apr")
 
 
 def encode_mask_rle(mask: np.ndarray) -> bytes:
@@ -278,6 +278,7 @@ def build_object_rows(  # noqa: PLR0913 -- one row build pipeline, all real data
     *,
     image_format: str,
     jpeg_quality: int,
+    apr_tolerance: int = 0,
 ) -> list[dict[str, str | int | bytes]]:
     """Build one row per object per scope: ids, bbox, area, channel name,
     image crop bytes (encoded per ``image_format``), exact compressed
@@ -294,7 +295,7 @@ def build_object_rows(  # noqa: PLR0913 -- one row build pipeline, all real data
     if not channel_names:
         raise ValueError("at least one channel is required")
     arrays = {name: np.asarray(images[name]) for name in channel_names}
-    if image_format != "jpeg":
+    if image_format in ("tiff", "png"):
         # TIFF and PNG store one sample type, so mixed channels take the type
         # NumPy would give a stacked array.
         common = np.result_type(*arrays.values())
@@ -337,6 +338,7 @@ def build_object_rows(  # noqa: PLR0913 -- one row build pipeline, all real data
         "cols": shape[1],
         "format": image_format,
         "jpeg_quality": jpeg_quality,
+        "apr_tolerance": _uint16(apr_tolerance, "apr_tolerance"),
         "channels": [
             {"name": name, "dtype": planes[name].dtype.name} for name in channel_names
         ],
@@ -431,8 +433,30 @@ def write_objects_parquet(
     accumulating Parquet dataset (a directory), mirroring
     :meth:`MeasurementResult.to_parquet`'s own conventions.
     """
+    destination = Path(path)
+    if (
+        if_exists == "append"
+        and destination.suffix != ".parquet"
+        and destination.is_dir()
+    ):
+        _check_object_dataset_format(destination, f"image_{image_format}")
     table = objects_parquet_table(rows, image_format=image_format)
     _write_table(table, path, if_exists=if_exists, max_rows_per_file=max_rows_per_file)
+
+
+def _check_object_dataset_format(destination: Path, image_column: str) -> None:
+    """Check one existing part without loading rows or listing every part."""
+    import pyarrow.parquet
+
+    with os.scandir(destination) as files:
+        for part in files:
+            if part.name.endswith(".parquet") and part.is_file():
+                if image_column not in pyarrow.parquet.read_schema(part.path).names:
+                    raise ValueError(
+                        f"cannot append {image_column} to {destination}: use one crop "
+                        "encoding per dataset or choose if_exists='replace'"
+                    )
+                break
 
 
 def _write_table(
@@ -581,6 +605,18 @@ def _write_table_duckdb(
         )
         cursor.register("_cp_anywhere_segmentation_rows", table)
         if exists:
+            # DuckDB inserts by position. Check names first so one codec
+            # cannot be written into the column named for another codec.
+            description = cursor.execute(
+                f'SELECT * FROM "{table_name}" LIMIT 0'
+            ).description
+            existing_columns = [column[0] for column in description or ()]
+            if existing_columns != table.column_names:
+                raise ValueError(
+                    f"cannot append columns {table.column_names} to {table_name} with "
+                    f"columns {existing_columns}; use a separate database "
+                    "or if_exists='replace'"
+                )
             cursor.execute(
                 f'INSERT INTO "{table_name}" '
                 "SELECT * FROM _cp_anywhere_segmentation_rows"

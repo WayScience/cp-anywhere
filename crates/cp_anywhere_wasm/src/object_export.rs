@@ -49,8 +49,9 @@ impl ObjectCropTable {
 /// `exportObjectCrops(requestJson, pixels, labels)`: crops and exact masks for
 /// the requested objects. `pixels` holds each channel's little-endian samples
 /// back to back, as bytes; `labels` holds each scope's label plane back to back.
-/// The request names the image, size, format (`jpeg`, `png` or `tiff`), JPEG
-/// quality, channels (name and dtype) and scopes (name and object ids).
+/// The request names the image, size, format (`jpeg`, `png`, `tiff` or `apr`),
+/// channels (name and dtype) and scopes (name and object ids). Use `jpeg_quality`
+/// for JPEG or `apr_tolerance` for CPA-APR (default 0, lossless).
 #[wasm_bindgen(js_name = exportObjectCrops)]
 pub fn export_object_crops(
     request_json: &str,

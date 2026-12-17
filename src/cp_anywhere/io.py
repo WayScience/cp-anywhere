@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from cp_anywhere.api import measure
+from cp_anywhere.apr import decode_apr
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,8 +32,8 @@ def load_array(source: object) -> np.ndarray:
 
     Dispatches on file suffix: ``.npy`` via :func:`numpy.load`, ``.tif``/
     ``.tiff`` via ``tifffile``, and ``.png``/``.jpg``/``.jpeg``/``.bmp``/
-    ``.gif`` via Pillow. An already-loaded :class:`numpy.ndarray` is
-    returned unchanged.
+    ``.gif`` via Pillow, and ``.cpa-apr`` via the native APR codec.
+    An already-loaded :class:`numpy.ndarray` is returned unchanged.
     """
     if isinstance(source, np.ndarray):
         return source
@@ -43,6 +44,8 @@ def load_array(source: object) -> np.ndarray:
         )
     path = Path(source)
     suffix = path.suffix.lower()
+    if suffix == ".cpa-apr":
+        return decode_apr(path.read_bytes())
     if suffix in _NPY_SUFFIXES:
         return np.load(path, allow_pickle=False)
     if suffix in _TIFF_SUFFIXES:
@@ -55,8 +58,8 @@ def load_array(source: object) -> np.ndarray:
         with Image.open(path) as image:
             return np.array(image)
     raise ValueError(
-        f"unsupported file extension {suffix!r}; use .npy, .tif/.tiff, "
-        "or .png/.jpg/.jpeg/.bmp/.gif, or pass an already-loaded array"
+        f"unsupported file extension {suffix!r}; use .npy, .cpa-apr, "
+        ".tif/.tiff, or .png/.jpg/.jpeg/.bmp/.gif, or pass an already-loaded array"
     )
 
 

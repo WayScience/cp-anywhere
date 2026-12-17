@@ -544,18 +544,18 @@ class MeasurementResult:
         channels: Sequence[str] | None = None,
         image_format: str = "jpeg",
         jpeg_quality: int = 85,
+        apr_tolerance: int = 0,
         if_exists: str = "append",
         max_rows_per_file: int = 100_000,
     ) -> None:
-        """Write one Parquet row per object carrying its own visual
-        evidence: a JPEG-encoded crop of the selected image channel(s)
-        and an exact, compressed mask shape overlayable on that crop.
+        """Write one Parquet row per object with an encoded image crop
+        and an exact, compressed mask over that crop.
 
         One row per object id per measured scope. Each row stores:
         ``image_id``/``scope``/``object_id``, the object's bounding box
         (``row_min``/``row_max``/``col_min``/``col_max``, inclusive),
         ``area_pixels``, the joined ``channels`` name
-        (``"DNA"``/``"DNA+Actin+ER"``), ``image_jpeg``, and ``mask_rle``.
+        (``"DNA"``/``"DNA+Actin+ER"``), the encoded image, and ``mask_rle``.
 
         ``image_jpeg`` is the JPEG-encoded crop of the named channel(s)
         over the bounding box -- 1 channel writes grayscale, 3 channels
@@ -566,7 +566,8 @@ class MeasurementResult:
         feature columns. ``jpeg_quality`` sets the JPEG quality (1 to 100).
 
         ``image_format`` selects the crop encoding, which also names its
-        binary column (``image_jpeg``/``image_tiff``/``image_png``):
+        binary column (``image_jpeg``, ``image_tiff``, ``image_png``,
+        or ``image_apr``):
         ``"jpeg"`` (default) is the space-efficient lossy choice above;
         ``"tiff"`` is the lossless alternative -- ANY
         channel count (not just 1 or 3), the source dtype preserved
@@ -574,18 +575,18 @@ class MeasurementResult:
         IEEE), deflate-compressed; ``"png"`` is lossless
         for integer crops with 1-4 channels (grayscale/gray+alpha/RGB/
         RGBA) and rejects float crops -- use ``"tiff"`` for those.
-        Both lossless formats stay exactly aligned with the exported
-        mask shapes: crop and mask come from the same bounding box, so
-        overlays need no rescaling or re-normalizing. The saved
-        column's binary blob decodes with that format's standard reader
-        (``tifffile.imread`` / ``PIL.Image.open`` / any JPEG reader).
+        ``"apr"`` stores a CPA-APR crop of one ``uint16`` channel without
+        rescaling. ``apr_tolerance=0`` preserves each pixel. A positive
+        tolerance bounds the error per pixel in raw intensity units.
+        Use :func:`cp_anywhere.apr.decode_apr` to read ``image_apr``.
+        Crop and mask always use the same bounding box.
 
         ``mask_rle`` is the accuracy guarantee: the object's exact boolean
         mask over the bounding box, bit-packed row-major and zlib
         compressed (``cp_anywhere.object_export.decode_mask_rle``).
         Decoding it yields the object's owned pixels pixel-for-pixel --
         overlay :func:`decode_mask_rle`'s result on
-        ``image_jpeg`` at ``(row_min, col_min)`` (e.g. as a boolean alpha
+        the decoded image crop at ``(row_min, col_min)`` (e.g. as a boolean alpha
         layer) to reconstruct the segmentation exactly. Simplified
         polygon/vector outlines are a declared gap; the mask is the
         contract.
@@ -615,8 +616,7 @@ class MeasurementResult:
         if image_format not in SUPPORTED_IMAGE_FORMATS:
             raise ValueError(
                 f"image_format must be one of {SUPPORTED_IMAGE_FORMATS}, got "
-                f"{image_format!r} ('jpeg' is the space-efficient default; "
-                "'tiff'/'png' are the lossless alternatives)"
+                f"{image_format!r}"
             )
         channel_names = self._resolve_objects_parquet_channels(
             images, channels, image_format
@@ -630,6 +630,7 @@ class MeasurementResult:
             self.object_ids,
             image_format=image_format,
             jpeg_quality=jpeg_quality,
+            apr_tolerance=apr_tolerance,
         )
         write_objects_parquet(
             rows,
@@ -701,6 +702,7 @@ class MeasurementResult:
         channels: Sequence[str] | None = None,
         image_format: str = "jpeg",
         jpeg_quality: int = 85,
+        apr_tolerance: int = 0,
         if_exists: str = "append",
     ) -> None:
         """Write the same rows as :meth:`to_objects_parquet` directly into
@@ -740,6 +742,7 @@ class MeasurementResult:
             self.object_ids,
             image_format=image_format,
             jpeg_quality=jpeg_quality,
+            apr_tolerance=apr_tolerance,
         )
         write_objects_duckdb(rows, path, image_format=image_format, if_exists=if_exists)
 
@@ -781,8 +784,7 @@ class MeasurementResult:
                 return available
             msg = (
                 "images provides more than one channel "
-                f"{available!r}; pass channels (the JPEG format accepts "
-                "exactly 1 or 3 of them; tiff/png accept any count)"
+                f"{available!r}; pass channels to select which to export"
             )
             raise ValueError(msg)
         selected = list(channels)

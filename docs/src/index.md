@@ -19,5 +19,6 @@ maxdepth: 3
 cell-profiling-anywhere
 browser-demo
 python-api
+apr
 project-docs
 ```
