@@ -1,6 +1,10 @@
 """CellProfiler-compatible native measurements."""
 
-from .api import MeasurementResult, measure, read_parquet_feature_names
+from .api import (
+    MeasurementResult,
+    measure,
+    read_parquet_feature_names,
+)
 from .batch import ImageSetResult, run_batch
 from .colocalization import ColocalizationResult, measure_colocalization
 from .cppipe import (
@@ -40,7 +44,13 @@ from .intensity_distribution import (
     measure_intensity_distribution,
 )
 from .io import load_array, measure_files
-from .morphem import MORPHEM_GRAPH_SHA256, fetch_morphem_model, measure_morphem
+from .morphem import (
+    MORPHEM_GRAPH_SHA256,
+    MorphemEmbeddings,
+    fetch_morphem_model,
+    measure_morphem,
+    read_morphem_embeddings,
+)
 from .plate_illumination import (
     PlateIlluminationPipeline,
     load_plate_illumination_pipeline,
@@ -83,6 +93,7 @@ __all__ = [
     "IntensityDistributionStep",
     "MeasurementResult",
     "MeasurementStep",
+    "MorphemEmbeddings",
     "Pipeline",
     "PipelineModuleCheck",
     "PlateIlluminationPipeline",
@@ -123,6 +134,7 @@ __all__ = [
     "measure_volumetric",
     "object_shape_summary",
     "preview_segmentation",
+    "read_morphem_embeddings",
     "read_parquet_feature_names",
     "run_batch",
     "save_array",

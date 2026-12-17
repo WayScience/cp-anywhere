@@ -142,10 +142,14 @@ graph (one 384-dim vector per channel per object) into a
 :class:`MeasurementResult`. Nothing ships or downloads the model: the
 native kernel is behind the opt-in ``morphem-model`` Cargo feature and
 the pinned graph comes from your own path or
-:func:`cp_anywhere.fetch_morphem_model`. The same native kernel backs
-WASM, so native, browser, oracle fixtures, and Python agree within the
-fixtures' cross-engine gate. Install the feature with
-``maturin develop --features morphem-model`` in a checkout.
+:func:`cp_anywhere.fetch_morphem_model`.
+The same native kernel backs WASM, so native, browser, oracle fixtures,
+and Python agree within the fixtures' cross-engine gate. Install the
+feature with ``maturin develop --features morphem-model`` in a checkout. The default
+output carries one ``MorphEm_FeatureNNN_<Channel>`` column per embedding
+dimension; ``wide=True`` instead returns :class:`MorphemEmbeddings`, one
+fixed-size 384-vector column per channel with its own
+:func:`cp_anywhere.read_morphem_embeddings` Parquet round trip.
 
 .. automodule:: src.cp_anywhere.morphem
    :members:

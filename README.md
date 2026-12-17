@@ -121,6 +121,13 @@ Without the feature, `measure_morphem` raises an `ImportError` naming
 the rebuild command; without a graph, a `ValueError` naming the pinned
 files.
 
+For a wide shape, pass `wide=True`: the result carries one embedding
+column per channel (a fixed-size 384-vector per object) and
+`.to_parquet(dataset)` writes `Per_<scope>_<image_id>` files whose rows
+join to the measurement tables on `image_id` + `object_id`;
+`read_morphem_embeddings` reads them back. The default stays the
+per-dimension columns above.
+
 ### Segmentation
 
 `cp_anywhere.identify_primary_objects(...)` segments a 2D grayscale image
