@@ -5,7 +5,7 @@ MorphEm wide embeddings) onto the portable, Apache Iceberg-style warehouse
 contract specified by the Cytomining Warehouse Specification
 (``https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md``):
 
-- Tables live in namespace-qualified directories,
+* Tables live in namespace-qualified directories,
   ``<warehouse_root>/<namespace>/<table>/`` (so ``profiles.cells_profiles``
   is ``<root>/profiles/cells_profiles/``), keeping the canonical
   ``<namespace>.<table>`` dotted identifier.
