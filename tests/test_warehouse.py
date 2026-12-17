@@ -216,16 +216,16 @@ def test_semver_and_missing_required_fields_fail_fast(tmp_path: Path) -> None:
 def test_the_vendored_spec_carries_the_module_contract() -> None:
     """The vendored spec is present, pinned, and matches the module's contract.
 
-    The module declares a ``warehouse_spec_version`` for the vendored
+    The module declares a `warehouse_spec_version` for the vendored
     revision, and the spec text contains the conformance requirements the
     writer/validator implement (manifest fields, namespaces, roles). If
     either changes, this test fails until they are updated together.
     """
     spec_text = (REPO_ROOT / VENDORED_SPEC_PATH).read_text()
     for marker in (
-        "Upstream revision: ``07279c13ab0ea1e4e787ea2dc6a733926e339b73``",
+        "Upstream revision: `07279c13ab0ea1e4e787ea2dc6a733926e339b73`",
         "warehouse_manifest.json",
-        "`warehouse_spec_version`",
+        "warehouse_spec_version",
     ):
         assert marker in spec_text
     # The controlled role vocabulary appears in the vendored spec text.
