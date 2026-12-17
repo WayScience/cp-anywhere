@@ -12,6 +12,8 @@ import pytest
 import cp_anywhere
 from cp_anywhere import MorphemEmbeddings, WarehouseTable, measure
 from cp_anywhere.warehouse import (
+    _ALLOWED_ROLES,
+    VENDORED_SPEC_PATH,
     WAREHOUSE_MANIFEST_NAME,
     WAREHOUSE_SPEC_URL,
     WAREHOUSE_SPEC_VERSION,
@@ -20,6 +22,8 @@ from cp_anywhere.warehouse import (
     validate_warehouse,
     write_warehouse,
 )
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 _PILOT_OBJECT_COUNT = 2
 _PILOT_ID_COUNT = 2
@@ -207,6 +211,26 @@ def test_semver_and_missing_required_fields_fail_fast(tmp_path: Path) -> None:
     manifest_path.write_text(json.dumps(manifest))
     with pytest.raises(ValueError, match="join_keys"):
         validate_warehouse(root)
+
+
+def test_the_vendored_spec_carries_the_module_contract() -> None:
+    """The vendored spec is present, pinned, and matches the module's contract.
+
+    The module declares a ``warehouse_spec_version`` for the vendored
+    revision, and the spec text contains the conformance requirements the
+    writer/validator implement (manifest fields, namespaces, roles). If
+    either changes, this test fails until they are updated together.
+    """
+    spec_text = (REPO_ROOT / VENDORED_SPEC_PATH).read_text()
+    for marker in (
+        "Upstream revision: ``07279c13ab0ea1e4e787ea2dc6a733926e339b73``",
+        "warehouse_manifest.json",
+        "`warehouse_spec_version`",
+    ):
+        assert marker in spec_text
+    # The controlled role vocabulary appears in the vendored spec text.
+    for role in _ALLOWED_ROLES:
+        assert role in spec_text, f"role {role!r} not in the vendored spec"
 
 
 def test_write_refuses_to_overwrite_a_manifest(tmp_path: Path) -> None:
