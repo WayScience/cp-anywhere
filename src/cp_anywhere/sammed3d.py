@@ -186,13 +186,17 @@ def measure_sammed3d(
     columns (the raw IoU logits), aligned to ``result.object_ids``, which
     is ascending per compartment, and no relationships.
     """
-    kernel = _require_sammed3d()
+    kernel_path = _require_sammed3d  # resolved lazily below the model check
 
     volume_arrays = {name: np.asarray(value) for name, value in volumes.items()}
     object_arrays = {name: np.asarray(value) for name, value in objects.items()}
     _validate_inputs(volume_arrays, object_arrays, crop_size)
 
+    # The model is resolved (and hash-checked) before the kernel, so a
+    # caller without the graph sees the graph error, and one without the
+    # compiled extension sees the graph errors too when both are missing.
     model_bytes = _model_bytes(model)
+    kernel = _require_sammed3d()
     raw = kernel(
         {
             name: np.ascontiguousarray(array, dtype=np.float32)

@@ -310,6 +310,43 @@ jobs:
             --workdir /tmp/morphem-workdir \
             --out /tmp/morphem-vit-s.onnx
       - name: Node setup
+
+      # The pinned SAM-Med3D graph is not committed (~397 MB): export it
+      # for the browser-entry parity check, exactly as
+      # scripts/sammed3d/convert.py documents.
+      - name: Fetch the pinned SAM-Med3D upstream files
+        run: |
+          mkdir -p /tmp/sammed3d-upstream/segment_anything/modeling
+          rev=fc482a040ea69cdc9ae576a1d6bd9db02ab1994c
+          base="https://raw.githubusercontent.com/uni-medical/SAM-Med3D/main"
+          for file in build_sam3D.py
+          do
+            curl -fsSL \
+              -o /tmp/sammed3d-upstream/segment_anything/"$file" \
+              "$base/segment_anything/$file"
+          done
+          for file in common.py image_encoder3D.py mask_decoder3D.py \
+            prompt_encoder3D.py sam3D.py
+          do
+            curl -fsSL \
+              -o /tmp/sammed3d-upstream/segment_anything/modeling/"$file" \
+              "$base/segment_anything/modeling/$file"
+          done
+          curl -fsSL \
+            -o /tmp/sammed3d-upstream/sam_med3d_turbo.pth \
+            "https://huggingface.co/blueyo0/SAM-Med3D/resolve/$rev/sam_med3d_turbo.pth"
+      - name: Export and verify the pinned SAM-Med3D graph
+        run: |
+          uv venv /tmp/sammed3d-convert-wasm
+          uv pip install --python /tmp/sammed3d-convert-wasm/bin/python \
+            torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          uv pip install --python /tmp/sammed3d-convert-wasm/bin/python \
+            onnx onnxruntime numpy
+          /tmp/sammed3d-convert-wasm/bin/python scripts/sammed3d/convert.py \
+            --model-dir /tmp/sammed3d-upstream \
+            --workdir /tmp/sammed3d-workdir-wasm \
+            --out /tmp/sam-med3d-turbo-wasm.onnx
+      - name: Node setup
         uses: actions/setup-node@v7.1.0
         with:
           node-version: "24"
@@ -331,7 +368,7 @@ jobs:
       - name: Check the WASM SAM-Med3D embedder against the oracle fixture
         run: >-
           node scripts/wasm/check_sammed3d.mjs crates/cp_anywhere_wasm/pkg
-          /tmp/sam-med3d-turbo.onnx
+          /tmp/sam-med3d-turbo-wasm.onnx
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium

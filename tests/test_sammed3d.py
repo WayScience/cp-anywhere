@@ -202,8 +202,12 @@ def test_missing_extension_names_the_rebuild(
         # The feature build ships the kernel; the error path is covered by
         # the packaging job that builds without the feature.
         pytest.skip("the sammed3d-model feature is built in")
+    # A resolvable model argument skips the graph check, exposing the
+    # kernel error itself.
+    cube = np.zeros((2, 2, 2), dtype=np.float32)
+    labels = np.zeros((2, 2, 2), dtype=np.uint32)
     with pytest.raises(ImportError, match="sammed3d-model"):
-        module.measure_sammed3d({CHANNEL: {}}, {SCOPE: {}})
+        module.measure_sammed3d({CHANNEL: cube}, {SCOPE: labels}, model=b"graph")
 
 
 def test_fetch_verifies_and_never_overwrites(
