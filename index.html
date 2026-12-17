@@ -432,6 +432,33 @@ each 2D channel and returns whole-image quality columns in the
 </div>
 <p>Without the extras installed, both functions raise an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> that
 names the missing extra.</p>
+<p>SAM-Med3D token embeddings are a fourth optional family, also not an
+extra: the native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">sammed3d-model</span></code> Cargo
+feature, and the pinned <code class="docutils literal notranslate"><span class="pre">sam_med3d_turbo</span></code> graph (<code class="docutils literal notranslate"><span class="pre">uni-medical/SAM-Med3D</span></code>,
+Apache-2.0) comes to <code class="docutils literal notranslate"><span class="pre">measure_sammed3d</span></code> from your own path or
+<code class="docutils literal notranslate"><span class="pre">cp_anywhere.fetch_sammed3d_model(url,</span> <span class="pre">sha256)</span></code> (SHA-256 verified,
+never auto-downloaded). Per object it prompts the graph with one
+foreground point at the object’s centroid and returns the decoder’s five
+output-token embeddings plus its four IoU logits, named
+<code class="docutils literal notranslate"><span class="pre">SAM3D_FeatureNNNN_&lt;Channel&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">SAM3D_IoULogit{i}_&lt;Channel&gt;</span></code>, stored
+like any other family:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_sammed3d</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;DNA&quot;</span><span class="p">:</span> <span class="n">dna_stack</span><span class="p">},</span>  <span class="c1"># (z, y, x) arrays on the camera&#39;s 16-bit scale</span>
+    <span class="p">{</span><span class="s2">&quot;Nuclei&quot;</span><span class="p">:</span> <span class="n">nuclei_labels_3d</span><span class="p">},</span>
+    <span class="n">crop_size</span><span class="o">=</span><span class="mi">96</span><span class="p">,</span>
+    <span class="n">seed</span><span class="o">=</span><span class="mi">7</span><span class="p">,</span>
+    <span class="n">image_id</span><span class="o">=</span><span class="s2">&quot;PLATE01_A01_f1&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">to_sqlite</span><span class="p">(</span><span class="s2">&quot;field.sqlite&quot;</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Crops are upstream-faithful: a clipped, zero-padded cube around each
+centroid (never resized, so <code class="docutils literal notranslate"><span class="pre">crop_size</span></code> is capped at the graph’s 128
+cube), the 8-bit rescale with seeded noise on saturated voxels, and
+SAM-Med3D’s own <code class="docutils literal notranslate"><span class="pre">(x</span> <span class="pre">-</span> <span class="pre">123.675)</span> <span class="pre">/</span> <span class="pre">58.395</span></code> normalization. Rebuild the
+extension with <code class="docutils literal notranslate"><span class="pre">maturin</span> <span class="pre">develop</span> <span class="pre">--features</span> <span class="pre">sammed3d-model</span></code> in a
+checkout; the pinned graph provenance lives in
+<code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/sammed3d/NOTICE.md</span></code>.</p>
 <p>MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo
 feature (never downloaded or shipped unless you ask), and the pinned
@@ -452,12 +479,6 @@ pinned oracle fixtures agree:</p>
 <p>Without the feature, <code class="docutils literal notranslate"><span class="pre">measure_morphem</span></code> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming
 the rebuild command; without a graph, a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the pinned
 files.</p>
-<p>For a wide shape, pass <code class="docutils literal notranslate"><span class="pre">wide=True</span></code>: the result carries one embedding
-column per channel (a fixed-size 384-vector per object) and
-<code class="docutils literal notranslate"><span class="pre">.to_parquet(dataset)</span></code> writes <code class="docutils literal notranslate"><span class="pre">Per_&lt;scope&gt;_&lt;image_id&gt;</span></code> files whose rows
-join to the measurement tables on <code class="docutils literal notranslate"><span class="pre">image_id</span></code> + <code class="docutils literal notranslate"><span class="pre">object_id</span></code>;
-<code class="docutils literal notranslate"><span class="pre">read_morphem_embeddings</span></code> reads them back. The default stays the
-per-dimension columns above.</p>
 </section>
 <section id="segmentation">
 <h3>Segmentation<a class="headerlink" href="#segmentation" title="Link to this heading">#</a></h3>
