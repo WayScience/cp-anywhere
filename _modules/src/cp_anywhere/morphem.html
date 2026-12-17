@@ -441,8 +441,10 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span>
 
@@ -467,6 +469,13 @@
 <span class="n">_FEATURE_PREFIX</span> <span class="o">=</span> <span class="s2">&quot;MorphEm_Feature&quot;</span>
 <span class="n">_IMAGE_NDIM</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="n">_RESERVED_SCOPE</span> <span class="o">=</span> <span class="s2">&quot;Image&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_channel_of_feature_name</span><span class="p">(</span><span class="n">feature_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The channel part of ``MorphEm_FeatureNNN_&lt;Channel&gt;`` (the last</span>
+<span class="sd">    ``_``-separated token; channel names must not contain ``_``).&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">feature_name</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">,</span> <span class="n">maxsplit</span><span class="o">=</span><span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
 
 <span class="n">_BUILD_HINT</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">&quot;The native extension does not include MorphEm. Rebuild it with &quot;</span>
@@ -564,10 +573,12 @@
     <span class="n">images</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
     <span class="n">objects</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="nb">bytes</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
     <span class="n">crop_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">96</span><span class="p">,</span>
     <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">7</span><span class="p">,</span>
     <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MeasurementResult</span><span class="p">:</span>
+    <span class="n">wide</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MeasurementResult</span> <span class="o">|</span> <span class="n">MorphemEmbeddings</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Embed every object of every compartment through MorphEm.</span>
 
 <span class="sd">    ``images`` maps channel names to 2D arrays on one shared grid,</span>
@@ -580,10 +591,16 @@
 <span class="sd">    not there. ``crop_size`` is the square crop side (96 by the model</span>
 <span class="sd">    card&#39;s convention) and ``seed`` starts the saturation-noise stream.</span>
 
-<span class="sd">    Returns one feature scope per compartment: the 384 embedding</span>
+<span class="sd">    The default output is a :class:`~cp_anywhere.api.MeasurementResult`</span>
+<span class="sd">    holding one feature scope per compartment: the 384 embedding</span>
 <span class="sd">    dimensions per channel as ``MorphEm_FeatureNNN_&lt;Channel&gt;`` columns</span>
 <span class="sd">    (one column per feature, aligned to ``result.object_ids``, which is</span>
-<span class="sd">    ascending per compartment), and no relationships.</span>
+<span class="sd">    ascending per compartment), and no relationships. With</span>
+<span class="sd">    ``wide=True`` the same values are returned as a</span>
+<span class="sd">    :class:`MorphemEmbeddings` instead: one embedding column per</span>
+<span class="sd">    channel, each a fixed-size ``(384,)`` float vector per object, for</span>
+<span class="sd">    wide Per-compartment tables whose rows join to the measurement</span>
+<span class="sd">    tables on ``(image_id, object_id)``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">kernel</span> <span class="o">=</span> <span class="n">_require_morphem</span><span class="p">()</span>
 
@@ -606,6 +623,32 @@
         <span class="n">seed</span><span class="p">,</span>
         <span class="n">image_id</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">object_ids</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">scope</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">scope</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;object_ids&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">wide</span><span class="p">:</span>
+        <span class="c1"># One (object_count, 384) embedding per (scope, channel). The</span>
+        <span class="c1"># kernel&#39;s columns for one channel hold consecutive embedding</span>
+        <span class="c1"># dimensions (MorphEm_Feature000..., 001..., in order), so</span>
+        <span class="c1"># stacking them column-wise reconstructs each object&#39;s vector.</span>
+        <span class="n">embeddings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">scope</span><span class="p">,</span> <span class="n">columns</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">channels</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">channel</span> <span class="o">=</span> <span class="n">_channel_of_feature_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+                <span class="n">stacked</span> <span class="o">=</span> <span class="n">channels</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span>
+                    <span class="n">channel</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">column</span><span class="p">),</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">channels</span><span class="p">[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">(</span>
+                    <span class="p">(</span><span class="n">stacked</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">))</span>
+                <span class="p">)</span>
+            <span class="n">embeddings</span><span class="p">[</span><span class="n">scope</span><span class="p">]</span> <span class="o">=</span> <span class="n">channels</span>
+        <span class="k">return</span> <span class="n">MorphemEmbeddings</span><span class="p">(</span>
+            <span class="n">image_id</span><span class="o">=</span><span class="n">image_id</span><span class="p">,</span>
+            <span class="n">object_ids</span><span class="o">=</span><span class="n">object_ids</span><span class="p">,</span>
+            <span class="n">embeddings</span><span class="o">=</span><span class="n">embeddings</span><span class="p">,</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">MeasurementResult</span><span class="p">(</span>
         <span class="n">image_id</span><span class="o">=</span><span class="n">image_id</span><span class="p">,</span>
         <span class="n">features</span><span class="o">=</span><span class="p">{</span>
@@ -615,10 +658,7 @@
             <span class="p">}</span>
             <span class="k">for</span> <span class="n">scope</span><span class="p">,</span> <span class="n">columns</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;features&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
         <span class="p">},</span>
-        <span class="n">object_ids</span><span class="o">=</span><span class="p">{</span>
-            <span class="n">scope</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">scope</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">raw</span><span class="p">[</span><span class="s2">&quot;object_ids&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-        <span class="p">},</span>
+        <span class="n">object_ids</span><span class="o">=</span><span class="n">object_ids</span><span class="p">,</span>
         <span class="n">relationships</span><span class="o">=</span><span class="p">[],</span>
     <span class="p">)</span></div>
 
@@ -727,6 +767,134 @@
                 <span class="sa">f</span><span class="s2">&quot;compartment </span><span class="si">{</span><span class="n">scope</span><span class="si">!r}</span><span class="s2"> labels must fit unsigned 32-bit &quot;</span>
                 <span class="s2">&quot;(a larger label would wrap and merge objects)&quot;</span>
             <span class="p">)</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MorphemEmbeddings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The wide format of one MorphEm run: one embedding column per channel.</span>
+
+<span class="sd">    ``embeddings`` maps each compartment scope to its channel names and</span>
+<span class="sd">    each channel to a ``(object_count, 384)`` float array whose rows</span>
+<span class="sd">    align to ``object_ids[scope]``. ``to_parquet`` writes the arrays as</span>
+<span class="sd">    fixed-size list columns, so every row is one object&#39;s full embedding</span>
+<span class="sd">    vector; the columns join to the same-named measurement tables on</span>
+<span class="sd">    ``(image_id, object_id)``.</span>
+
+<span class="sd">    This is the optional, wide shape of :func:`measure_morphem`&#39;s output</span>
+<span class="sd">    (``wide=True``); the default stays a</span>
+<span class="sd">    :class:`~cp_anywhere.api.MeasurementResult` with one</span>
+<span class="sd">    ``MorphEm_FeatureNNN_&lt;Channel&gt;`` column per embedding dimension.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">image_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">object_ids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+    <span class="n">embeddings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">to_parquet</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">if_exists</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;append&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Write one ``Per_&lt;scope&gt;_&lt;image_id&gt;.parquet`` file per</span>
+<span class="sd">        compartment into the ``path`` dataset directory: ``image_id``,</span>
+<span class="sd">        ``object_id``, and one fixed-size list column</span>
+<span class="sd">        (``list&lt;float64&gt;[384]``) per channel named ``MorphEm_&lt;Channel&gt;``,</span>
+<span class="sd">        one row per object. Each embedding column&#39;s field metadata</span>
+<span class="sd">        carries its compartment, its ordered</span>
+<span class="sd">        ``MorphEm_FeatureNNN_&lt;Channel&gt;`` position names, and the model&#39;s</span>
+<span class="sd">        revision pin, so a file stays self-describing without a sidecar.</span>
+
+<span class="sd">        ``if_exists`` is ``&quot;append&quot;`` (the default: refuse to overwrite</span>
+<span class="sd">        an existing same-named image file) or ``&quot;replace&quot;`` (clear the</span>
+<span class="sd">        dataset directory first). Read a written file back with</span>
+<span class="sd">        :func:`read_morphem_embeddings`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+
+        <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.parquet</span>
+
+        <span class="k">if</span> <span class="n">if_exists</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;append&quot;</span><span class="p">,</span> <span class="s2">&quot;replace&quot;</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;if_exists must be &#39;append&#39; or &#39;replace&#39;&quot;</span><span class="p">)</span>
+        <span class="n">dataset</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">if_exists</span> <span class="o">==</span> <span class="s2">&quot;replace&quot;</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">dataset</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;*&quot;</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">child</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+                    <span class="n">child</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+        <span class="n">dataset</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">safe_image_id</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">image_id</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">,</span> <span class="s2">&quot;_&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">scope</span><span class="p">,</span> <span class="n">channels</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">embeddings</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">file_path</span> <span class="o">=</span> <span class="n">dataset</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;Per_</span><span class="si">{</span><span class="n">scope</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">safe_image_id</span><span class="si">}</span><span class="s2">.parquet&quot;</span>
+            <span class="k">if</span> <span class="n">file_path</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">or</span> <span class="n">file_path</span><span class="o">.</span><span class="n">is_symlink</span><span class="p">():</span>
+                <span class="k">raise</span> <span class="ne">FileExistsError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;refusing to overwrite an existing MorphEm wide file: &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">file_path</span><span class="si">}</span><span class="s2"> (this image_id was already written; &quot;</span>
+                    <span class="s2">&quot;pass a new dataset or delete the file)&quot;</span>
+                <span class="p">)</span>
+            <span class="n">fields</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">pa</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="s2">&quot;image_id&quot;</span><span class="p">,</span> <span class="n">pa</span><span class="o">.</span><span class="n">string</span><span class="p">()),</span>
+                <span class="n">pa</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="s2">&quot;object_id&quot;</span><span class="p">,</span> <span class="n">pa</span><span class="o">.</span><span class="n">uint32</span><span class="p">()),</span>
+            <span class="p">]</span>
+            <span class="n">arrays</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;image_id&quot;</span><span class="p">:</span> <span class="n">pa</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">image_id</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">object_ids</span><span class="p">[</span><span class="n">scope</span><span class="p">])),</span>
+                <span class="s2">&quot;object_id&quot;</span><span class="p">:</span> <span class="n">pa</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">object_ids</span><span class="p">[</span><span class="n">scope</span><span class="p">],</span> <span class="nb">type</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">uint32</span><span class="p">()),</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">channel</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">channels</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">width</span> <span class="o">=</span> <span class="n">values</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">dim_names</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="sa">f</span><span class="s2">&quot;MorphEm_Feature</span><span class="si">{</span><span class="n">position</span><span class="si">:</span><span class="s2">03d</span><span class="si">}</span><span class="s2">_</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">&quot;</span>
+                    <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">width</span><span class="p">)</span>
+                <span class="p">]</span>
+                <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">pa</span><span class="o">.</span><span class="n">field</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">&quot;MorphEm_</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                        <span class="n">pa</span><span class="o">.</span><span class="n">list_</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">float64</span><span class="p">(),</span> <span class="n">width</span><span class="p">),</span>
+                        <span class="n">metadata</span><span class="o">=</span><span class="p">{</span>
+                            <span class="sa">b</span><span class="s2">&quot;cp_anywhere.morphem_scope&quot;</span><span class="p">:</span> <span class="n">scope</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">),</span>
+                            <span class="sa">b</span><span class="s2">&quot;cp_anywhere.feature_names&quot;</span><span class="p">:</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">dim_names</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span>
+                                <span class="s2">&quot;utf-8&quot;</span>
+                            <span class="p">),</span>
+                            <span class="sa">b</span><span class="s2">&quot;cp_anywhere.morphem_graph_sha256&quot;</span><span class="p">:</span> <span class="p">(</span>
+                                <span class="n">MORPHEM_GRAPH_SHA256</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+                            <span class="p">),</span>
+                        <span class="p">},</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+                <span class="n">arrays</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;MorphEm_</span><span class="si">{</span><span class="n">channel</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pa</span><span class="o">.</span><span class="n">FixedSizeListArray</span><span class="o">.</span><span class="n">from_arrays</span><span class="p">(</span>
+                    <span class="n">pa</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="nb">type</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">float64</span><span class="p">()),</span> <span class="n">width</span>
+                <span class="p">)</span>
+            <span class="n">pyarrow</span><span class="o">.</span><span class="n">parquet</span><span class="o">.</span><span class="n">write_table</span><span class="p">(</span>
+                <span class="n">pa</span><span class="o">.</span><span class="n">table</span><span class="p">(</span><span class="n">arrays</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">schema</span><span class="p">(</span><span class="n">fields</span><span class="p">)),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">file_path</span><span class="p">),</span>
+                <span class="n">compression</span><span class="o">=</span><span class="s2">&quot;zstd&quot;</span><span class="p">,</span>
+            <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_morphem_embeddings</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MorphemEmbeddings</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read one ``Per_&lt;scope&gt;_&lt;image_id&gt;.parquet`` file written by</span>
+<span class="sd">    :meth:`MorphemEmbeddings.to_parquet` back into the wide format. The</span>
+<span class="sd">    compartment, channel, and embedding position names come from the</span>
+<span class="sd">    file&#39;s own field metadata.&quot;&quot;&quot;</span>
+
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.parquet</span>
+
+    <span class="n">table</span> <span class="o">=</span> <span class="n">pyarrow</span><span class="o">.</span><span class="n">parquet</span><span class="o">.</span><span class="n">read_table</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+    <span class="n">image_id</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;image_id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_pylist</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">object_ids</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">embeddings</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">field_name</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">names</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">field_name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;image_id&quot;</span><span class="p">,</span> <span class="s2">&quot;object_id&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">field_name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span>
+            <span class="s2">&quot;MorphEm_&quot;</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">field</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">field_name</span><span class="p">)</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="n">field</span><span class="o">.</span><span class="n">metadata</span> <span class="ow">or</span> <span class="p">{}</span>
+        <span class="n">scope</span> <span class="o">=</span> <span class="n">metadata</span><span class="p">[</span><span class="sa">b</span><span class="s2">&quot;cp_anywhere.morphem_scope&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+        <span class="n">channel</span> <span class="o">=</span> <span class="n">field_name</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="s2">&quot;MorphEm_&quot;</span><span class="p">)</span> <span class="p">:]</span>
+        <span class="n">width</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="sa">b</span><span class="s2">&quot;cp_anywhere.feature_names&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)))</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="n">field_name</span><span class="p">)</span><span class="o">.</span><span class="n">combine_chunks</span><span class="p">()</span>
+        <span class="n">flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">flatten</span><span class="p">(),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float64</span><span class="p">)</span>
+        <span class="n">row_ids</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">column</span><span class="p">(</span><span class="s2">&quot;object_id&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to_pylist</span><span class="p">()</span>
+        <span class="n">embeddings</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="p">{})[</span><span class="n">channel</span><span class="p">]</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">width</span><span class="p">))</span>
+        <span class="n">object_ids</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">scope</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">row_ids</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint32</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">MorphemEmbeddings</span><span class="p">(</span>
+        <span class="n">image_id</span><span class="o">=</span><span class="n">image_id</span><span class="p">,</span> <span class="n">object_ids</span><span class="o">=</span><span class="n">object_ids</span><span class="p">,</span> <span class="n">embeddings</span><span class="o">=</span><span class="n">embeddings</span>
+    <span class="p">)</span>
 </pre></div>
 
                 </article>

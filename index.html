@@ -452,6 +452,12 @@ pinned oracle fixtures agree:</p>
 <p>Without the feature, <code class="docutils literal notranslate"><span class="pre">measure_morphem</span></code> raises an <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> naming
 the rebuild command; without a graph, a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> naming the pinned
 files.</p>
+<p>For a wide shape, pass <code class="docutils literal notranslate"><span class="pre">wide=True</span></code>: the result carries one embedding
+column per channel (a fixed-size 384-vector per object) and
+<code class="docutils literal notranslate"><span class="pre">.to_parquet(dataset)</span></code> writes <code class="docutils literal notranslate"><span class="pre">Per_&lt;scope&gt;_&lt;image_id&gt;</span></code> files whose rows
+join to the measurement tables on <code class="docutils literal notranslate"><span class="pre">image_id</span></code> + <code class="docutils literal notranslate"><span class="pre">object_id</span></code>;
+<code class="docutils literal notranslate"><span class="pre">read_morphem_embeddings</span></code> reads them back. The default stays the
+per-dimension columns above.</p>
 </section>
 <section id="segmentation">
 <h3>Segmentation<a class="headerlink" href="#segmentation" title="Link to this heading">#</a></h3>
