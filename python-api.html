@@ -2898,6 +2898,10 @@ contract specified by the Cytomining Warehouse Specification
 <code class="docutils literal notranslate"><span class="pre">&lt;warehouse_root&gt;/&lt;namespace&gt;/&lt;table&gt;/</span></code> (so <code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>
 is <code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/profiles/cells_profiles/</span></code>), keeping the canonical
 <code class="docutils literal notranslate"><span class="pre">&lt;namespace&gt;.&lt;table&gt;</span></code> dotted identifier.</p></li>
+<li><p>This module implements the spec revision vendored in-repo at
+<code class="docutils literal notranslate"><span class="pre">spec/warehouse-spec.md</span></code> (upstream revision and provenance recorded in
+its header), so the rules this module abides by can evolve with the spec
+as an explicit, versioned fork rather than an external dependency.</p></li>
 <li><p>Profile tables are stored distinctly per biological object level with
 <code class="docutils literal notranslate"><span class="pre">profiles.*</span></code> names that say what they hold
 (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>, <code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>), the joined

@@ -462,8 +462,11 @@ checkout; the pinned graph provenance lives in
 </section>
 <section id="warehouse-export">
 <h3>Warehouse export<a class="headerlink" href="#warehouse-export" title="Link to this heading">#</a></h3>
-<p>Results export to an <a class="reference external" href="https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md">iceberg-bioimage</a>-style
-warehouse: namespace-qualified directories (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>,
+<p>Results export to an
+<a class="reference external" href="https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md">iceberg-bioimage</a>-style
+warehouse (the specification is vendored in-repo at <code class="docutils literal notranslate"><span class="pre">spec/warehouse-spec.md</span></code>
+with its upstream revision, so the rules we abide by are versioned here and
+can evolve explicitly): namespace-qualified directories (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>,
 <code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>, optionally the joined
 <code class="docutils literal notranslate"><span class="pre">profiles.joined_profiles</span></code>), MorphEm wide embeddings under
 <code class="docutils literal notranslate"><span class="pre">embeddings.*</span></code>, and a spec-conforming <code class="docutils literal notranslate"><span class="pre">warehouse_manifest.json</span></code>
