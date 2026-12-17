@@ -9,6 +9,10 @@ contract specified by the Cytomining Warehouse Specification
   ``<warehouse_root>/<namespace>/<table>/`` (so ``profiles.cells_profiles``
   is ``<root>/profiles/cells_profiles/``), keeping the canonical
   ``<namespace>.<table>`` dotted identifier.
+* This module implements the spec revision vendored in-repo at
+  ``spec/warehouse-spec.md`` (upstream revision and provenance recorded in
+  its header), so the rules this module abides by can evolve with the spec
+  as an explicit, versioned fork rather than an external dependency.
 * Profile tables are stored distinctly per biological object level with
   ``profiles.*`` names that say what they hold
   (``profiles.image_profiles``, ``profiles.cells_profiles``), the joined
@@ -46,6 +50,10 @@ from typing import TYPE_CHECKING, Any
 WAREHOUSE_MANIFEST_NAME = "warehouse_manifest.json"
 WAREHOUSE_SPEC_VERSION = "0.1.0"
 WAREHOUSE_SPEC_URL = "https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md"
+# The spec is vendored in-repo (spec/warehouse-spec.md, with its upstream
+# revision recorded in the header) so the rules this module abides by can
+# evolve as an explicit, versioned fork rather than an external dependency.
+VENDORED_SPEC_PATH = Path("spec/warehouse-spec.md")
 
 _METADATA_PROFILE_LEVEL = b"cp_anywhere.profile_level"
 _METADATA_COMPARTMENT = b"cp_anywhere.compartment"

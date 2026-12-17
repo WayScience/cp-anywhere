@@ -130,8 +130,11 @@ checkout; the pinned graph provenance lives in
 
 ### Warehouse export
 
-Results export to an [iceberg-bioimage](https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md)-style
-warehouse: namespace-qualified directories (`profiles.image_profiles`,
+Results export to an
+[iceberg-bioimage](https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md)-style
+warehouse (the specification is vendored in-repo at `spec/warehouse-spec.md`
+with its upstream revision, so the rules we abide by are versioned here and
+can evolve explicitly): namespace-qualified directories (`profiles.image_profiles`,
 `profiles.cells_profiles`, optionally the joined
 `profiles.joined_profiles`), MorphEm wide embeddings under
 `embeddings.*`, and a spec-conforming `warehouse_manifest.json`
