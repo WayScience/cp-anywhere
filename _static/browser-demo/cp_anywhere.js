@@ -122,6 +122,93 @@ export class CppipePipeline {
 if (Symbol.dispose) CppipePipeline.prototype[Symbol.dispose] = CppipePipeline.prototype.free;
 
 /**
+ * A projection of a table to two dimensions. `coordinates` is a flat
+ * `Float64Array` of `(x, y)` pairs, one per row.
+ */
+export class FeatureProjection {
+    static __wrap(ptr) {
+        const obj = Object.create(FeatureProjection.prototype);
+        obj.__wbg_ptr = ptr;
+        FeatureProjectionFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        FeatureProjectionFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_featureprojection_free(ptr, 0);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    get coordinates() {
+        const ret = wasm.featureprojection_coordinates(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * The fitted UMAP curve `[a, b]`, or an empty array for PCA.
+     * @returns {Float64Array}
+     */
+    get curve() {
+        const ret = wasm.featureprojection_curve(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number | undefined}
+     */
+    get epochs() {
+        const ret = wasm.featureprojection_epochs(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
+     * Share of variance on each axis, or an empty array for UMAP.
+     * @returns {Float64Array}
+     */
+    get explained() {
+        const ret = wasm.featureprojection_explained(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * Input columns that were used.
+     * @returns {Uint32Array}
+     */
+    get kept() {
+        const ret = wasm.featureprojection_kept(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @returns {number | undefined}
+     */
+    get neighbors() {
+        const ret = wasm.featureprojection_neighbors(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
+     * Kept columns, the best match to the plot axes first.
+     * @returns {Uint32Array}
+     */
+    get ranked() {
+        const ret = wasm.featureprojection_ranked(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+}
+if (Symbol.dispose) FeatureProjection.prototype[Symbol.dispose] = FeatureProjection.prototype.free;
+
+/**
  * The rows of one export. `summaryJson` holds everything but the bytes: the
  * image id, channels, image column name, and each row's scope, object id, box
  * and area. `imageBlob(i)` and `maskBlob(i)` are row `i`'s bytes, ready to
@@ -1676,6 +1763,73 @@ export function planClassical(request_json, stardist, instanseg_fcn, instanseg_c
 }
 
 /**
+ * `projectFeatures(data, columns, method, nNeighbors, minDist, nEpochs, seed)`
+ * places the rows of a row-major table on a plane. `method` is `"umap"` or
+ * `"pca"`; `nEpochs` of 0 picks the default.
+ * @param {Float64Array | number[]} data
+ * @param {number} columns
+ * @param {string} method
+ * @param {number} n_neighbors
+ * @param {number} min_dist
+ * @param {number} n_epochs
+ * @param {number} seed
+ * @returns {FeatureProjection}
+ */
+export function projectFeatures(data, columns, method, n_neighbors, min_dist, n_epochs, seed) {
+    const val3 = +columns;
+    const val4 = +n_neighbors;
+    const val5 = +min_dist;
+    const val6 = +n_epochs;
+    const val7 = +seed;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(method, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.projectFeatures(ptr0, len0, val3, ptr1, len1, val4, val5, val6, val7);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return FeatureProjection.__wrap(ret[0]);
+}
+
+/**
+ * `rankFeatures(data, columns, coordinates)` ranks the table's columns by how
+ * well each tracks the two coordinate axes, best first.
+ * @param {Float64Array | number[]} data
+ * @param {number} columns
+ * @param {Float64Array | number[]} coordinates
+ * @returns {Uint32Array}
+ */
+export function rankFeatures(data, columns, coordinates) {
+    const val3 = +columns;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(coordinates, wasm.__wbindgen_malloc_command_export);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.rankFeatures(ptr0, len0, val3, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
+    return v4;
+}
+
+/**
  * `renderReport(evidenceJson, reviewJson)`: the self-contained HTML report.
  * @param {string} evidence_json
  * @param {string} review_json
@@ -2072,6 +2226,9 @@ function __wbg_get_imports() {
 const CppipePipelineFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_cppipepipeline_free(ptr, 1));
+const FeatureProjectionFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_featureprojection_free(ptr, 1));
 const ObjectCropTableFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_objectcroptable_free(ptr, 1));

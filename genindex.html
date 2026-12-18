@@ -159,6 +159,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="single-cell-report.html">
+    Single-cell report
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="project-docs.html">
     Project documentation
   </a>
@@ -281,6 +288,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="apr.html">
     Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="single-cell-report.html">
+    Single-cell report
   </a>
 </li>
 
@@ -440,13 +454,15 @@
         <li><a href="python-api.html#src.cp_anywhere.cppipe.RadialBinGroup.bin_count">(src.cp_anywhere.cppipe.RadialBinGroup attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.SaveImagesStep.bit_depth">bit_depth (src.cp_anywhere.cppipe.SaveImagesStep attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.IlluminationCalculateStep.block_size">block_size (src.cp_anywhere.cppipe.IlluminationCalculateStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.QualityGroup.blur_scales">blur_scales (src.cp_anywhere.cppipe.QualityGroup attribute)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.build_single_cell_report">build_single_cell_report() (in module src.cp_anywhere.single_cell_report)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -567,6 +583,8 @@
       <li><a href="python-api.html#src.cp_anywhere.cppipe.MeasurementStep.family">family (src.cp_anywhere.cppipe.MeasurementStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.ColocalizationStep.fast_costes">fast_costes (src.cp_anywhere.cppipe.ColocalizationStep attribute)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.projection.FeatureProjection">FeatureProjection (class in src.cp_anywhere.projection)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.api.MeasurementResult.features">features (src.cp_anywhere.api.MeasurementResult attribute)</a>
 </li>
@@ -790,10 +808,10 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.QualityThresholdGroup.middle_to_foreground">middle_to_foreground (src.cp_anywhere.cppipe.QualityThresholdGroup attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.segment.SizeResolution.min_diameter">min_diameter (src.cp_anywhere.segment.SizeResolution attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.FlagCriterion.minimum">minimum (src.cp_anywhere.cppipe.FlagCriterion attribute)</a>
 </li>
       <li>
@@ -818,9 +836,13 @@
 </li>
         <li><a href="python-api.html#module-src.cp_anywhere.preview">src.cp_anywhere.preview</a>
 </li>
+        <li><a href="python-api.html#module-src.cp_anywhere.projection">src.cp_anywhere.projection</a>
+</li>
         <li><a href="python-api.html#module-src.cp_anywhere.quality">src.cp_anywhere.quality</a>
 </li>
         <li><a href="python-api.html#module-src.cp_anywhere.segment">src.cp_anywhere.segment</a>
+</li>
+        <li><a href="python-api.html#module-src.cp_anywhere.single_cell_report">src.cp_anywhere.single_cell_report</a>
 </li>
         <li><a href="python-api.html#module-src.cp_anywhere.volumetric">src.cp_anywhere.volumetric</a>
 </li>
@@ -933,10 +955,10 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.ome.ImageMetadata.pixel_sizes_um">pixel_sizes_um (src.cp_anywhere.ome.ImageMetadata attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.SizeEvidence.pooled_diameter_px">pooled_diameter_px (src.cp_anywhere.autosegment.SizeEvidence attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.PipelineModuleCheck.position">position (src.cp_anywhere.cppipe.PipelineModuleCheck attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.segment.SegmentationResult.pre_declump_foreground_fraction">pre_declump_foreground_fraction (src.cp_anywhere.segment.SegmentationResult attribute)</a>
@@ -953,6 +975,8 @@
         <li><a href="python-api.html#src.cp_anywhere.cppipe.TertiaryObjectsStep.primary_object">(src.cp_anywhere.cppipe.TertiaryObjectsStep attribute)</a>
 </li>
       </ul></li>
+      <li><a href="python-api.html#src.cp_anywhere.projection.project_features">project_features() (in module src.cp_anywhere.projection)</a>
+</li>
   </ul></td>
 </tr></table>
 
@@ -979,6 +1003,8 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.RadialBinGroup">RadialBinGroup (class in src.cp_anywhere.cppipe)</a>
 </li>
+      <li><a href="python-api.html#src.cp_anywhere.projection.rank_features">rank_features() (in module src.cp_anywhere.projection)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.ome.read_ome_zarr_metadata">read_ome_zarr_metadata() (in module src.cp_anywhere.ome)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.api.read_parquet_feature_names">read_parquet_feature_names() (in module src.cp_anywhere.api)</a>
@@ -1001,12 +1027,18 @@
         <li><a href="python-api.html#src.cp_anywhere.autosegment.CellComparison.report">(src.cp_anywhere.autosegment.CellComparison method)</a>
 </li>
       </ul></li>
+      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportBuild">ReportBuild (class in src.cp_anywhere.single_cell_report)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportField">ReportField (class in src.cp_anywhere.single_cell_report)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportOptions">ReportOptions (class in src.cp_anywhere.single_cell_report)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.IlluminationCalculateStep.rescale_option">rescale_option (src.cp_anywhere.cppipe.IlluminationCalculateStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.SaveImagesStep.resolve_filename">resolve_filename() (src.cp_anywhere.cppipe.SaveImagesStep method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.quality.QualityGateResult.review">review (src.cp_anywhere.quality.QualityGateResult property)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.ReviewState">ReviewState (class in src.cp_anywhere.autosegment)</a>
@@ -1123,12 +1155,12 @@
         <li><a href="python-api.html#src.cp_anywhere.segment.SegmentationResult.small_removed_labels">(src.cp_anywhere.segment.SegmentationResult attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.segment.SizeResolution.smoothing_filter_size">smoothing_filter_size (src.cp_anywhere.segment.SizeResolution attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.IlluminationCalculateStep.smoothing_method">smoothing_method (src.cp_anywhere.cppipe.IlluminationCalculateStep attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.SizeEvidence.source">source (src.cp_anywhere.autosegment.SizeEvidence attribute)</a>
 
       <ul>
@@ -1205,6 +1237,13 @@
 </li>
       </ul></li>
       <li>
+    src.cp_anywhere.projection
+
+      <ul>
+        <li><a href="python-api.html#module-src.cp_anywhere.projection">module</a>
+</li>
+      </ul></li>
+      <li>
     src.cp_anywhere.quality
 
       <ul>
@@ -1216,6 +1255,13 @@
 
       <ul>
         <li><a href="python-api.html#module-src.cp_anywhere.segment">module</a>
+</li>
+      </ul></li>
+      <li>
+    src.cp_anywhere.single_cell_report
+
+      <ul>
+        <li><a href="python-api.html#module-src.cp_anywhere.single_cell_report">module</a>
 </li>
       </ul></li>
       <li>

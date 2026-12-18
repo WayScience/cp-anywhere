@@ -161,6 +161,13 @@
 
 
 <li class="nav-item ">
+  <a class="nav-link nav-internal" href="single-cell-report.html">
+    Single-cell report
+  </a>
+</li>
+
+
+<li class="nav-item ">
   <a class="nav-link nav-internal" href="project-docs.html">
     Project documentation
   </a>
@@ -283,6 +290,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="apr.html">
     Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="single-cell-report.html">
+    Single-cell report
   </a>
 </li>
 
@@ -474,6 +488,16 @@ extension with <code class="docutils literal notranslate"><span class="pre">matu
 checkout; the pinned graph provenance lives in
 <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/sammed3d/NOTICE.md</span></code>.</p>
 </section>
+<section id="single-cell-report">
+<h3>Single-cell report<a class="headerlink" href="#single-cell-report" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">build_single_cell_report</span></code> turns measurements, images and labels into a static
+folder you open in a browser or publish on GitHub Pages: a plot of every
+object with hover previews, channel mixing, outlines and the settings used.
+The plot is a UMAP by default. Its projection runs in Rust code that Python,
+Rust and WebAssembly share (<code class="docutils literal notranslate"><span class="pre">project_features</span></code>); the report builder itself is
+Python only.
+See the <a class="reference external" href="https://wayscience.github.io/cp-anywhere/single-cell-report.html">single-cell report guide</a>.</p>
+</section>
 <section id="adaptive-particle-storage">
 <h3>Adaptive particle storage<a class="headerlink" href="#adaptive-particle-storage" title="Link to this heading">#</a></h3>
 <p>Use <code class="docutils literal notranslate"><span class="pre">encode_apr</span></code> and <code class="docutils literal notranslate"><span class="pre">decode_apr</span></code> for optional adaptive storage of <code class="docutils literal notranslate"><span class="pre">uint16</span></code>
@@ -661,6 +685,19 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.segment.object_shape_summary"><code class="docutils literal notranslate"><span class="pre">object_shape_summary()</span></code></a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#module-src.cp_anywhere.projection">cp_anywhere.projection</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.projection.FeatureProjection"><code class="docutils literal notranslate"><span class="pre">FeatureProjection</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.projection.project_features"><code class="docutils literal notranslate"><span class="pre">project_features()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.projection.rank_features"><code class="docutils literal notranslate"><span class="pre">rank_features()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="python-api.html#module-src.cp_anywhere.single_cell_report">cp_anywhere.single_cell_report</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.single_cell_report.ReportBuild"><code class="docutils literal notranslate"><span class="pre">ReportBuild</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.single_cell_report.ReportField"><code class="docutils literal notranslate"><span class="pre">ReportField</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.single_cell_report.ReportOptions"><code class="docutils literal notranslate"><span class="pre">ReportOptions</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.single_cell_report.build_single_cell_report"><code class="docutils literal notranslate"><span class="pre">build_single_cell_report()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="python-api.html#ome-metadata">OME metadata</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.ImageMetadata"><code class="docutils literal notranslate"><span class="pre">ImageMetadata</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="python-api.html#src.cp_anywhere.ome.from_ome_xml"><code class="docutils literal notranslate"><span class="pre">from_ome_xml()</span></code></a></li>
@@ -766,6 +803,22 @@ library uses <code class="docutils literal notranslate"><span class="pre">cp_any
 <li class="toctree-l2"><a class="reference internal" href="apr.html#store-cpa-apr-in-a-warehouse">Store CPA-APR in a warehouse</a></li>
 <li class="toctree-l2"><a class="reference internal" href="apr.html#storage-trade-offs-on-one-real-stack">Storage trade-offs on one real stack</a></li>
 <li class="toctree-l2"><a class="reference internal" href="apr.html#cpa-apr-v1-byte-layout">CPA-APR v1 byte layout</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="single-cell-report.html">Single-cell report</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#build-one">Build one</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="single-cell-report.html#from-files-on-disk">From files on disk</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#what-the-page-shows">What the page shows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#choose-what-is-shown">Choose what is shown</a></li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#projection">Projection</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="single-cell-report.html#from-rust-and-webassembly">From Rust and WebAssembly</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#what-is-written">What is written</a></li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#publish-on-github-pages">Publish on GitHub Pages</a></li>
+<li class="toctree-l2"><a class="reference internal" href="single-cell-report.html#relationship-to-the-warehouse">Relationship to the warehouse</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="project-docs.html">Project documentation</a></li>

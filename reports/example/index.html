@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>cp-anywhere example report (synthetic data)</title>
+<style>:root{--bg:#0e1117;--panel:#151a23;--line:#2a3140;--text:#e7eaf0;--muted:#a3adbf;--accent:#7cb7ff;--focus:#ffd166;color-scheme:dark}
+*{box-sizing:border-box}
+html{font-size:16px}
+body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.skip-link{position:absolute;left:-999px;top:0;background:var(--panel);padding:.5rem 1rem;z-index:10}
+.skip-link:focus{left:0}
+.container{max-width:1240px;margin:0 auto;padding:0 24px}
+.page-header{padding:40px 0 0}
+.eyebrow{margin:0 0 .25rem;color:var(--muted);font-size:.875rem;letter-spacing:.04em;text-transform:uppercase}
+h1{margin:0 0 1rem;font-size:2rem;font-weight:650;line-height:1.2}
+h1 a{color:var(--text);text-decoration:none}
+h1 a:hover{color:var(--accent)}
+h2{margin:0;font-size:1.25rem}
+h3{margin:0;font-size:1rem}
+.lede{margin:0;max-width:62rem;color:var(--muted);font-size:1.0625rem}
+main{display:grid;gap:56px;padding:32px 0 56px}
+.banner{margin:0;padding:12px 16px;border:1px solid var(--line);border-radius:6px}
+.banner.error{border-color:#ff6b6b;color:#ffb3b3}
+.controls{display:flex;flex-wrap:wrap;gap:28px 40px;align-items:flex-end}
+fieldset{margin:0;padding:0;border:0}
+legend{padding:0;margin-bottom:.5rem;font-weight:600}
+.channel-controls{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.channel-controls legend{width:100%}
+.channel-toggles{display:flex;flex-wrap:wrap;gap:8px 20px}
+.channel-toggle{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #ffffff55}
+.outline-swatch{background:transparent;border:2px solid #ffc400}
+.microcopy{margin:0;color:var(--muted);font-size:.875rem}
+.channel-controls .microcopy{flex-basis:100%}
+.toolbar{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end}
+label{display:grid;gap:4px;font-size:.875rem;color:var(--muted)}
+select,button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-height:40px}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+button:hover:not(:disabled){border-color:var(--accent)}
+.zoom-controls{display:flex;gap:8px;align-items:center}
+output{min-width:4ch;color:var(--muted);font-size:.875rem}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:28px;align-items:start}
+.plot-panel,.inspector{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px}
+.plot-heading,.inspector-heading,.legend-heading{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.plot-heading p{margin:0;color:var(--muted);font-size:.875rem}
+.plot-wrap{position:relative;height:clamp(380px,62vh,640px);border:1px solid var(--line);border-radius:6px;background:#0b0e14;margin-bottom:12px}
+#plot{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.legend-heading{margin-top:20px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px}
+.legend-item{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;font:inherit;text-align:left;color:inherit;cursor:pointer;user-select:none;min-height:32px}
+.legend-item.off{opacity:.35}
+.legend-dot{width:12px;height:12px;border-radius:50%;flex:none}
+.legend-continuous{width:min(360px,100%)}
+.legend-ramp{height:12px;width:100%;border-radius:6px;border:1px solid var(--line)}
+.legend-scale{display:flex;justify-content:space-between;gap:16px;margin-top:4px;color:var(--muted);font-size:.875rem}
+.badge{padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.8125rem}
+.badge.pinned{border-color:var(--accent);color:var(--accent)}
+.inspector{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.cell-navigation{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.cell-id{margin:0 0 12px;font-weight:600;overflow-wrap:anywhere}
+.crop-canvas{display:block;width:224px;height:224px;max-width:100%;background:#000;border:1px solid var(--line);image-rendering:pixelated}
+.channel-crops{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.channel-crops figure{margin:0;font-size:.8125rem;color:var(--muted)}
+.channel-crops img{display:block;width:84px;height:84px;background:#000;border:1px solid var(--line);image-rendering:pixelated}
+.metadata{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0;font-size:.875rem}
+.metadata dt{color:var(--muted)}
+.metadata dd{margin:0;overflow-wrap:anywhere}
+.feature-title{margin:16px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:.875rem}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.feature-table td:first-child{overflow-wrap:anywhere}
+.rank-bar{display:inline-block;height:6px;background:var(--accent);border-radius:3px;vertical-align:middle;margin-right:6px}
+.block{max-width:62rem}
+.block h2{margin-bottom:8px}
+.block .microcopy{margin-bottom:12px}
+.provenance{display:grid;grid-template-columns:minmax(10rem,max-content) 1fr;gap:6px 24px;margin:0 0 12px;font-size:.9375rem}
+.provenance dt{color:var(--muted)}
+.provenance dd{margin:0;overflow-wrap:anywhere}
+.page-footer{padding:24px 0 40px;border-top:1px solid var(--line);color:var(--muted);font-size:.875rem}
+.hover-preview{position:fixed;z-index:20;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;box-shadow:0 8px 24px #0009}
+.hover-preview[hidden]{display:none}
+.hover-preview-title{margin:0 0 6px;font-size:.8125rem;max-width:160px;overflow-wrap:anywhere}
+.hover-preview .crop-canvas{width:160px;height:160px}
+@media (max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.inspector{position:static;max-height:none}}
+@media (max-width:520px){.container{padding:0 16px}h1{font-size:1.5rem}.provenance{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="skip-link" href="#plot">Skip to the plot</a>
+<div class="container">
+  <header class="page-header">
+    <p class="eyebrow">cp-anywhere / single-cell report</p>
+    <h1><a id="title-link" href="#" target="_blank" rel="noopener noreferrer"><span id="title-text"></span> <span aria-hidden="true">↗</span></a></h1>
+    <p id="lede" class="lede">Loading…</p>
+  </header>
+  <main>
+    <div id="error-banner" class="banner error" role="alert" hidden></div>
+    <section class="controls" aria-label="Display controls">
+      <fieldset class="channel-controls" aria-describedby="channel-help">
+        <legend>Channels</legend>
+        <div id="channel-toggles" class="channel-toggles"></div>
+        <label id="outline-row" class="channel-toggle" hidden><input type="checkbox" id="outline-toggle" checked><span class="swatch outline-swatch" aria-hidden="true"></span>Object outline</label>
+        <p id="channel-help" class="microcopy">Selected channels are mixed in the browser, one color each. All crops share one intensity range per channel.</p>
+      </fieldset>
+      <div class="toolbar">
+        <label>Color by<select id="color-select"></select></label>
+        <div class="zoom-controls" role="group" aria-label="Plot view">
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <output id="zoom-label" aria-label="Zoom level">100%</output>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="reset-view" type="button">Reset view</button>
+        </div>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="plot-panel" aria-label="Object projection">
+        <div class="plot-heading"><h2 id="plot-title">Projection</h2><p id="plot-count" role="status" aria-live="polite"></p></div>
+        <div id="plot-wrap" class="plot-wrap">
+          <canvas id="plot" tabindex="0" role="img" aria-label="Scatter plot of objects. Hover to preview an object; click or tap to pin it. Use the left and right arrow keys to move between objects, plus and minus to zoom." aria-describedby="plot-help"></canvas>
+        </div>
+        <p id="plot-help" class="microcopy">Hover to preview · click or tap to pin · drag to pan · ctrl/⌘ + scroll or the buttons to zoom · ← / → to move between objects · Esc to unpin</p>
+        <p id="projection-note" class="microcopy"></p>
+        <div class="legend-heading"><h3 id="legend-title">Legend</h3><span id="legend-hint" class="microcopy"></span></div>
+        <div id="legend" class="legend" aria-labelledby="legend-title"></div>
+      </section>
+      <aside id="inspector" class="inspector" aria-labelledby="inspector-title">
+        <div class="inspector-heading"><h2 id="inspector-title">Object inspector</h2><span id="pin-status" class="badge">Unpinned</span></div>
+        <p id="inspector-hint" class="microcopy">Hover a point to preview its crop. Click it to keep it here.</p>
+        <div class="cell-navigation" role="group" aria-label="Object navigation">
+          <button id="previous-cell" type="button">← Previous</button>
+          <button id="next-cell" type="button">Next →</button>
+          <button id="unpin-cell" type="button" disabled>Unpin</button>
+        </div>
+        <p id="cell-id" class="cell-id">No object selected</p>
+        <canvas id="crop-canvas" class="crop-canvas" aria-label="Mixed channel crop of the selected object"></canvas>
+        <div id="channel-crops" class="channel-crops"></div>
+        <dl id="cell-metadata" class="metadata"></dl>
+        <h3 id="feature-title" class="feature-title">Features</h3>
+        <table id="feature-table" class="feature-table"><thead><tr><th scope="col">Feature</th><th scope="col">Value</th><th scope="col">Rank</th></tr></thead><tbody></tbody></table>
+      </aside>
+    </div>
+    <section class="block" aria-labelledby="measurements-title">
+      <h2 id="measurements-title">What was measured</h2>
+      <p id="measurements-intro" class="microcopy"></p>
+      <table id="measurements-table" class="data-table"><thead><tr><th scope="col">Object set</th><th scope="col">Measurement family</th><th scope="col">Features</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section class="block" aria-labelledby="provenance-title">
+      <h2 id="provenance-title">How this page was made</h2>
+      <p id="provenance-intro" class="microcopy"></p>
+      <dl id="provenance" class="provenance"></dl>
+      <p class="microcopy">The displayed objects with every measured feature are in <a href="data/cells.parquet" download>data/cells.parquet</a>; each image file's path, size and SHA-256 are in <a href="data/image_assets.parquet" download>data/image_assets.parquet</a>. <a href="manifest.json">manifest.json</a> lists the settings and file hashes.</p>
+    </section>
+  </main>
+  <footer class="page-footer" id="footer"></footer>
+</div>
+<div id="hover-preview" class="hover-preview" role="tooltip" hidden>
+  <p id="hover-preview-title" class="hover-preview-title"></p>
+  <canvas id="hover-canvas" class="crop-canvas"></canvas>
+</div>
+<noscript><p class="banner error">JavaScript is required to draw this report. No network connection is needed once the report folder is downloaded.</p></noscript>
+<script type="application/json" id="report-data">{"schema_version":1,"title":"cp-anywhere example report (synthetic data)","repository_url":"https://github.com/WayScience/cp-anywhere","sources":[{"label":"cp-anywhere","url":"https://github.com/WayScience/cp-anywhere"},{"label":"CellProfiler 4","url":"https://doi.org/10.1186/s12859-021-04344-9"},{"label":"UMAP","url":"https://arxiv.org/abs/1802.03426"}],"scope":"Nuclei","crop_size":64,"outlines":true,"channels":[{"name":"DNA","dir":"00_DNA","color":"#4f9dff","low":231.0,"high":9968.924999999988},{"name":"Actin","dir":"01_Actin","color":"#46d17b","low":143.0,"high":3765.9249999999884}],"projection":{"method":"umap","label":"UMAP of standardized features","axes":["UMAP 1","UMAP 2"],"explained_variance":null,"parameters":{"implementation":"cp-anywhere shared Rust kernel","features_used":90,"missing_values":"column median","n_neighbors":15,"min_dist":0.1,"n_epochs":500,"random_state":0,"curve_a":1.576944,"curve_b":0.895061,"neighbors":"exact","initialization":"PCA"}},"points":{"cell_id":["plate1_A01:Nuclei:1","plate1_A01:Nuclei:2","plate1_A01:Nuclei:3","plate1_A01:Nuclei:4","plate1_A01:Nuclei:5","plate1_A01:Nuclei:6","plate1_A01:Nuclei:7","plate1_A01:Nuclei:8","plate1_A01:Nuclei:9","plate1_A01:Nuclei:10","plate1_A01:Nuclei:11","plate1_A01:Nuclei:12","plate1_A01:Nuclei:13","plate1_A01:Nuclei:14","plate1_A01:Nuclei:15","plate1_A01:Nuclei:16","plate1_A02:Nuclei:1","plate1_A02:Nuclei:2","plate1_A02:Nuclei:3","plate1_A02:Nuclei:4","plate1_A02:Nuclei:5","plate1_A02:Nuclei:6","plate1_A02:Nuclei:7","plate1_A02:Nuclei:8","plate1_A02:Nuclei:9","plate1_A02:Nuclei:10","plate1_A02:Nuclei:11","plate1_A02:Nuclei:12","plate1_A02:Nuclei:13","plate1_A02:Nuclei:14","plate1_A02:Nuclei:15","plate1_A02:Nuclei:16","plate1_A03:Nuclei:1","plate1_A03:Nuclei:2","plate1_A03:Nuclei:3","plate1_A03:Nuclei:4","plate1_A03:Nuclei:5","plate1_A03:Nuclei:6","plate1_A03:Nuclei:7","plate1_A03:Nuclei:8","plate1_A03:Nuclei:9","plate1_A03:Nuclei:10","plate1_A03:Nuclei:11","plate1_A03:Nuclei:12","plate1_A03:Nuclei:13","plate1_A03:Nuclei:14","plate1_A03:Nuclei:15","plate1_A03:Nuclei:16","plate1_B01:Nuclei:1","plate1_B01:Nuclei:2","plate1_B01:Nuclei:3","plate1_B01:Nuclei:4","plate1_B01:Nuclei:5","plate1_B01:Nuclei:6","plate1_B01:Nuclei:7","plate1_B01:Nuclei:8","plate1_B01:Nuclei:9","plate1_B01:Nuclei:10","plate1_B01:Nuclei:11","plate1_B01:Nuclei:12","plate1_B01:Nuclei:13","plate1_B01:Nuclei:14","plate1_B01:Nuclei:15","plate1_B01:Nuclei:16","plate1_B02:Nuclei:1","plate1_B02:Nuclei:2","plate1_B02:Nuclei:3","plate1_B02:Nuclei:4","plate1_B02:Nuclei:5","plate1_B02:Nuclei:6","plate1_B02:Nuclei:7","plate1_B02:Nuclei:8","plate1_B02:Nuclei:9","plate1_B02:Nuclei:10","plate1_B02:Nuclei:11","plate1_B02:Nuclei:12","plate1_B02:Nuclei:13","plate1_B02:Nuclei:14","plate1_B02:Nuclei:15","plate1_B02:Nuclei:16","plate1_B03:Nuclei:1","plate1_B03:Nuclei:2","plate1_B03:Nuclei:3","plate1_B03:Nuclei:4","plate1_B03:Nuclei:5","plate1_B03:Nuclei:6","plate1_B03:Nuclei:7","plate1_B03:Nuclei:8","plate1_B03:Nuclei:9","plate1_B03:Nuclei:10","plate1_B03:Nuclei:11","plate1_B03:Nuclei:12","plate1_B03:Nuclei:13","plate1_B03:Nuclei:14","plate1_B03:Nuclei:15","plate1_B03:Nuclei:16"],"stem":["plate1_A01-6830d182_Nuclei_000001","plate1_A01-6830d182_Nuclei_000002","plate1_A01-6830d182_Nuclei_000003","plate1_A01-6830d182_Nuclei_000004","plate1_A01-6830d182_Nuclei_000005","plate1_A01-6830d182_Nuclei_000006","plate1_A01-6830d182_Nuclei_000007","plate1_A01-6830d182_Nuclei_000008","plate1_A01-6830d182_Nuclei_000009","plate1_A01-6830d182_Nuclei_000010","plate1_A01-6830d182_Nuclei_000011","plate1_A01-6830d182_Nuclei_000012","plate1_A01-6830d182_Nuclei_000013","plate1_A01-6830d182_Nuclei_000014","plate1_A01-6830d182_Nuclei_000015","plate1_A01-6830d182_Nuclei_000016","plate1_A02-4ac5b9be_Nuclei_000001","plate1_A02-4ac5b9be_Nuclei_000002","plate1_A02-4ac5b9be_Nuclei_000003","plate1_A02-4ac5b9be_Nuclei_000004","plate1_A02-4ac5b9be_Nuclei_000005","plate1_A02-4ac5b9be_Nuclei_000006","plate1_A02-4ac5b9be_Nuclei_000007","plate1_A02-4ac5b9be_Nuclei_000008","plate1_A02-4ac5b9be_Nuclei_000009","plate1_A02-4ac5b9be_Nuclei_000010","plate1_A02-4ac5b9be_Nuclei_000011","plate1_A02-4ac5b9be_Nuclei_000012","plate1_A02-4ac5b9be_Nuclei_000013","plate1_A02-4ac5b9be_Nuclei_000014","plate1_A02-4ac5b9be_Nuclei_000015","plate1_A02-4ac5b9be_Nuclei_000016","plate1_A03-53cfd03c_Nuclei_000001","plate1_A03-53cfd03c_Nuclei_000002","plate1_A03-53cfd03c_Nuclei_000003","plate1_A03-53cfd03c_Nuclei_000004","plate1_A03-53cfd03c_Nuclei_000005","plate1_A03-53cfd03c_Nuclei_000006","plate1_A03-53cfd03c_Nuclei_000007","plate1_A03-53cfd03c_Nuclei_000008","plate1_A03-53cfd03c_Nuclei_000009","plate1_A03-53cfd03c_Nuclei_000010","plate1_A03-53cfd03c_Nuclei_000011","plate1_A03-53cfd03c_Nuclei_000012","plate1_A03-53cfd03c_Nuclei_000013","plate1_A03-53cfd03c_Nuclei_000014","plate1_A03-53cfd03c_Nuclei_000015","plate1_A03-53cfd03c_Nuclei_000016","plate1_B01-c88d4678_Nuclei_000001","plate1_B01-c88d4678_Nuclei_000002","plate1_B01-c88d4678_Nuclei_000003","plate1_B01-c88d4678_Nuclei_000004","plate1_B01-c88d4678_Nuclei_000005","plate1_B01-c88d4678_Nuclei_000006","plate1_B01-c88d4678_Nuclei_000007","plate1_B01-c88d4678_Nuclei_000008","plate1_B01-c88d4678_Nuclei_000009","plate1_B01-c88d4678_Nuclei_000010","plate1_B01-c88d4678_Nuclei_000011","plate1_B01-c88d4678_Nuclei_000012","plate1_B01-c88d4678_Nuclei_000013","plate1_B01-c88d4678_Nuclei_000014","plate1_B01-c88d4678_Nuclei_000015","plate1_B01-c88d4678_Nuclei_000016","plate1_B02-ab63cc19_Nuclei_000001","plate1_B02-ab63cc19_Nuclei_000002","plate1_B02-ab63cc19_Nuclei_000003","plate1_B02-ab63cc19_Nuclei_000004","plate1_B02-ab63cc19_Nuclei_000005","plate1_B02-ab63cc19_Nuclei_000006","plate1_B02-ab63cc19_Nuclei_000007","plate1_B02-ab63cc19_Nuclei_000008","plate1_B02-ab63cc19_Nuclei_000009","plate1_B02-ab63cc19_Nuclei_000010","plate1_B02-ab63cc19_Nuclei_000011","plate1_B02-ab63cc19_Nuclei_000012","plate1_B02-ab63cc19_Nuclei_000013","plate1_B02-ab63cc19_Nuclei_000014","plate1_B02-ab63cc19_Nuclei_000015","plate1_B02-ab63cc19_Nuclei_000016","plate1_B03-2564707b_Nuclei_000001","plate1_B03-2564707b_Nuclei_000002","plate1_B03-2564707b_Nuclei_000003","plate1_B03-2564707b_Nuclei_000004","plate1_B03-2564707b_Nuclei_000005","plate1_B03-2564707b_Nuclei_000006","plate1_B03-2564707b_Nuclei_000007","plate1_B03-2564707b_Nuclei_000008","plate1_B03-2564707b_Nuclei_000009","plate1_B03-2564707b_Nuclei_000010","plate1_B03-2564707b_Nuclei_000011","plate1_B03-2564707b_Nuclei_000012","plate1_B03-2564707b_Nuclei_000013","plate1_B03-2564707b_Nuclei_000014","plate1_B03-2564707b_Nuclei_000015","plate1_B03-2564707b_Nuclei_000016"],"image_id":["plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A01","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A02","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_A03","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B01","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B02","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03","plate1_B03"],"object_id":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"x":[3.873707,3.432142,3.864861,2.734304,2.451351,3.746951,4.95406,3.521872,2.914725,6.870779,2.807264,3.188504,3.757574,3.819061,4.715662,4.318582,3.986057,4.209227,3.020845,3.624871,2.728029,2.528331,3.046647,3.408352,2.769541,3.504842,4.297557,3.50722,3.393494,3.713635,4.210078,4.157401,2.443509,3.719135,3.480487,3.223996,2.560794,2.683684,3.107525,3.536669,3.340377,2.576463,3.972333,4.534827,3.898827,5.036326,3.488483,4.624443,5.107264,6.436421,4.701721,6.292042,6.787329,7.160663,5.697421,6.543248,6.965061,7.460554,6.692857,7.142005,6.74888,7.523807,7.25263,7.759241,6.752481,6.202328,5.779759,6.713818,6.163533,6.048438,6.934778,6.581145,7.221514,7.271636,7.476434,7.672025,4.73467,7.484006,6.921925,7.737688,5.802118,5.865372,6.199214,6.497914,6.478637,7.019217,7.066985,7.402454,6.276625,6.79767,7.142732,6.932511,7.362689,5.345644,7.026047,7.823829],"y":[-1.517008,0.222899,-1.977542,-1.413802,-0.916952,-0.932096,-0.05491,-2.25377,0.129162,-3.250301,0.506284,-1.735713,-0.934108,-0.470903,0.062999,-0.34643,-1.760674,-0.897473,-0.664777,-2.202595,-0.244945,-0.225221,-1.666621,0.560655,0.166378,-0.536395,-0.032111,-1.328975,-0.509782,-0.041097,-0.581215,0.559887,-0.495115,-1.751441,-2.067755,-2.257908,-1.043928,0.333846,-1.01305,-1.683266,-0.672783,0.538302,0.424359,0.294322,-1.083375,-0.380606,0.711042,0.50666,-2.12034,-1.944222,-1.930171,-2.584762,-0.499241,-1.402652,-1.320769,-2.411721,-0.416468,-2.256987,-2.877706,-3.075545,-1.208351,-1.484421,-2.92771,-2.470422,-0.486424,-1.830383,-0.918694,-3.40724,-1.673643,-2.225654,-0.291641,-3.540932,-1.927155,-1.128003,-2.333856,-1.295144,-1.202198,-3.058704,-2.525633,-1.589758,-2.566746,-2.474482,-2.975696,-3.210475,-1.74897,-1.48251,-2.073279,-3.063226,-1.505693,-1.485222,-3.562817,-3.682605,-3.399126,-0.459737,-0.352158,-1.345211]},"meta_columns":[{"name":"image_id","values":["plate1_A01","plate1_A02","plate1_A03","plate1_B01","plate1_B02","plate1_B03"],"codes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],"colorable":true},{"name":"plate","values":["plate1"],"codes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"colorable":false},{"name":"treatment","values":["control","treated"],"codes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],"colorable":true},{"name":"well","values":["A01","A02","A03","B01","B02","B03"],"codes":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],"colorable":true}],"features":[{"name":"Intensity_IntegratedIntensityEdge_DNA","values":[236574.0,217685.0,288190.0,231640.0,168967.0,252575.0,281072.0,210236.0,191754.0,348156.0,196050.0,279663.0,185947.0,232471.0,267582.0,195552.0,243824.0,235821.0,186259.0,221053.0,214140.0,165303.0,230663.0,166458.0,186695.0,241698.0,237758.0,236864.0,232655.0,190294.0,193522.0,244497.0,161492.0,215795.0,213234.0,154587.0,252854.0,251812.0,237338.0,221618.0,267026.0,211037.0,242948.0,218997.0,233029.0,287036.0,177877.0,235477.0,384723.0,510423.0,367087.0,381604.0,421408.0,439280.0,428220.0,444018.0,470805.0,411884.0,481964.0,523640.0,411388.0,411428.0,552927.0,496687.0,444438.0,470709.0,368421.0,493891.0,439014.0,435167.0,453125.0,545747.0,465898.0,408759.0,476409.0,378146.0,344050.0,527330.0,430092.0,436706.0,474936.0,497227.0,462912.0,554460.0,471396.0,410807.0,403865.0,546418.0,437076.0,490229.0,496574.0,565745.0,651410.0,361672.0,388282.0,436255.0]},{"name":"Intensity_IntegratedIntensity_DNA","values":[1463030.0,1422390.0,1783500.0,1165990.0,849370.0,1417160.0,1988340.0,1074360.0,1105660.0,2934980.0,1127250.0,1834490.0,1040200.0,1307560.0,1894620.0,1038850.0,1508810.0,1259570.0,1170740.0,1344620.0,1247490.0,956712.0,1511880.0,807811.0,1080400.0,1526840.0,1490900.0,1330520.0,1456860.0,1376520.0,1027490.0,1587780.0,744025.0,1336590.0,1295110.0,618220.0,1266040.0,1454890.0,1492620.0,1369450.0,1685670.0,1222950.0,1573980.0,1550510.0,1444240.0,2037260.0,863622.0,1585500.0,2807600.0,3928100.0,2265870.0,2851510.0,3056730.0,3114420.0,2901900.0,3410160.0,3415260.0,3290300.0,4130810.0,4194780.0,3226650.0,2998220.0,4424480.0,3956950.0,3212520.0,3631950.0,2620210.0,4150920.0,3380120.0,3017480.0,3283870.0,4941720.0,3709680.0,2963080.0,3893760.0,2757430.0,2132540.0,4147780.0,3680700.0,3094550.0,4138390.0,3895600.0,3960820.0,4934690.0,3614620.0,2989120.0,3214260.0,4297440.0,3353360.0,3835820.0,4156300.0,5109830.0,5970680.0,2566050.0,2810390.0,3179790.0]},{"name":"Intensity_MaxIntensity_DNA","values":[6254.0,5698.0,7525.0,7091.0,5135.0,7131.0,6836.0,6342.0,5354.0,7051.0,5482.0,6787.0,5721.0,6556.0,6497.0,6541.0,6402.0,7997.0,5245.0,6244.0,6635.0,5022.0,5554.0,5592.0,5224.0,6835.0,5700.0,7350.0,6520.0,4607.0,6449.0,6324.0,6036.0,5693.0,6005.0,6378.0,7607.0,7045.0,6684.0,5822.0,7581.0,5939.0,6256.0,5351.0,6128.0,6972.0,6010.0,5709.0,8708.0,10953.0,9613.0,8685.0,9624.0,9990.0,10498.0,9476.0,10751.0,8817.0,9746.0,10548.0,9432.0,10088.0,11157.0,10594.0,10123.0,10188.0,9002.0,9413.0,9447.0,9898.0,10305.0,10514.0,10006.0,9920.0,9696.0,9290.0,9006.0,10672.0,8678.0,9927.0,9610.0,10649.0,9326.0,10639.0,10075.0,10080.0,8622.0,11036.0,9358.0,11212.0,9406.0,10853.0,11784.0,8807.0,8812.0,10709.0]},{"name":"Intensity_MedianIntensity_DNA","values":[5280.0,4819.0,6464.5,6041.5,4437.5,6097.5,5854.0,5462.0,4581.5,5996.0,4680.0,5801.5,4887.5,5630.5,5579.5,5632.5,5452.5,6849.5,4502.0,5325.0,5633.0,4320.5,4768.0,4811.5,4491.5,5868.0,4874.5,6229.0,5596.0,3961.5,5602.5,5391.5,5074.0,4829.0,5122.0,5507.5,6588.0,6035.0,5741.5,4959.5,6488.0,5080.0,5349.0,4570.0,5217.0,6010.5,5137.0,4897.0,7444.0,9348.0,8176.5,7385.0,8186.0,8521.0,8944.5,8122.5,9128.5,7547.0,8307.5,9029.0,8024.5,8625.5,9534.5,9050.5,8605.0,8642.5,7719.5,8023.5,8047.5,8446.0,8794.5,8964.0,8512.5,8535.5,8244.0,7944.5,7723.5,9076.0,7382.0,8474.0,8183.5,9102.5,7941.5,9071.0,8610.5,8623.5,7375.5,9406.0,7985.0,9540.0,8037.5,9246.0,10026.0,7551.5,7528.5,9184.5]},{"name":"Intensity_UpperQuartileIntensity_DNA","values":[5743.0,5246.5,7015.25,6542.25,4757.25,6589.25,6324.0,5884.0,4970.0,6513.0,5051.75,6271.25,5288.25,6095.0,6048.0,6050.5,5920.25,7338.0,4861.25,5783.5,6133.75,4685.75,5167.0,5202.5,4861.5,6351.0,5269.25,6791.5,6051.5,4261.5,6007.75,5863.25,5611.0,5241.0,5550.75,5921.75,7061.0,6533.25,6205.0,5378.75,7037.5,5517.0,5794.75,4929.5,5644.5,6502.25,5535.75,5305.25,8063.25,10131.8,8891.25,8021.25,8939.75,9272.75,9728.25,8783.75,9953.25,8172.75,9013.25,9809.0,8727.0,9339.5,10326.0,9815.5,9363.25,9374.0,8378.75,8696.0,8699.25,9176.5,9574.25,9742.0,9197.0,9217.75,8948.5,8594.0,8342.75,9864.0,8024.5,9218.75,8893.75,9847.5,8654.0,9860.75,9293.75,9322.75,7958.0,10216.5,8611.75,10416.8,8727.0,10037.8,10910.8,8187.25,8192.25,9914.0]},{"name":"Intensity_MeanIntensity_DNA","values":[5281.69,4854.57,6438.63,6041.42,4400.88,6082.23,5830.91,5453.63,4587.8,6002.0,4677.37,5787.05,4883.54,5611.82,5556.08,5615.39,5446.95,6808.48,4485.61,5314.68,5644.75,4329.01,4769.33,4779.95,4483.0,5849.96,4888.19,6246.56,5581.85,3944.17,5554.01,5419.06,5131.21,4825.25,5119.02,5470.97,6559.82,6036.89,5718.85,4943.88,6458.51,5074.49,5371.96,4546.94,5213.84,5974.35,5110.19,4878.45,7447.21,9330.41,8180.02,7406.52,8194.98,8532.65,8928.91,8100.15,9156.2,7529.28,8311.5,9021.03,8046.5,8590.89,9515.0,9054.81,8612.66,8626.97,7683.9,8028.86,8028.79,8452.34,8803.94,8936.19,8488.96,8490.21,8232.04,7900.95,7698.71,9076.11,7405.84,8478.22,8194.83,9080.64,7969.46,9054.48,8585.81,8564.81,7355.28,9403.58,7965.22,9565.63,8039.26,9240.2,10068.6,7525.07,7534.55,9111.16]},{"name":"Intensity_LowerQuartileIntensity_DNA","values":[4832.0,4473.25,5903.25,5552.75,4024.75,5625.5,5314.0,4969.0,4219.0,5478.5,4315.25,5323.25,4475.25,5190.75,5080.0,5129.5,4992.25,6217.75,4103.0,4867.0,5183.25,4001.0,4382.25,4401.25,4115.25,5336.25,4497.0,5699.5,5100.75,3624.5,5105.25,4999.25,4680.25,4414.75,4669.5,5069.5,6066.0,5533.75,5222.75,4527.5,5882.5,4634.0,4952.0,4159.75,4770.0,5457.75,4684.25,4448.25,6840.75,8514.0,7507.5,6802.5,7503.5,7832.5,8085.75,7412.5,8394.25,6904.75,7595.0,8272.25,7322.25,7835.75,8696.75,8322.25,7878.0,7843.5,7002.25,7341.5,7340.5,7761.0,8069.25,8183.75,7807.5,7766.75,7501.75,7205.5,7061.25,8339.0,6789.25,7789.0,7480.75,8331.5,7276.25,8291.5,7856.25,7835.25,6768.25,8612.5,7294.25,8707.0,7359.75,8477.0,9162.0,6880.5,6932.5,8320.5]},{"name":"Intensity_MinIntensityEdge_DNA","values":[4369.0,4055.0,5358.0,5003.0,3652.0,5012.0,4836.0,4512.0,3853.0,5005.0,3927.0,4786.0,4080.0,4637.0,4624.0,4687.0,4527.0,5640.0,3706.0,4387.0,4712.0,3627.0,3945.0,3987.0,3732.0,4831.0,4060.0,5193.0,4660.0,3265.0,4659.0,4586.0,4281.0,4013.0,4211.0,4505.0,5487.0,5052.0,4763.0,4069.0,5328.0,4210.0,4531.0,3793.0,4318.0,4973.0,4253.0,4060.0,6170.0,7776.0,6850.0,6135.0,6791.0,7035.0,7439.0,6730.0,7584.0,6261.0,6872.0,7449.0,6673.0,7142.0,7869.0,7559.0,7167.0,7165.0,6396.0,6604.0,6650.0,7003.0,7285.0,7404.0,7086.0,7101.0,6809.0,6565.0,6428.0,7482.0,6111.0,6992.0,6773.0,7492.0,6596.0,7505.0,7194.0,7150.0,6107.0,7761.0,6652.0,7934.0,6650.0,7683.0,8355.0,6288.0,6256.0,7587.0]},{"name":"Intensity_MinIntensity_DNA","values":[4369.0,4055.0,5358.0,5003.0,3652.0,5012.0,4836.0,4512.0,3853.0,5005.0,3927.0,4786.0,4080.0,4637.0,4624.0,4687.0,4527.0,5640.0,3706.0,4387.0,4712.0,3627.0,3945.0,3987.0,3732.0,4831.0,4060.0,5193.0,4660.0,3265.0,4659.0,4586.0,4281.0,4013.0,4211.0,4505.0,5487.0,5052.0,4763.0,4069.0,5328.0,4210.0,4531.0,3793.0,4318.0,4973.0,4253.0,4060.0,6170.0,7776.0,6850.0,6135.0,6791.0,7035.0,7439.0,6730.0,7584.0,6261.0,6872.0,7449.0,6673.0,7142.0,7869.0,7559.0,7167.0,7165.0,6396.0,6604.0,6650.0,7003.0,7285.0,7404.0,7086.0,7101.0,6809.0,6565.0,6428.0,7482.0,6111.0,6992.0,6773.0,7492.0,6596.0,7505.0,7194.0,7150.0,6107.0,7761.0,6652.0,7934.0,6650.0,7683.0,8355.0,6288.0,6256.0,7587.0]},{"name":"Intensity_StdIntensity_DNA","values":[520.904,467.182,635.886,584.258,423.303,592.811,563.083,507.076,431.853,593.404,430.636,564.938,479.862,553.063,540.725,534.295,537.835,667.355,428.341,510.374,557.73,407.369,460.649,472.906,430.771,577.846,454.155,632.076,525.093,374.348,523.824,505.048,501.413,480.489,488.967,528.575,613.262,570.286,552.058,488.686,633.852,492.882,496.832,437.975,521.151,582.96,510.477,475.229,718.911,924.786,798.24,719.534,815.475,836.024,901.149,792.541,909.353,741.447,817.689,896.78,805.586,854.654,941.79,877.705,839.871,872.154,765.573,787.727,795.118,831.217,867.47,900.469,817.117,817.339,826.124,787.683,766.745,899.644,719.804,833.33,804.448,894.037,779.605,903.289,831.037,840.486,709.902,932.482,774.74,946.62,768.736,918.346,993.205,735.298,734.295,903.462]},{"name":"Intensity_MeanIntensityEdge_DNA","values":[4549.5,4186.25,5542.12,5264.55,3840.16,5261.98,5019.14,4778.09,3994.88,5119.94,4084.38,4993.98,4226.07,4843.15,4778.25,4888.8,4688.92,5895.52,3880.4,4605.27,4866.82,3756.89,4118.98,4161.45,3889.48,5035.38,4245.68,5383.27,4846.98,3398.11,4838.05,4701.87,4485.89,4149.9,4442.38,4830.84,5746.68,5246.08,4944.54,4261.88,5563.04,4396.6,4672.08,3910.66,4481.33,5125.64,4446.93,4204.95,6412.05,7975.36,7059.37,6360.07,7023.47,7321.33,7646.79,6937.78,7846.75,6435.69,7087.71,7700.59,6856.47,7346.93,8131.28,7760.73,7407.3,7354.83,6578.95,6859.6,6859.59,7252.78,7552.08,7579.82,7279.66,7299.27,7006.01,6752.61,6616.35,7754.85,6324.88,7278.43,6984.35,7769.17,6807.53,7700.83,7365.56,7335.84,6310.39,8035.56,6829.31,8170.48,6896.86,7857.57,8571.18,6458.43,6471.37,7790.27]},{"name":"Intensity_MADIntensity_DNA","values":[450.5,401.5,562.5,499.0,381.5,487.0,500.0,440.5,385.0,518.5,369.5,478.0,405.5,454.5,484.0,457.0,463.0,538.5,385.5,461.5,480.0,346.5,394.5,404.5,375.0,515.5,392.5,540.0,476.5,326.5,436.5,438.5,441.0,415.0,431.0,434.0,514.0,501.0,493.0,431.5,582.5,443.0,427.5,385.5,447.0,519.5,445.5,414.5,608.5,818.0,670.5,609.5,697.5,727.0,791.0,694.0,779.5,639.0,708.5,776.5,703.5,747.0,806.0,746.5,740.5,768.5,688.5,679.5,696.5,705.0,751.0,779.0,702.5,708.5,711.0,681.5,661.5,778.0,633.0,708.5,708.5,759.5,691.0,781.0,735.5,736.0,597.0,803.0,678.5,844.5,685.0,781.5,874.0,655.0,620.5,790.0]},{"name":"Intensity_MaxIntensityEdge_DNA","values":[4722.0,4319.0,5754.0,5483.0,3984.0,5505.0,5232.0,4969.0,4106.0,5286.0,4229.0,5225.0,4444.0,5037.0,4968.0,5052.0,4906.0,6054.0,4045.0,4849.0,5071.0,3941.0,4317.0,4415.0,4051.0,5262.0,4387.0,5675.0,5057.0,3522.0,5008.0,4825.0,4684.0,4324.0,4650.0,5113.0,5987.0,5408.0,5149.0,4435.0,5791.0,4545.0,4821.0,4106.0,4676.0,5358.0,4722.0,4388.0,6638.0,8228.0,7314.0,6561.0,7277.0,7526.0,7946.0,7132.0,8121.0,6595.0,7320.0,7996.0,7102.0,7537.0,8444.0,7970.0,7639.0,7598.0,6871.0,7021.0,7091.0,7449.0,7826.0,7837.0,7474.0,7462.0,7248.0,6942.0,6849.0,8014.0,6567.0,7490.0,7153.0,8048.0,7008.0,8002.0,7598.0,7532.0,6490.0,8299.0,7040.0,8441.0,7067.0,8096.0,8752.0,6702.0,6701.0,7988.0]},{"name":"AreaShape_MedianRadius","values":[3.0,3.0,3.0,2.82843,2.82843,2.82843,3.16228,2.82843,3.0,4.0,3.0,3.16228,2.82843,2.82843,3.16228,2.82843,3.0,2.82843,2.82843,3.0,2.82843,2.82843,3.16228,2.23607,3.0,2.82843,3.0,2.82843,2.82843,3.60555,2.82843,3.0,2.23607,3.0,3.0,2.0,2.82843,3.0,2.82843,3.0,2.82843,3.0,3.0,3.16228,3.0,3.16228,2.23607,3.16228,3.60555,3.60555,3.0,3.60555,3.60555,3.60555,3.16228,3.60555,3.60555,4.0,4.0,4.0,3.60555,3.60555,4.0,4.0,3.60555,3.60555,3.16228,4.0,3.60555,3.16228,3.60555,4.12311,4.0,3.60555,4.0,3.60555,3.0,3.60555,4.0,3.60555,4.0,3.60555,4.0,4.12311,3.60555,3.60555,4.0,3.60555,3.60555,3.60555,4.0,4.12311,4.24264,3.16228,3.60555,3.60555]},{"name":"AreaShape_MeanRadius","values":[3.42532,3.58616,3.42532,2.9753,2.9753,3.20308,3.77929,2.95964,3.2869,4.47495,3.2869,3.6664,3.05304,3.20308,3.77929,2.9546,3.42532,2.9546,3.34608,3.33632,3.14499,3.14499,3.6664,2.74355,3.2869,3.34608,3.62415,3.05304,3.34608,3.87053,2.9546,3.58616,2.67754,3.42532,3.33632,2.36751,2.9753,3.2869,3.34608,3.42532,3.34608,3.2869,3.58616,3.77929,3.42532,3.77929,2.74355,3.66962,3.98021,4.17514,3.42532,3.97791,3.9975,3.90992,3.66962,4.17514,3.9975,4.2972,4.50911,4.29493,4.06699,3.87053,4.29493,4.2972,3.9975,4.17514,3.77929,4.60343,4.17514,3.87074,3.9975,4.71049,4.2972,3.87053,4.33888,3.87053,3.42532,4.2678,4.50911,3.90992,4.58192,4.21156,4.50911,4.67161,4.17514,3.87053,4.2972,4.2678,4.17514,4.06699,4.60343,4.71049,4.91169,3.77929,3.9975,3.87053]},{"name":"AreaShape_MaxFeretDiameter","values":[18.4391,18.9737,18.4391,15.6205,15.6205,17.088,20.5913,16.0,17.2047,24.7386,17.2047,20.0,16.1245,17.088,20.5913,15.2315,18.4391,15.2315,18.1108,18.0,16.4924,16.4924,20.0,14.4222,17.2047,18.1108,19.799,16.1245,18.1108,20.8806,15.2315,18.9737,13.4164,18.4391,18.0,12.0,15.6205,17.2047,18.1108,18.4391,18.1108,17.2047,18.9737,20.5913,18.4391,20.5913,14.4222,20.0998,22.0,22.8035,18.4391,22.0907,21.6333,21.5407,20.0998,22.8035,21.6333,23.4094,25.0599,24.1661,22.3607,20.8806,24.1661,23.4094,21.6333,22.8035,20.5913,25.6125,22.8035,21.2603,21.6333,26.3059,23.4094,20.8806,24.3311,20.8806,18.4391,24.0832,25.0599,21.5407,25.2982,23.3238,25.0599,26.0768,22.8035,20.8806,23.4094,24.0832,22.8035,22.3607,25.6125,26.3059,27.2029,20.5913,21.6333,20.8806]},{"name":"AreaShape_EquivalentDiameter","values":[18.78,19.3147,18.78,15.6759,15.6759,17.224,20.8369,15.8376,17.5172,24.9522,17.5172,20.0902,16.4682,17.224,20.8369,15.3476,18.78,15.3476,18.2295,17.948,16.7746,16.7746,20.0902,14.6689,17.5172,18.2295,19.7063,16.4682,18.2295,21.0799,15.3476,19.3147,13.5875,18.78,17.948,11.9948,15.6759,17.5172,18.2295,18.78,18.2295,17.5172,19.3147,20.8369,18.78,20.8369,14.6689,20.3421,21.9092,23.1524,18.78,22.1404,21.7926,21.5577,20.3421,23.1524,21.7926,23.5883,25.1555,24.3322,22.5958,21.0799,24.3322,23.5883,21.7926,23.1524,20.8369,25.6567,23.1524,21.3201,21.7926,26.5349,23.5883,21.0799,24.5406,21.0799,18.78,24.122,25.1555,21.5577,25.3572,23.3713,25.1555,26.3423,23.1524,21.0799,23.5883,24.122,23.1524,22.5958,25.6567,26.5349,27.4778,20.8369,21.7926,21.0799]},{"name":"AreaShape_MajorAxisLength","values":[18.7801,19.3011,18.7801,15.6755,15.6755,17.2236,20.8331,15.847,17.5059,24.9466,17.5059,20.1019,16.4719,17.2236,20.8331,15.3376,18.7801,15.3376,18.2381,17.9556,16.7689,16.7689,20.1019,14.6792,17.5059,18.2381,19.7107,16.4719,18.2381,21.0727,15.3376,19.3011,13.5748,18.7801,17.9556,12.0059,15.6755,17.5059,18.2381,18.7801,18.2381,17.5059,19.3011,20.8331,18.7801,20.8331,14.6792,20.3477,21.9108,23.1455,18.7801,22.1447,21.7911,21.5579,20.3477,23.1455,21.7911,23.5814,25.1502,24.3417,22.5992,21.0727,24.3417,23.5814,21.7911,23.1455,20.8331,25.6554,23.1455,21.3158,21.7911,26.5341,23.5814,21.0727,24.5463,21.0727,18.7801,24.1338,25.1502,21.5579,25.3533,23.3669,25.1502,26.3453,23.1455,21.0727,23.5814,24.1338,23.1455,22.5992,25.6554,26.5341,27.4713,20.8331,21.7911,21.0727]},{"name":"AreaShape_MinorAxisLength","values":[18.7801,19.3011,18.7801,15.6755,15.6755,17.2236,20.8331,15.847,17.5059,24.9466,17.5059,20.1019,16.4719,17.2236,20.8331,15.3376,18.7801,15.3376,18.2381,17.9556,16.7689,16.7689,20.1019,14.6792,17.5059,18.2381,19.7107,16.4719,18.2381,21.0727,15.3376,19.3011,13.5748,18.7801,17.9556,12.0059,15.6755,17.5059,18.2381,18.7801,18.2381,17.5059,19.3011,20.8331,18.7801,20.8331,14.6792,20.3477,21.9108,23.1455,18.7801,22.1447,21.7911,21.5579,20.3477,23.1455,21.7911,23.5814,25.1502,24.3417,22.5992,21.0727,24.3417,23.5814,21.7911,23.1455,20.8331,25.6554,23.1455,21.3158,21.7911,26.5341,23.5814,21.0727,24.5463,21.0727,18.7801,24.1338,25.1502,21.5579,25.3533,23.3669,25.1502,26.3453,23.1455,21.0727,23.5814,24.1338,23.1455,22.5992,25.6554,26.5341,27.4713,20.8331,21.7911,21.0727]},{"name":"AreaShape_MaximumRadius","values":[9.43398,9.84886,9.43398,8.0,8.0,8.60233,10.4403,8.06226,8.94427,12.53,8.94427,10.0499,8.24621,8.60233,10.4403,7.81025,9.43398,7.81025,9.21954,9.05539,8.48528,8.48528,10.0499,7.28011,8.94427,9.21954,10.0,8.24621,9.21954,10.6301,7.81025,9.84886,7.0,9.43398,9.05539,6.08276,8.0,8.94427,9.21954,9.43398,9.21954,8.94427,9.84886,10.4403,9.43398,10.4403,7.28011,10.198,11.0454,11.6619,9.43398,11.1803,11.0,10.8167,10.198,11.6619,11.0,12.0,12.6491,12.1655,11.3137,10.6301,12.1655,12.0,11.0,11.6619,10.4403,13.0,11.6619,10.7703,11.0,13.3417,12.0,10.6301,12.2066,10.6301,9.43398,12.083,12.6491,10.8167,12.7279,11.7047,12.6491,13.1529,11.6619,10.6301,12.0,12.083,11.6619,11.3137,13.0,13.3417,13.8924,10.4403,11.0,10.6301]},{"name":"AreaShape_Area","values":[277.0,293.0,277.0,193.0,193.0,233.0,341.0,197.0,241.0,489.0,241.0,317.0,213.0,233.0,341.0,185.0,277.0,185.0,261.0,253.0,221.0,221.0,317.0,169.0,241.0,261.0,305.0,213.0,261.0,349.0,185.0,293.0,145.0,277.0,253.0,113.0,193.0,241.0,261.0,277.0,261.0,241.0,293.0,341.0,277.0,341.0,169.0,325.0,377.0,421.0,277.0,385.0,373.0,365.0,325.0,421.0,373.0,437.0,497.0,465.0,401.0,349.0,465.0,437.0,373.0,421.0,341.0,517.0,421.0,357.0,373.0,553.0,437.0,349.0,473.0,349.0,277.0,457.0,497.0,365.0,505.0,429.0,497.0,545.0,421.0,349.0,437.0,457.0,421.0,401.0,517.0,553.0,593.0,341.0,373.0,349.0]},{"name":"Intensity_IntegratedIntensity_Actin","values":[55452.0,58611.0,55249.0,38188.0,39089.0,46771.0,68472.0,39018.0,48497.0,97972.0,47641.0,63529.0,43195.0,46068.0,68747.0,36935.0,55584.0,36636.0,51741.0,50867.0,43796.0,43936.0,63434.0,33555.0,47759.0,52266.0,60492.0,42576.0,52335.0,69272.0,37246.0,58408.0,29160.0,55171.0,49937.0,22559.0,38361.0,47410.0,52174.0,55175.0,52091.0,48501.0,58118.0,67844.0,55415.0,68147.0,33838.0,64579.0,75466.0,84018.0,55290.0,76691.0,74308.0,72822.0,64360.0,83543.0,75147.0,86722.0,99584.0,92726.0,80048.0,69897.0,92859.0,86876.0,73700.0,85265.0,67827.0,103198.0,83797.0,70374.0,73985.0,111418.0,86708.0,69739.0,93199.0,70424.0,55434.0,91935.0,97670.0,72578.0,99761.0,85334.0,98583.0,107744.0,84836.0,69636.0,86829.0,90452.0,84211.0,79233.0,103026.0,111256.0,117947.0,67621.0,73889.0,69813.0]},{"name":"AreaShape_ConvexArea","values":[293.0,301.0,293.0,201.0,201.0,241.0,349.0,213.0,249.0,505.0,249.0,341.0,221.0,241.0,349.0,185.0,293.0,185.0,269.0,269.0,229.0,229.0,341.0,177.0,249.0,269.0,313.0,221.0,269.0,357.0,185.0,301.0,145.0,293.0,269.0,121.0,201.0,249.0,269.0,293.0,269.0,249.0,301.0,349.0,293.0,349.0,177.0,341.0,401.0,437.0,293.0,401.0,381.0,373.0,341.0,437.0,381.0,445.0,505.0,489.0,409.0,357.0,489.0,445.0,381.0,437.0,349.0,533.0,437.0,373.0,381.0,569.0,445.0,357.0,489.0,357.0,293.0,481.0,505.0,373.0,513.0,437.0,505.0,569.0,437.0,357.0,445.0,481.0,437.0,409.0,533.0,569.0,609.0,349.0,381.0,357.0]},{"name":"AreaShape_MinFeretDiameter","values":[17.8885,18.0,17.8885,14.0,14.0,16.0,19.799,15.1789,16.0,24.0,16.0,19.4029,15.5563,16.0,19.799,14.0,17.8885,14.0,16.9706,16.9706,15.5563,15.5563,19.4029,13.914,16.0,16.9706,18.0,15.5563,16.9706,19.799,14.0,18.0,12.0,17.8885,16.9706,11.3137,14.0,16.0,16.9706,17.8885,16.9706,16.0,18.0,19.799,17.8885,19.799,13.914,19.6061,21.2132,22.0,17.8885,21.2132,20.0,20.0,19.6061,22.0,20.0,22.0,24.0,23.7685,21.2132,19.799,23.7685,22.0,20.0,22.0,19.799,24.0,22.0,20.0,20.0,25.4558,22.0,19.799,23.8521,19.799,17.8885,23.2551,24.0,20.0,24.0,22.0,24.0,25.4558,22.0,19.799,22.0,23.2551,22.0,21.2132,24.0,25.4558,26.0,19.799,20.0,19.799]},{"name":"AreaShape_Perimeter","values":[60.2843,60.2843,60.2843,48.9706,48.9706,54.6274,65.9411,52.2843,54.6274,79.598,54.6274,65.9411,52.2843,54.6274,65.9411,46.6274,60.2843,46.6274,57.9411,57.9411,52.2843,52.2843,65.9411,46.6274,54.6274,57.9411,62.6274,52.2843,57.9411,65.9411,46.6274,60.2843,40.9706,60.2843,57.9411,38.6274,48.9706,54.6274,57.9411,60.2843,57.9411,54.6274,60.2843,65.9411,60.2843,65.9411,46.6274,65.9411,71.598,73.9411,60.2843,71.598,68.2843,68.2843,65.9411,73.9411,68.2843,73.9411,79.598,79.598,71.598,65.9411,79.598,73.9411,68.2843,73.9411,65.9411,81.9411,73.9411,68.2843,68.2843,85.2548,73.9411,65.9411,79.598,65.9411,60.2843,79.598,79.598,68.2843,79.598,73.9411,79.598,85.2548,73.9411,65.9411,73.9411,79.598,73.9411,71.598,81.9411,85.2548,87.598,65.9411,68.2843,65.9411]},{"name":"Intensity_IntegratedIntensityEdge_Actin","values":[10313.0,10417.0,10401.0,8953.0,8878.0,9615.0,11194.0,8421.0,9516.0,13844.0,9837.0,11484.0,8828.0,9162.0,11346.0,8031.0,10225.0,7946.0,9706.0,9561.0,8919.0,9009.0,11207.0,8001.0,9491.0,9247.0,11066.0,9035.0,9705.0,11167.0,8028.0,10549.0,7503.0,10202.0,9660.0,6256.0,8712.0,9622.0,9703.0,10295.0,9396.0,9725.0,10121.0,11167.0,10352.0,11041.0,7951.0,11260.0,12008.0,12870.0,10572.0,11874.0,11843.0,12105.0,11307.0,12791.0,12123.0,12473.0,13672.0,13448.0,11758.0,11427.0,13549.0,12802.0,11908.0,12836.0,11069.0,13612.0,12534.0,11849.0,11997.0,14749.0,12743.0,11142.0,13404.0,11155.0,10502.0,13736.0,13218.0,12116.0,13647.0,13074.0,13459.0,14360.0,12794.0,10754.0,12347.0,13483.0,12722.0,11924.0,14533.0,14475.0,15378.0,11278.0,11844.0,11005.0]},{"name":"AreaShape_BoundingBoxArea","values":[361.0,361.0,361.0,225.0,225.0,289.0,441.0,289.0,289.0,625.0,289.0,441.0,289.0,289.0,441.0,225.0,361.0,225.0,361.0,361.0,289.0,289.0,441.0,225.0,289.0,361.0,361.0,289.0,361.0,441.0,225.0,361.0,169.0,361.0,361.0,169.0,225.0,289.0,361.0,361.0,361.0,289.0,361.0,441.0,361.0,441.0,225.0,441.0,529.0,529.0,361.0,529.0,441.0,441.0,441.0,529.0,441.0,529.0,625.0,625.0,529.0,441.0,625.0,529.0,441.0,529.0,441.0,625.0,529.0,441.0,441.0,729.0,529.0,441.0,625.0,441.0,361.0,625.0,625.0,441.0,625.0,529.0,625.0,729.0,529.0,441.0,529.0,625.0,529.0,529.0,625.0,729.0,729.0,441.0,441.0,441.0]},{"name":"AreaShape_Zernike_4_0","values":[0.0114719,0.0354883,0.0114719,0.00743954,0.00743954,0.0165293,0.0244499,0.0153482,0.0364636,0.000109582,0.0364636,0.0129438,0.0282014,0.0165293,0.0244499,0.0120921,0.0114719,0.0120921,0.0166889,0.00296304,0.0356503,0.0356503,0.0129438,0.0421974,0.0364636,0.0166889,0.0205584,0.0282014,0.0166889,0.0180602,0.0120921,0.0354883,0.0219961,0.0114719,0.00296304,0.00507593,0.00743954,0.0364636,0.0166889,0.0114719,0.0166889,0.0364636,0.0354883,0.0244499,0.0114719,0.0244499,0.0421974,0.0277797,0.00751322,0.0121036,0.0114719,0.00580649,0.0150816,0.0202084,0.0277797,0.0121036,0.0150816,0.0142732,0.00650596,0.0167793,0.0234046,0.0180602,0.0167793,0.0142732,0.0150816,0.0121036,0.0244499,0.0032364,0.0121036,0.00454733,0.0150816,0.0181834,0.0142732,0.0180602,0.0195813,0.0180602,0.0114719,0.0062823,0.00650596,0.0202084,0.00382469,0.00300055,0.00650596,0.0224593,0.0121036,0.0180602,0.0142732,0.0062823,0.0121036,0.0234046,0.0032364,0.0181834,0.0200393,0.0244499,0.0150816,0.0180602]},{"name":"AreaShape_Zernike_2_0","values":[0.00876729,0.0360751,0.00876729,0.00710017,0.00710017,0.0161873,0.0241934,0.018651,0.0366208,0.000530313,0.0366208,0.0103132,0.0329234,0.0161873,0.0241934,0.0141934,0.00876729,0.0141934,0.0142965,0.00490006,0.03497,0.03497,0.0103132,0.0371989,0.0366208,0.0142965,0.0218084,0.0329234,0.0142965,0.0188344,0.0141934,0.0360751,0.0243645,0.00876729,0.00490006,0.000982438,0.00710017,0.0366208,0.0142965,0.00876729,0.0142965,0.0366208,0.0360751,0.0241934,0.00876729,0.0241934,0.0371989,0.0254311,0.00802243,0.0115646,0.00876729,0.00491879,0.0148586,0.0203438,0.0254311,0.0115646,0.0148586,0.0149751,0.00727042,0.0147836,0.0218997,0.0188344,0.0147836,0.0149751,0.0148586,0.0115646,0.0241934,0.00336109,0.0115646,0.00525988,0.0148586,0.0177294,0.0149751,0.0188344,0.0180779,0.0188344,0.00876729,0.00422395,0.00727042,0.0203438,0.00437676,0.00371729,0.00727042,0.0211252,0.0115646,0.0188344,0.0149751,0.00422395,0.0115646,0.0218997,0.00336109,0.0177294,0.0202286,0.0241934,0.0148586,0.0188344]},{"name":"AreaShape_Zernike_6_0","values":[0.0151759,0.0341888,0.0151759,0.00887128,0.00887128,0.0169002,0.0244862,0.0100176,0.0360908,0.000721037,0.0360908,0.0170596,0.02121,0.0169002,0.0244862,0.00938686,0.0151759,0.00938686,0.0204875,0.000363064,0.0360133,0.0360133,0.0170596,0.048525,0.0360908,0.0204875,0.0182105,0.02121,0.0204875,0.0166945,0.00938686,0.0341888,0.0192847,0.0151759,0.000363064,0.0118833,0.00887128,0.0360908,0.0204875,0.0151759,0.0204875,0.0360908,0.0341888,0.0244862,0.0151759,0.0244862,0.048525,0.0312866,0.00658833,0.0126688,0.0151759,0.00725269,0.0155998,0.019805,0.0312866,0.0126688,0.0155998,0.0133074,0.00533055,0.0197926,0.0255902,0.0166945,0.0197926,0.0133074,0.0155998,0.0126688,0.0244862,0.00319804,0.0126688,0.00359749,0.0155998,0.0187804,0.0133074,0.0166945,0.0216882,0.0166945,0.0151759,0.00949525,0.00533055,0.019805,0.00307586,0.00197459,0.00533055,0.0244762,0.0126688,0.0166945,0.0133074,0.00949525,0.0126688,0.0255902,0.00319804,0.0187804,0.0197102,0.0244862,0.0155998,0.0166945]},{"name":"AreaShape_Zernike_8_0","values":[0.0193013,0.0318245,0.0193013,0.0124625,0.0124625,0.0173167,0.0238812,0.00258403,0.0355341,0.00217873,0.0355341,0.022709,0.0124331,0.0173167,0.0238812,0.0070652,0.0193013,0.0070652,0.0257249,0.00539434,0.0352003,0.0352003,0.022709,0.0543086,0.0355341,0.0257249,0.0142901,0.0124331,0.0257249,0.0145748,0.0070652,0.0318245,0.0178365,0.0193013,0.00539434,0.0210921,0.0124625,0.0355341,0.0257249,0.0193013,0.0257249,0.0355341,0.0318245,0.0238812,0.0193013,0.0238812,0.0543086,0.0357759,0.00511359,0.0129851,0.0193013,0.00932566,0.0166369,0.018871,0.0357759,0.0129851,0.0166369,0.0122421,0.00376074,0.0237692,0.0283018,0.0145748,0.0237692,0.0122421,0.0166369,0.0129851,0.0238812,0.0034285,0.0129851,0.00263363,0.0166369,0.0193906,0.0122421,0.0145748,0.0241578,0.0145748,0.0193013,0.0139382,0.00376074,0.018871,0.00226584,0.000766021,0.00376074,0.0271542,0.0129851,0.0145748,0.0122421,0.0139382,0.0129851,0.0283018,0.0034285,0.0193906,0.019216,0.0238812,0.0166369,0.0145748]},{"name":"AreaShape_Compactness","values":[1.04404,0.98703,1.04404,0.988788,0.988788,1.01919,1.01473,1.10425,0.985359,1.03106,0.985359,1.09155,1.0213,1.01919,1.01473,0.935193,1.04404,0.935193,1.02358,1.05595,0.984328,0.984328,1.09155,1.02373,0.985359,1.02358,1.02334,1.0213,1.02358,0.991465,0.935193,0.98703,0.921226,1.04404,1.05595,1.05076,0.988788,0.985359,1.02358,1.04404,1.02358,0.985359,0.98703,1.01473,1.04404,1.01473,1.02373,1.06468,1.08206,1.03343,1.04404,1.05957,0.99477,1.01657,1.06468,1.03343,0.99477,0.995591,1.01447,1.08428,1.0173,0.991465,1.08428,0.995591,0.99477,1.03343,1.01473,1.03348,1.03343,1.03935,0.99477,1.04593,0.995591,0.991465,1.06594,0.991465,1.04404,1.10326,1.01447,1.01657,0.998396,1.01416,1.01447,1.06128,1.03343,0.991465,0.995591,1.10326,1.03343,1.0173,1.03348,1.04593,1.02973,1.01473,0.99477,0.991465]},{"name":"AreaShape_FormFactor","values":[0.957815,1.01314,0.957815,1.01134,1.01134,0.98117,0.985488,0.905595,1.01486,0.969872,1.01486,0.916129,0.979146,0.98117,0.985488,1.0693,0.957815,1.0693,0.976959,0.947014,1.01592,1.01592,0.916129,0.976818,1.01486,0.976959,0.977194,0.979146,0.976959,1.00861,1.0693,1.01314,1.08551,0.957815,0.947014,0.951693,1.01134,1.01486,0.976959,0.957815,0.976959,1.01486,1.01314,0.985488,0.957815,0.985488,0.976818,0.939249,0.924165,0.967653,0.957815,0.943776,1.00526,0.983697,0.939249,0.967653,1.00526,1.00443,0.98574,0.922271,0.982998,1.00861,0.922271,1.00443,1.00526,0.967653,0.985488,0.967602,0.967653,0.962137,1.00526,0.956086,1.00443,1.00861,0.938138,1.00861,0.957815,0.906404,0.98574,0.983697,1.00161,0.986041,0.98574,0.942255,0.967653,1.00861,1.00443,0.906404,0.967653,0.982998,0.967602,0.956086,0.971128,0.985488,1.00526,1.00861]},{"name":"AreaShape_Zernike_0_0","values":[1.00736,1.03628,1.00736,1.00711,1.00711,1.01598,1.024,0.979798,1.03666,1.0007,1.03666,1.00904,0.964724,1.01598,1.024,1.0153,1.00736,1.0153,1.01316,0.994227,1.03451,1.03451,1.00904,1.03451,1.03666,1.01316,0.977666,0.964724,1.01316,1.01918,1.0153,1.03628,1.02567,1.00736,0.994227,0.999139,1.00711,1.03666,1.01316,1.00736,1.01316,1.03666,1.03628,1.024,1.00736,1.024,1.03451,1.02426,0.991759,1.01125,1.00736,1.0045,1.01478,0.979626,1.02426,1.01125,1.01478,1.01534,1.00764,1.0138,1.02114,1.01918,1.0138,1.01534,1.01478,1.01125,1.024,1.00345,1.01125,1.00563,1.01478,1.01749,1.01534,1.01918,1.0173,1.01918,1.00736,1.00322,1.00764,0.979626,1.00467,1.00408,1.00764,1.02046,1.01125,1.01918,1.01534,1.00322,1.01125,1.02114,1.00345,1.01749,1.02031,1.024,1.01478,1.01918]},{"name":"Intensity_MassDisplacement_DNA","values":[0.00226617,0.00379701,0.000704468,0.00156191,9.78329e-05,0.000982616,0.00213709,0.00105609,0.00405999,0.00172819,0.00101108,0.0010532,0.00331639,0.00164201,0.00119057,0.00229505,0.000852157,0.001099,0.00303289,0.0010375,0.00325722,0.00596903,0.00404672,0.00287729,0.00593917,0.000546113,0.00154558,0.00210106,0.00116734,0.00411244,0.000605994,0.00398222,0.0027908,0.000791465,0.000660752,0.00101236,0.00225853,0.00333971,0.00193541,0.00241133,0.00234322,0.000538648,0.0018736,0.00271932,0.000377505,0.00107325,0.00254349,0.000909443,0.00158389,0.00135241,0.0014978,0.00114693,0.000315238,0.000977506,0.000629343,0.000850516,0.000940384,0.000454403,0.00101158,0.000849211,0.00202095,0.000533003,0.000870077,0.00188336,0.00163682,0.00311764,0.00225792,0.000827058,0.00182358,0.00118445,0.00163266,0.000827077,0.000816989,0.00113155,0.000805896,0.00302521,0.00215261,0.000965413,0.00108157,0.000693764,0.000976141,0.000311066,0.000180428,0.000821351,0.00111119,5.08797e-05,0.00217547,0.00129601,0.00128899,0.00126007,0.000497201,0.00117872,0.00168054,0.00167983,0.0015498,0.00149704]},{"name":"AreaShape_Zernike_8_2","values":[3.99086e-18,7.86303e-18,3.99086e-18,2.10881e-18,2.10881e-18,2.46845e-18,3.01899e-18,0.0,1.72187e-18,1.06475e-18,1.72187e-18,4.37125e-18,2.21264e-18,2.46845e-18,3.01899e-18,6.21368e-18,3.99086e-18,6.21368e-18,6.52175e-18,4.4493e-18,7.28042e-18,7.28042e-18,4.37125e-18,4.3516e-18,1.72187e-18,6.52175e-18,4.32729e-18,2.21264e-18,6.52175e-18,2.91794e-18,6.21368e-18,7.86303e-18,0.0,3.99086e-18,4.4493e-18,4.90826e-19,2.10881e-18,1.72187e-18,6.52175e-18,3.99086e-18,6.52175e-18,1.72187e-18,7.86303e-18,3.01899e-18,3.99086e-18,3.01899e-18,4.3516e-18,3.98943e-18,2.55032e-18,6.38829e-18,3.99086e-18,6.3727e-18,2.78474e-18,1.06899e-17,3.98943e-18,6.38829e-18,2.78474e-18,1.90955e-17,8.33146e-18,1.02694e-17,3.99821e-18,2.91794e-18,1.02694e-17,1.90955e-17,2.78474e-18,6.38829e-18,3.01899e-18,6.81423e-19,6.38829e-18,3.30695e-18,2.78474e-18,6.74415e-18,1.90955e-17,2.91794e-18,1.24258e-17,2.91794e-18,3.99086e-18,1.1455e-17,8.33146e-18,1.06899e-17,1.10436e-18,2.77747e-18,8.33146e-18,1.87138e-17,6.38829e-18,2.91794e-18,1.90955e-17,1.1455e-17,6.38829e-18,3.99821e-18,6.81423e-19,6.74415e-18,3.82049e-18,3.01899e-18,2.78474e-18,2.91794e-18]},{"name":"AreaShape_Zernike_4_2","values":[2.93986e-18,2.04222e-17,2.93986e-18,2.38866e-18,2.38866e-18,6.49492e-18,1.70103e-17,0.0,3.47669e-18,2.17425e-17,3.47669e-18,1.69961e-17,1.63919e-17,6.49492e-18,1.70103e-17,1.92678e-18,2.93986e-18,1.92678e-18,2.11175e-17,1.57307e-18,5.29991e-18,5.29991e-18,1.69961e-17,1.92222e-18,3.47669e-18,2.11175e-17,5.40911e-18,1.63919e-17,2.11175e-17,2.10765e-17,1.92678e-18,2.04222e-17,7.45022e-18,2.93986e-18,1.57307e-18,5.97116e-18,2.38866e-18,3.47669e-18,2.11175e-17,2.93986e-18,2.11175e-17,3.47669e-18,2.04222e-17,1.70103e-17,2.93986e-18,1.70103e-17,1.92222e-18,1.646e-17,2.57081e-17,1.93543e-17,2.93986e-18,2.14354e-17,8.97161e-17,8.57905e-18,1.646e-17,1.93543e-17,8.97161e-17,1.45211e-17,1.50879e-17,1.33128e-17,1.05376e-17,2.10765e-17,1.33128e-17,1.45211e-17,8.97161e-17,1.93543e-17,1.70103e-17,1.77026e-17,1.93543e-17,1.68124e-17,8.97161e-17,2.10314e-18,1.45211e-17,2.10765e-17,1.83876e-17,2.10765e-17,2.93986e-18,1.76193e-17,1.50879e-17,8.57905e-18,2.25819e-17,1.88243e-17,1.50879e-17,1.64698e-17,1.93543e-17,2.10765e-17,1.45211e-17,1.76193e-17,1.93543e-17,1.05376e-17,1.77026e-17,2.10314e-18,9.59885e-18,1.70103e-17,8.97161e-17,2.10765e-17]},{"name":"AreaShape_Zernike_8_4","values":[0.0102833,0.00459199,0.0102833,0.0422186,0.0422186,0.00225983,0.00586689,0.00281992,0.0301866,0.000541225,0.0301866,0.0205107,0.00379667,0.00225983,0.00586689,0.0022581,0.0102833,0.0022581,0.0319525,0.00347797,0.0323035,0.0323035,0.0205107,0.0152391,0.0301866,0.0319525,0.00400886,0.00379667,0.0319525,0.0126645,0.0022581,0.00459199,0.027347,0.0102833,0.00347797,0.0196411,0.0422186,0.0301866,0.0319525,0.0102833,0.0319525,0.0301866,0.00459199,0.00586689,0.0102833,0.00586689,0.0152391,0.00635064,0.00230912,0.0137318,0.0102833,0.0180414,0.0242166,0.0111787,0.00635064,0.0137318,0.0242166,0.00858992,0.000599945,0.00191659,0.0225249,0.0126645,0.00191659,0.00858992,0.0242166,0.0137318,0.00586689,0.0185234,0.0137318,0.0160741,0.0242166,0.0138797,0.00858992,0.0126645,0.0153384,0.0126645,0.0102833,0.00464894,0.000599945,0.0111787,0.00366074,0.0132804,0.000599945,0.00171339,0.0137318,0.0126645,0.00858992,0.00464894,0.0137318,0.0225249,0.0185234,0.0138797,0.00963421,0.00586689,0.0242166,0.0126645]},{"name":"Intensity_MinIntensity_Actin","values":[130.0,136.0,137.0,135.0,148.0,123.0,130.0,127.0,140.0,123.0,135.0,116.0,142.0,129.0,135.0,136.0,134.0,142.0,134.0,136.0,120.0,127.0,124.0,139.0,133.0,133.0,131.0,123.0,140.0,144.0,142.0,131.0,142.0,142.0,128.0,135.0,108.0,124.0,134.0,118.0,134.0,129.0,122.0,119.0,132.0,105.0,139.0,142.0,128.0,131.0,121.0,131.0,136.0,128.0,138.0,132.0,130.0,120.0,130.0,131.0,119.0,145.0,133.0,117.0,123.0,114.0,124.0,121.0,131.0,119.0,119.0,117.0,114.0,119.0,88.0,106.0,122.0,121.0,129.0,132.0,129.0,107.0,120.0,121.0,131.0,117.0,126.0,108.0,97.0,123.0,133.0,130.0,125.0,111.0,129.0,133.0]},{"name":"AreaShape_Zernike_4_4","values":[0.00955979,0.000990297,0.00955979,0.0345318,0.0345318,0.0087781,0.00550874,0.0100055,0.0187456,7.25214e-05,0.0187456,0.0241317,0.00955075,0.0087781,0.00550874,0.0052336,0.00955979,0.0052336,0.0211595,0.00716112,0.0260129,0.0260129,0.0241317,0.0122427,0.0187456,0.0211595,0.00336169,0.00955075,0.0211595,0.0142708,0.0052336,0.000990297,0.0232082,0.00955979,0.00716112,0.0149276,0.0345318,0.0187456,0.0211595,0.00955979,0.0211595,0.0187456,0.000990297,0.00550874,0.00955979,0.00550874,0.0122427,0.000186605,0.00966522,0.00982197,0.00955979,0.0100858,0.02233,0.00825744,0.000186605,0.00982197,0.02233,0.0072383,0.00180298,0.000326478,0.0189963,0.0142708,0.000326478,0.0072383,0.02233,0.00982197,0.00550874,0.0158864,0.00982197,0.00893273,0.02233,0.00986606,0.0072383,0.0142708,0.0132729,0.0142708,0.00955979,0.00207569,0.00180298,0.00825744,0.00615979,0.0107206,0.00180298,0.00231194,0.00982197,0.0142708,0.0072383,0.00207569,0.00982197,0.0189963,0.0158864,0.00986606,0.00670381,0.00550874,0.02233,0.0142708]}],"measurements":[{"scope":"Image","family":"Intensity","features":28},{"scope":"Nuclei","family":"AreaShape","features":55},{"scope":"Nuclei","family":"Intensity","features":30},{"scope":"Nuclei","family":"Location","features":12}],"summary":{"displayed":96,"population":96,"images":6,"images_total":6,"features_total":97,"clipped_objects":0,"empty_ids":0},"sampling":{"seed":0,"max_objects":2000,"sampled":false},"settings":[["Data","Synthetic demonstration data generated by build_example_report.py (seed 7); not an experiment"],["Measurements","cp-anywhere image_intensity, object_intensity, object_size_shape"],["Segmentation","Known ground-truth label images"]],"provenance":[["cp-anywhere","0.1.0"],["Python","3.11.18"],["Crop size","64 x 64 pixels, centered on the object"],["Crop display","shared per-channel range, 1-99.5 percentile of the pixels"],["Crop JPEG quality","90"],["Outlines","exact mask of the focused object"]]}</script>
+<script>(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const banner = $("error-banner");
+  const fail = (message) => {
+    banner.textContent = message;
+    banner.hidden = false;
+  };
+  window.addEventListener("error", (event) => fail(`The report failed to run: ${event.message}`));
+
+  let data;
+  try {
+    data = JSON.parse($("report-data").textContent);
+  } catch (error) {
+    fail(`The report data could not be read: ${error.message}`);
+    return;
+  }
+
+  const points = data.points;
+  const count = points.x.length;
+  const CATEGORY_COLORS = ["#4f9dff", "#ffb000", "#46d17b", "#ff6b6b", "#c084fc", "#2dd4bf", "#f472b6", "#a3e635", "#fb923c", "#94a3b8"];
+  const RAMP = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"];
+  const MARGIN = {left: 56, right: 16, top: 16, bottom: 44};
+
+  const state = {
+    colorKey: "none",
+    hidden: new Set(),
+    channels: new Set(data.channels.map((c) => c.name)),
+    outline: data.outlines,
+    hover: -1,
+    pinned: -1,
+    view: {k: 1, tx: 0, ty: 0},
+    screen: null,
+    order: [],
+  };
+
+  const bounds = (() => {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let i = 0; i < count; i++) {
+      minX = Math.min(minX, points.x[i]); maxX = Math.max(maxX, points.x[i]);
+      minY = Math.min(minY, points.y[i]); maxY = Math.max(maxY, points.y[i]);
+    }
+    const padX = (maxX - minX || 1) * 0.05, padY = (maxY - minY || 1) * 0.05;
+    return {minX: minX - padX, maxX: maxX + padX, minY: minY - padY, maxY: maxY + padY};
+  })();
+
+  // Text and tables are always set with textContent: metadata comes from the user's files.
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+  const fmt = (v) => (v === null || v === undefined ? "n/a" : Math.abs(v) >= 1e5 || (v !== 0 && Math.abs(v) < 1e-3) ? v.toExponential(3) : String(Number(v.toPrecision(5))));
+  const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+  // ---- color options ------------------------------------------------------
+  const options = [{key: "none", label: "Nothing (single color)", kind: "none"}];
+  for (const column of data.meta_columns) if (column.colorable) options.push({key: `m:${column.name}`, label: column.name, kind: "category", column});
+  data.features.forEach((feature, index) => options.push({key: `f:${index}`, label: `${feature.name} (feature)`, kind: "continuous", feature}));
+  // Prefer the metadata column with the fewest groups (treatment before well before image).
+  const categories = options.filter((o) => o.kind === "category");
+  const fewest = (list) => list.slice().sort((a, b) => a.column.values.length - b.column.values.length)[0];
+  const defaultOption = fewest(categories.filter((o) => o.column.name !== "image_id")) || fewest(categories) || options[0];
+  state.colorKey = defaultOption.key;
+
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const ramp = (t) => {
+    const s = Math.min(Math.max(t, 0), 1) * (RAMP.length - 1);
+    const i = Math.min(Math.floor(s), RAMP.length - 2);
+    const a = hex(RAMP[i]), b = hex(RAMP[i + 1]);
+    return `rgb(${a.map((v, j) => Math.round(lerp(v, b[j], s - i))).join(",")})`;
+  };
+  const categoryColor = (index) => (index < CATEGORY_COLORS.length ? CATEGORY_COLORS[index] : `hsl(${(index * 137.5) % 360} 62% 62%)`);
+  const featureRange = new Map();
+  const rangeOf = (feature) => {
+    if (!featureRange.has(feature)) {
+      const finite = feature.values.filter((v) => v !== null);
+      featureRange.set(feature, finite.length ? [Math.min(...finite), Math.max(...finite)] : [0, 1]);
+    }
+    return featureRange.get(feature);
+  };
+  const option = () => options.find((o) => o.key === state.colorKey);
+  const pointColor = (i) => {
+    const o = option();
+    if (o.kind === "category") return categoryColor(o.column.codes[i]);
+    if (o.kind === "continuous") {
+      const v = o.feature.values[i];
+      if (v === null) return "#666";
+      const [lo, hi] = rangeOf(o.feature);
+      return ramp(hi > lo ? (v - lo) / (hi - lo) : 0.5);
+    }
+    return "#7cb7ff";
+  };
+  const isVisible = (i) => {
+    const o = option();
+    return o.kind !== "category" || !state.hidden.has(o.column.codes[i]);
+  };
+
+  // ---- plot -----------------------------------------------------------------
+  const canvas = $("plot");
+  const ctx = canvas.getContext("2d");
+  let cssW = 0, cssH = 0, dpr = 1;
+
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    dpr = window.devicePixelRatio || 1;
+    cssW = rect.width; cssH = rect.height;
+    canvas.width = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+    draw();
+  };
+  const plotW = () => Math.max(1, cssW - MARGIN.left - MARGIN.right);
+  const plotH = () => Math.max(1, cssH - MARGIN.top - MARGIN.bottom);
+  const toScreen = (i) => ({
+    x: MARGIN.left + (points.x[i] - bounds.minX) / (bounds.maxX - bounds.minX) * plotW() * state.view.k + state.view.tx,
+    y: MARGIN.top + (1 - (points.y[i] - bounds.minY) / (bounds.maxY - bounds.minY)) * plotH() * state.view.k + state.view.ty,
+  });
+  const radius = () => (count > 5000 ? 2.4 : 3.6);
+
+  const draw = () => {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(MARGIN.left, MARGIN.top, plotW(), plotH());
+    ctx.clip();
+    state.screen = new Array(count);
+    const r = radius();
+    ctx.globalAlpha = 0.85;
+    for (let i = 0; i < count; i++) {
+      const p = toScreen(i);
+      state.screen[i] = p;
+      if (!isVisible(i)) continue;
+      if (p.x < MARGIN.left - r || p.x > cssW || p.y < MARGIN.top - r || p.y > cssH) continue;
+      ctx.fillStyle = pointColor(i);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const [i, color, width] of [[state.hover, "#ffffff", 2], [state.pinned, "#ffd166", 3]]) {
+      if (i < 0 || !isVisible(i)) continue;
+      const p = state.screen[i];
+      ctx.strokeStyle = color; ctx.lineWidth = width;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#2a3140"; ctx.lineWidth = 1;
+    ctx.strokeRect(MARGIN.left + 0.5, MARGIN.top + 0.5, plotW(), plotH());
+    ctx.fillStyle = "#a3adbf"; ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(data.projection.axes[0], MARGIN.left + plotW() / 2, cssH - 12);
+    ctx.save();
+    ctx.translate(16, MARGIN.top + plotH() / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText(data.projection.axes[1], 0, 0);
+    ctx.restore();
+    $("zoom-label").textContent = `${Math.round(state.view.k * 100)}%`;
+  };
+
+  const nearest = (clientX, clientY) => {
+    const rect = canvas.getBoundingClientRect();
+    const mx = clientX - rect.left, my = clientY - rect.top;
+    let best = -1, bestD = (radius() + 6) ** 2;
+    for (let i = 0; i < count; i++) {
+      if (!isVisible(i) || !state.screen) continue;
+      const dx = state.screen[i].x - mx, dy = state.screen[i].y - my;
+      const d = dx * dx + dy * dy;
+      if (d <= bestD) { best = i; bestD = d; }
+    }
+    return best;
+  };
+
+  const zoomAt = (factor, cx, cy) => {
+    const old = state.view.k;
+    const k = Math.min(Math.max(old * factor, 1), 40);
+    const f = k / old;
+    state.view.tx = (cx - MARGIN.left) - ((cx - MARGIN.left) - state.view.tx) * f;
+    state.view.ty = (cy - MARGIN.top) - ((cy - MARGIN.top) - state.view.ty) * f;
+    state.view.k = k;
+    if (k === 1) { state.view.tx = 0; state.view.ty = 0; }
+    draw();
+  };
+
+  // ---- crops ----------------------------------------------------------------
+  const imageCache = new Map();
+  const loadImage = (url) => {
+    if (!imageCache.has(url)) {
+      imageCache.set(url, new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error(`Could not load ${url}`));
+        image.src = url;
+      }));
+    }
+    return imageCache.get(url);
+  };
+  const cropUrl = (channel, i) => `assets/crops/${channel.dir}/${points.stem[i]}.jpg`;
+  const outlineUrl = (i) => `assets/outlines/${points.stem[i]}.png`;
+  const scratch = document.createElement("canvas");
+
+  const renderCrop = async (target, i) => {
+    const token = (target._token = (target._token || 0) + 1);
+    const size = data.crop_size;
+    target.width = size; target.height = size;
+    const out = target.getContext("2d");
+    out.fillStyle = "#000"; out.fillRect(0, 0, size, size);
+    scratch.width = size; scratch.height = size;
+    const mix = scratch.getContext("2d");
+    try {
+      for (const channel of data.channels) {
+        if (!state.channels.has(channel.name)) continue;
+        const image = await loadImage(cropUrl(channel, i));
+        if (target._token !== token) return;
+        mix.globalCompositeOperation = "source-over";
+        mix.drawImage(image, 0, 0);
+        mix.globalCompositeOperation = "multiply";
+        mix.fillStyle = channel.color; mix.fillRect(0, 0, size, size);
+        out.globalCompositeOperation = "lighter";
+        out.drawImage(scratch, 0, 0);
+      }
+      out.globalCompositeOperation = "source-over";
+      if (state.outline && data.outlines) {
+        const image = await loadImage(outlineUrl(i));
+        if (target._token !== token) return;
+        out.drawImage(image, 0, 0);
+      }
+    } catch (error) {
+      fail(error.message);
+    }
+  };
+
+  // ---- inspector --------------------------------------------------------------
+  const percentile = (feature, v) => {
+    if (v === null) return null;
+    let below = 0, total = 0;
+    for (const other of feature.values) { if (other === null) continue; total++; if (other < v) below++; }
+    return total ? below / total : null;
+  };
+  const metaRows = (i) => {
+    const rows = [["Image", points.image_id[i]], ["Object", `${data.scope} ${points.object_id[i]}`]];
+    for (const column of data.meta_columns) if (column.name !== "image_id") rows.push([column.name, column.values[column.codes[i]]]);
+    return rows;
+  };
+  const showInspector = (i) => {
+    const pinned = state.pinned >= 0;
+    $("pin-status").textContent = pinned ? "Pinned" : i >= 0 ? "Preview" : "Unpinned";
+    $("pin-status").classList.toggle("pinned", pinned);
+    $("unpin-cell").disabled = !pinned;
+    $("inspector-hint").hidden = i >= 0;
+    const meta = $("cell-metadata"), table = $("feature-table").tBodies[0], crops = $("channel-crops");
+    meta.replaceChildren(); table.replaceChildren(); crops.replaceChildren();
+    if (i < 0) {
+      $("cell-id").textContent = "No object selected";
+      const blank = $("crop-canvas"); blank.width = data.crop_size; blank.height = data.crop_size;
+      blank.getContext("2d").clearRect(0, 0, blank.width, blank.height);
+      return;
+    }
+    $("cell-id").textContent = points.cell_id[i];
+    for (const [name, value] of metaRows(i)) { meta.append(el("dt", "", name), el("dd", "", value === "" ? "n/a" : value)); }
+    for (const channel of data.channels) {
+      const figure = el("figure"), image = new Image();
+      image.alt = `${channel.name} channel crop`; image.src = cropUrl(channel, i);
+      figure.append(image, el("figcaption", "", channel.name));
+      crops.append(figure);
+    }
+    for (const feature of data.features) {
+      const v = feature.values[i], p = percentile(feature, v);
+      const row = el("tr"), rank = el("td", "num");
+      if (p !== null) {
+        const bar = el("span", "rank-bar"); bar.style.width = `${Math.round(p * 48)}px`;
+        rank.append(bar, document.createTextNode(`${Math.round(p * 100)}%`));
+      } else rank.textContent = "n/a";
+      row.append(el("td", "", feature.name), el("td", "num", fmt(v)), rank);
+      table.append(row);
+    }
+    renderCrop($("crop-canvas"), i);
+  };
+  const refreshInspector = () => showInspector(state.pinned >= 0 ? state.pinned : state.hover);
+
+  const select = (i) => { state.pinned = i; draw(); refreshInspector(); };
+  const visibleOrder = () => {
+    const ids = [];
+    for (let i = 0; i < count; i++) if (isVisible(i)) ids.push(i);
+    return ids.sort((a, b) => points.x[a] - points.x[b] || a - b);
+  };
+  const step = (direction) => {
+    const ids = visibleOrder();
+    if (!ids.length) return;
+    const at = ids.indexOf(state.pinned);
+    select(ids[at < 0 ? (direction > 0 ? 0 : ids.length - 1) : (at + direction + ids.length) % ids.length]);
+  };
+
+  // ---- hover preview ------------------------------------------------------------
+  const preview = $("hover-preview");
+  const movePreview = (clientX, clientY) => {
+    const w = preview.offsetWidth || 180, h = preview.offsetHeight || 200;
+    preview.style.left = `${Math.min(Math.max(8, clientX + 16), window.innerWidth - w - 8)}px`;
+    preview.style.top = `${Math.min(Math.max(8, clientY + 16), window.innerHeight - h - 8)}px`;
+  };
+  const setHover = (i, clientX, clientY) => {
+    if (i !== state.hover) {
+      state.hover = i; draw();
+      if (state.pinned < 0) refreshInspector();
+    }
+    if (i < 0) { preview.hidden = true; return; }
+    $("hover-preview-title").textContent = points.cell_id[i];
+    renderCrop($("hover-canvas"), i);
+    preview.hidden = false;
+    movePreview(clientX, clientY);
+  };
+
+  let drag = null, frame = 0;
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    drag = {x: event.clientX, y: event.clientY, tx: state.view.tx, ty: state.view.ty, moved: false};
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (drag) {
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+      if (drag.moved && state.view.k > 1) { state.view.tx = drag.tx + dx; state.view.ty = drag.ty + dy; draw(); }
+      return;
+    }
+    const {clientX, clientY} = event;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => setHover(nearest(clientX, clientY), clientX, clientY));
+  });
+  canvas.addEventListener("pointerup", (event) => {
+    const wasClick = drag && !drag.moved;
+    drag = null;
+    if (wasClick) {
+      const hit = nearest(event.clientX, event.clientY);
+      if (hit >= 0) select(hit); else if (state.pinned >= 0) select(-1);
+    }
+  });
+  canvas.addEventListener("pointerleave", () => { if (!drag) setHover(-1, 0, 0); });
+  // Plain scrolling must still scroll the page; only ctrl/cmd + wheel zooms.
+  canvas.addEventListener("wheel", (event) => {
+    if (!(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    zoomAt(event.deltaY < 0 ? 1.25 : 0.8, event.clientX - rect.left, event.clientY - rect.top);
+  }, {passive: false});
+  canvas.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+    else if (event.key === "+" || event.key === "=") zoomAt(1.25, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2);
+    else if (event.key === "-") zoomAt(0.8, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2);
+    else if (event.key === "Escape") select(-1);
+  });
+  $("zoom-in").addEventListener("click", () => zoomAt(1.25, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2));
+  $("zoom-out").addEventListener("click", () => zoomAt(0.8, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2));
+  $("reset-view").addEventListener("click", () => { state.view = {k: 1, tx: 0, ty: 0}; draw(); });
+  $("previous-cell").addEventListener("click", () => step(-1));
+  $("next-cell").addEventListener("click", () => step(1));
+  $("unpin-cell").addEventListener("click", () => select(-1));
+
+  // ---- legend and controls -----------------------------------------------------
+  const buildLegend = () => {
+    const legend = $("legend"), o = option();
+    legend.replaceChildren();
+    $("legend-title").textContent = o.kind === "none" ? "Points" : o.kind === "category" ? o.label : o.feature.name;
+    $("legend-hint").textContent = o.kind === "category" ? "Click a key to hide or show its points." : o.kind === "continuous" ? "Gray points have no value for this feature." : "";
+    if (o.kind === "category") {
+      const shown = new Map();
+      o.column.values.forEach((value, code) => shown.set(code, value));
+      const counts = new Array(o.column.values.length).fill(0);
+      for (const code of o.column.codes) counts[code]++;
+      for (const [code, value] of shown) {
+        const button = el("button", `legend-item${state.hidden.has(code) ? " off" : ""}`);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(!state.hidden.has(code)));
+        button.dataset.key = value;
+        const dot = el("span", "legend-dot"); dot.style.background = categoryColor(code);
+        button.append(dot, document.createTextNode(`${value === "" ? "(blank)" : value} · ${counts[code].toLocaleString()}`));
+        button.addEventListener("click", () => {
+          if (state.hidden.has(code)) state.hidden.delete(code); else state.hidden.add(code);
+          if (state.pinned >= 0 && !isVisible(state.pinned)) state.pinned = -1;
+          buildLegend(); draw(); refreshInspector();
+        });
+        legend.append(button);
+      }
+    } else if (o.kind === "continuous") {
+      const [lo, hi] = rangeOf(o.feature);
+      const bar = el("div", "legend-ramp");
+      bar.style.background = `linear-gradient(90deg, ${RAMP.join(",")})`;
+      const scale = el("div", "legend-scale");
+      scale.append(el("span", "", `${fmt(lo)} (lowest)`), el("span", "", `${fmt(hi)} (highest)`));
+      const wrap = el("div", "legend-continuous"); wrap.append(bar, scale);
+      legend.append(wrap);
+    }
+  };
+
+  const colorSelect = $("color-select");
+  for (const o of options) { const node = el("option", "", o.label); node.value = o.key; colorSelect.append(node); }
+  colorSelect.value = state.colorKey;
+  colorSelect.addEventListener("change", () => {
+    state.colorKey = colorSelect.value; state.hidden.clear();
+    buildLegend(); draw();
+  });
+
+  const toggles = $("channel-toggles");
+  for (const channel of data.channels) {
+    const label = el("label", "channel-toggle");
+    const box = el("input"); box.type = "checkbox"; box.checked = true; box.id = `channel-${channel.dir}`;
+    const swatch = el("span", "swatch"); swatch.style.background = channel.color; swatch.setAttribute("aria-hidden", "true");
+    label.append(box, swatch, document.createTextNode(channel.name));
+    box.addEventListener("change", () => {
+      if (box.checked) state.channels.add(channel.name); else state.channels.delete(channel.name);
+      refreshInspector();
+    });
+    toggles.append(label);
+  }
+  if (data.outlines) {
+    $("outline-row").hidden = false;
+    $("outline-toggle").addEventListener("change", (event) => { state.outline = event.target.checked; refreshInspector(); });
+  }
+
+  // ---- static sections -----------------------------------------------------------
+  const s = data.summary;
+  $("title-text").textContent = data.title;
+  const link = $("title-link"); link.href = data.repository_url;
+  document.title = data.title;
+  const sampled = data.sampling.sampled ? ` (a random sample of ${s.population.toLocaleString()}, seed ${data.sampling.seed})` : "";
+  $("lede").textContent = `${plural(s.displayed, "object")} from the ${data.scope} object set${sampled}, taken from ${plural(s.images, "image")}. ` +
+    `${plural(s.features_total, "feature")} were measured per object across ${plural(data.channels.length, "channel")} (${data.channels.map((c) => c.name).join(", ")}). ` +
+    `Each point is one object, placed by ${data.projection.label}; nearby points have similar measurements.`;
+  $("plot-title").textContent = data.projection.label;
+  const NOTES = {
+    umap: "UMAP keeps near neighbors close. Distances between groups, the size of a group and the empty space between groups are not measurements, and the axes have no units.",
+    pca: "PCA axes are straight combinations of the features, so distances along one axis compare. The share of variance each axis holds is in its label.",
+    supplied: "These coordinates were supplied by the person who built this report, not computed by it.",
+  };
+  $("projection-note").textContent = NOTES[data.projection.method] || "";
+  $("plot-count").textContent = `${count.toLocaleString()} points`;
+
+  const measured = $("measurements-table").tBodies[0];
+  for (const row of data.measurements) measured.append((() => { const tr = el("tr"); tr.append(el("td", "", row.scope), el("td", "", row.family), el("td", "num", String(row.features))); return tr; })());
+  $("measurements-intro").textContent = `Families are the first part of each CellProfiler-style feature name. The plot uses the ${s.features_total.toLocaleString()} features measured for ${data.scope} objects in every image (those that vary between the displayed objects); the inspector lists the ${data.features.length} that best track the plot's axes.`;
+
+  const provenance = $("provenance");
+  const addRow = (name, value) => provenance.append(el("dt", "", name), el("dd", "", value));
+  $("provenance-intro").textContent = data.settings.length
+    ? "Settings recorded by the person who built this report, then what the builder itself used."
+    : "No segmentation or measurement settings were recorded for this report. The builder used:";
+  for (const [k, v] of data.settings) addRow(k, v);
+  addRow("Object set shown", data.scope);
+  addRow("Projection", `${data.projection.label}${data.projection.explained_variance ? `; the two axes hold ${data.projection.explained_variance.map((v) => `${Math.round(v * 100)}%`).join(" and ")} of the variance` : ""}`);
+  const settings = Object.entries(data.projection.parameters || {}).map(([key, value]) => `${key.replace(/_/g, " ")}: ${value}`);
+  if (settings.length) addRow("Projection settings", settings.join(" · "));
+  addRow("Sampling", data.sampling.sampled ? `${s.displayed.toLocaleString()} of ${s.population.toLocaleString()} objects, random, seed ${data.sampling.seed}` : `all ${s.population.toLocaleString()} objects`);
+  for (const channel of data.channels) addRow(`${channel.name} display range`, `${fmt(channel.low)} to ${fmt(channel.high)} (raw pixel units, shared by every crop)`);
+  if (s.empty_ids) addRow("Left out", `${s.empty_ids.toLocaleString()} measured label IDs have no pixels, so they are not objects`);
+  if (s.clipped_objects) addRow("Larger than the crop", `${s.clipped_objects.toLocaleString()} objects extend past the crop edge`);
+  for (const [k, v] of data.provenance) addRow(k, v);
+
+  const footer = $("footer");
+  footer.append(document.createTextNode("Sources: "));
+  data.sources.forEach((source, index) => {
+    if (index) footer.append(document.createTextNode(" · "));
+    const a = el("a", "", source.label); a.href = source.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    footer.append(a);
+  });
+  footer.append(document.createTextNode(". Crops are display derivatives (JPEG), not quantitative intensity data."));
+
+  buildLegend();
+  new ResizeObserver(resize).observe(canvas);
+  resize();
+  showInspector(-1);
+
+  // A small read-only handle for automated checks.
+  window.cpReport = {
+    get state() { return {pinned: state.pinned, hover: state.hover, colorKey: state.colorKey, hidden: [...state.hidden], channels: [...state.channels], outline: state.outline, zoom: state.view.k}; },
+    count,
+    cropSize: data.crop_size,
+    channelColor: (i) => hex(data.channels[i].color),
+    // Amber outline pixels in the inspector crop; -1 when the browser blocks pixel reads (file://).
+    outlinePixels: () => {
+      try {
+        const crop = $("crop-canvas");
+        const pixels = crop.getContext("2d").getImageData(0, 0, crop.width, crop.height).data;
+        let n = 0;
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i] === 255 && pixels[i + 1] === 196 && pixels[i + 2] === 0) n++;
+        return n;
+      } catch (error) { return -1; }
+    },
+    screenPoint: (i) => { const r = canvas.getBoundingClientRect(); const p = state.screen[i]; return {x: r.left + p.x, y: r.top + p.y}; },
+    visible: (i) => isVisible(i),
+  };
+})();
+</script>
+</body>
+</html>
