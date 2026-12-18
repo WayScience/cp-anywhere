@@ -612,7 +612,7 @@ def test_a_conversion_record_is_checked_against_the_graph(
 
     wrong = _manifest("lab/converted-wrong")
     wrong["conversion"] = {"tool": "torch.onnx.export", "onnx_opset": opset + 1}
-    with pytest.raises(ModelError, match="conversion.onnx_opset") as raised:
+    with pytest.raises(ModelError, match=r"conversion\.onnx_opset") as raised:
         registry.register(wrong, {"network": network})
     assert raised.value.code == "invalid_manifest"
 

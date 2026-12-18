@@ -280,6 +280,7 @@ def build_manifest(
     onnx_path: Path,
     source: str,
     entry: dict[str, Any],
+    *,
     weights_sha256: str,
 ) -> dict[str, Any]:
     official = args.official
@@ -622,7 +623,12 @@ def main() -> None:
         export = export_onnx(model.net, args.out_dir, convert)
         onnx_path = export["path"]
         manifest = build_manifest(
-            args, model, onnx_path, origin, entry, sha256_of(weights)
+            args,
+            model,
+            onnx_path,
+            origin,
+            entry,
+            weights_sha256=sha256_of(weights),
         )
         manifest_path = args.out_dir / "model.json"
         if manifest_path.exists():
