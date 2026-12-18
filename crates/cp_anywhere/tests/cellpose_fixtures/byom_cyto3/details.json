@@ -1,0 +1,126 @@
+{
+  "model": "cyto3",
+  "weights_sha256": "2dc3087a8abd7da46d1ab0ddd5824639933cc3ff63b382af3fa1939a392db93c",
+  "cellpose_version": "3.1.1.1",
+  "diam_mean": 30.0,
+  "onnx_sha256": "4ae5ade8adaf4760d2e83ccff96d48abe6bd09ffb92a88b6de928b350b61b777",
+  "manifest": {
+    "schema_version": 1,
+    "id": "local/cyto3",
+    "display_name": "cyto3 (CPnet)",
+    "adapter": {
+      "name": "cellpose-cpnet",
+      "version": 1
+    },
+    "upstream": {
+      "framework": "cellpose",
+      "version": "3.1.1.1",
+      "checkpoint": "cyto3"
+    },
+    "provenance": {
+      "origin": "third_party",
+      "source": "https://www.cellpose.org/models/cyto3",
+      "license": "BSD-3-Clause (code); see the training-data caveat",
+      "citations": [
+        "Stringer et al. 2021, doi:10.1038/s41592-020-01018-x",
+        "Stringer and Pachitariu 2025, doi:10.1038/s41592-025-02595-5"
+      ],
+      "training_data": "Trained on data some of which is licensed CC-BY-NC; check current upstream guidance."
+    },
+    "target": "cells",
+    "channels": {
+      "count": 2,
+      "secondary": "optional"
+    },
+    "network": {
+      "artifact": "network",
+      "input": {
+        "layout": "NCHW",
+        "dtype": "float32",
+        "channels": 2
+      },
+      "outputs": {
+        "flows": "flows",
+        "style": "style",
+        "flow_components": [
+          "flow_y",
+          "flow_x",
+          "cell_probability"
+        ]
+      }
+    },
+    "preprocessing": {
+      "normalize": "percentile_1_99"
+    },
+    "tile": {
+      "size": 224,
+      "overlap": 0.1
+    },
+    "defaults": {
+      "diam_mean": 30.0,
+      "cellprob_threshold": 0.0,
+      "flow_threshold": 0.4,
+      "min_size": 15,
+      "max_size_fraction": 0.4,
+      "niter": null,
+      "diameter": 30.0
+    },
+    "artifacts": {
+      "network": {
+        "file": "model.onnx",
+        "sha256": "4ae5ade8adaf4760d2e83ccff96d48abe6bd09ffb92a88b6de928b350b61b777",
+        "size": 26486794
+      }
+    },
+    "validation": {
+      "notes": [
+        "Exported by scripts/cellpose/export_model.py; head parity measured, segmentation quality not assessed."
+      ],
+      "known_deviations": [
+        "Style pooling is a global adaptive average pool: the original avg_pool2d with a dynamic kernel cannot be traced to ONNX."
+      ]
+    }
+  },
+  "cases": {
+    "bbbc007_dna_actin": {
+      "doc": "BBBC007: primary Actin (cytoplasm), second plane DNA (nuclear anchor), channels [1, 2]",
+      "channels": [
+        1,
+        2
+      ],
+      "diameter": 30.0,
+      "has_secondary": true,
+      "shape": [
+        128,
+        128
+      ],
+      "oracle_labels": 10,
+      "stages": {
+        "preflowqc": 10,
+        "postremove": 10,
+        "prefill": 10,
+        "final": 10
+      }
+    },
+    "bbbc007_actin_only": {
+      "doc": "BBBC007: primary Actin, no second plane (zero-filled), channels [1, 0]",
+      "channels": [
+        1,
+        0
+      ],
+      "diameter": 30.0,
+      "has_secondary": false,
+      "shape": [
+        128,
+        128
+      ],
+      "oracle_labels": 11,
+      "stages": {
+        "preflowqc": 11,
+        "postremove": 11,
+        "prefill": 11,
+        "final": 11
+      }
+    }
+  }
+}

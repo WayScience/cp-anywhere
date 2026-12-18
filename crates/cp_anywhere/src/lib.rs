@@ -21,6 +21,8 @@ pub mod image_quality_summary;
 mod image_quality_threshold;
 pub mod intensity_distribution;
 pub mod metrics;
+#[cfg(feature = "cellpose-model")]
+pub mod model_registry;
 mod mt19937;
 mod neighbors_distance;
 #[cfg(feature = "object-export")]

@@ -28,6 +28,10 @@ exclude = [
     "tests/cppipe_seed_oracle.rs",
     "tests/pretrained_parity.rs",
     "tests/pretrained_fixtures/",
+    "tests/model_registry.rs",
+    "tests/fixtures/models/",
+    "tests/cellpose_fixtures/two_plane/",
+    "tests/cellpose_fixtures/byom_cyto3/",
 ]
 
 [dependencies]
@@ -71,8 +75,10 @@ splinedist-model = ["dep:tract-onnx", "dep:getrandom"]
 # Optional Cellpose: same tract ONNX runtime and the same wasm32
 # reasoning as `stardist-model` above -- see `segmentation::cellpose`
 # for what the feature gates (the model runner AND the decode port,
-# which is only meaningful together with the model).
-cellpose-model = ["dep:tract-onnx", "dep:getrandom"]
+# which is only meaningful together with the model). It also gates the
+# model registry (`model_registry`), whose manifests are JSON, so it
+# needs `pipeline`'s serde.
+cellpose-model = ["pipeline", "dep:tract-onnx", "dep:getrandom"]
 # Optional MorphEm ViT-Small per-object embeddings: same tract ONNX
 # runtime and the same wasm32 reasoning as `stardist-model` above --
 # see `segmentation::morphem_model` for what the feature gates (the
@@ -89,6 +95,8 @@ sammed3d-model = ["dep:tract-onnx", "dep:getrandom"]
 [dev-dependencies]
 criterion = "0.8"
 jpeg-decoder = "0.3"
+# Builds small ONNX graphs for the model registry tests.
+prost = "0.14"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [[bench]]

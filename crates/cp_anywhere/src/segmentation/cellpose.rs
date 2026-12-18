@@ -31,14 +31,15 @@
 //!
 //! # Declared gaps (explicit, not silent)
 //!
-//! - 2D single-channel segmentation only (`channels=[0,0]`); multi
-//!   channel (cyto) and 3D/volumetric inputs are gaps.
+//! - 2D only. `segment` runs the `channels=[0,0]` convention; `segment_planes`
+//!   also accepts a second input plane for two-channel CPnet weights
+//!   (`channels=[1,2]`). 3D/volumetric inputs are a gap.
 //! - `augment=True` test-time augmentation is not ported (the default
 //!   path is `augment=False`).
 //! - `stitch_threshold` is out of scope with 3D.
 
 use std::io::Cursor;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tract_onnx::{prelude::*, tract_core::internal::ensure};
 
@@ -97,11 +98,54 @@ pub struct CellposeResult {
 /// flow x, cell probability) plus a style output the decode ignores.
 pub struct CellposeOnnxModel {
     onnx_bytes: Vec<u8>,
+    /// Position of the flows tensor among the graph outputs. `None` takes
+    /// the first rank-4 output, which is how the bundled graph is read.
+    flows_index: Option<usize>,
+    /// Built plans for the most recent tile shapes. A field is usually
+    /// segmented with one shape, so the graph is optimized once, not on
+    /// every call; the list is short so memory stays bounded.
+    plans: Mutex<Vec<(PlanShape, Arc<TypedSimplePlan>)>>,
 }
+
+type PlanShape = (usize, usize, usize);
+
+/// Shapes kept in the plan cache.
+const PLAN_CACHE_LIMIT: usize = 4;
 
 impl CellposeOnnxModel {
     pub fn from_bytes(onnx_bytes: Vec<u8>) -> Self {
-        Self { onnx_bytes }
+        Self {
+            onnx_bytes,
+            flows_index: None,
+            plans: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Read the flows from the graph output at `index` instead of guessing.
+    /// A model manifest names the output, so the registry passes its position.
+    #[must_use]
+    pub fn with_flows_index(mut self, index: usize) -> Self {
+        self.flows_index = Some(index);
+        self
+    }
+
+    fn plan(&self, tiles: usize, rows: usize, cols: usize) -> TractResult<Arc<TypedSimplePlan>> {
+        let key = (tiles, rows, cols);
+        // A panic while building a plan leaves the list intact, so a poisoned
+        // lock is safe to reuse.
+        let mut cache = self
+            .plans
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, plan)) = cache.iter().find(|(shape, _)| *shape == key) {
+            return Ok(Arc::clone(plan));
+        }
+        let plan = self.build_plan(tiles, rows, cols)?;
+        if cache.len() >= PLAN_CACHE_LIMIT {
+            cache.remove(0);
+        }
+        cache.push((key, Arc::clone(&plan)));
+        Ok(plan)
     }
 
     fn build_plan(
@@ -140,18 +184,24 @@ impl CellposeOnnxModel {
         cols: usize,
     ) -> Result<Vec<f32>, String> {
         let plan = self
-            .build_plan(ntiles, rows, cols)
+            .plan(ntiles, rows, cols)
             .map_err(|error| format!("cellpose head tract error: {error}"))?;
         let input = Tensor::from_shape(&[ntiles, 2, rows, cols], tiles)
             .map_err(|error| format!("cellpose head input shape error: {error}"))?;
         let output = plan
             .run(tvec!(input.into()))
             .map_err(|error| format!("cellpose head run error: {error}"))?;
-        // The exported graph has two outputs (flows, style) — pick the 4-D one.
-        let flows = output
-            .iter()
-            .find(|tensor| tensor.rank() == 4)
-            .ok_or("cellpose head produced no 4-D flows output")?;
+        // The exported graph has two outputs (flows, style). A manifest names
+        // the flows output; otherwise pick the first 4-D one.
+        let flows = match self.flows_index {
+            Some(index) => output
+                .get(index)
+                .ok_or_else(|| format!("cellpose head has no output at position {index}"))?,
+            None => output
+                .iter()
+                .find(|tensor| tensor.rank() == 4)
+                .ok_or("cellpose head produced no 4-D flows output")?,
+        };
         let shape = flows.shape();
         if shape != [ntiles, 3, rows, cols] {
             return Err(format!(
@@ -911,10 +961,25 @@ fn fill_holes_and_remove_small_masks(masks: &mut [u32], rows: usize, cols: usize
 
 /// Run the full pinned Cellpose nuclei pipeline (ONNX head + native
 /// decode) on one 2D grayscale image.
-#[allow(clippy::too_many_lines)]
 pub fn segment(
     model: &CellposeOnnxModel,
     image: &[f32],
+    rows: usize,
+    cols: usize,
+    config: &CellposeConfig,
+) -> Result<CellposeResult, String> {
+    segment_planes(model, image, None, rows, cols, config)
+}
+
+/// Like [`segment`], with an optional second input plane. The two planes are
+/// the network's two channels in order: the image to segment, then the
+/// optional nuclear anchor (`channels=[1,2]` upstream). With no second plane
+/// it is zero-filled, which is the `channels=[0,0]` convention.
+#[allow(clippy::too_many_lines)]
+pub fn segment_planes(
+    model: &CellposeOnnxModel,
+    image: &[f32],
+    second: Option<&[f32]>,
     rows: usize,
     cols: usize,
     config: &CellposeConfig,
@@ -929,11 +994,24 @@ pub fn segment(
     if !image.iter().all(|&v| v.is_finite()) {
         return Err("image values must be finite".into());
     }
+    if let Some(plane) = second {
+        if plane.len() != len {
+            return Err("second plane length must equal rows * cols".into());
+        }
+        if !plane.iter().all(|&v| v.is_finite()) {
+            return Err("second plane values must be finite".into());
+        }
+    }
 
-    // convert_image(channels=[0,0]): grayscale + zero second channel
+    // convert_image: the image plus the second plane, or zeros
     let mut normalized = vec![0.0f32; rows * cols * 2];
     for (index, &value) in image.iter().enumerate() {
         normalized[index * 2] = value;
+    }
+    if let Some(plane) = second {
+        for (index, &value) in plane.iter().enumerate() {
+            normalized[index * 2 + 1] = value;
+        }
     }
     // normalize_img: per-channel normalize99
     for ch in 0..2 {

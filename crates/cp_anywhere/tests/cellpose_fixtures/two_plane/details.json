@@ -1,0 +1,50 @@
+{
+  "model": "nuclei",
+  "weights_sha256": "89ca45e4a45048d5010d29621466b1274b91b3dcb9714dce9f9e90a9a8671303",
+  "cellpose_version": "3.1.1.1",
+  "diam_mean": 17.0,
+  "onnx_sha256": null,
+  "manifest": null,
+  "cases": {
+    "bbbc007_dna_actin_plane": {
+      "doc": "BBBC007: primary DNA, second plane Actin, channels [1, 2]; model nuclei",
+      "channels": [
+        1,
+        2
+      ],
+      "diameter": 17.0,
+      "has_secondary": true,
+      "shape": [
+        128,
+        128
+      ],
+      "oracle_labels": 1,
+      "stages": {
+        "preflowqc": 2,
+        "postremove": 2,
+        "prefill": 2,
+        "final": 1
+      }
+    },
+    "bbbc007_actin_dna_plane": {
+      "doc": "BBBC007: primary Actin, second plane DNA (the planes swapped), channels [1, 2]; model nuclei",
+      "channels": [
+        1,
+        2
+      ],
+      "diameter": 17.0,
+      "has_secondary": true,
+      "shape": [
+        128,
+        128
+      ],
+      "oracle_labels": 4,
+      "stages": {
+        "preflowqc": 6,
+        "postremove": 5,
+        "prefill": 5,
+        "final": 4
+      }
+    }
+  }
+}
