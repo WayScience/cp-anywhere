@@ -3160,11 +3160,12 @@ at the object centroid and returns the five output-token embeddings
 (<code class="docutils literal notranslate"><span class="pre">SAM3D_FeatureNNNN_&lt;Channel&gt;</span></code>) plus the four IoU logits
 (<code class="docutils literal notranslate"><span class="pre">SAM3D_IoULogit{i}_&lt;Channel&gt;</span></code>, see the
 <a class="reference internal" href="#optional-feature-families"><span class="std std-ref">optional families section above for the family rules</span></a>).</p>
-<p id="module-src.cp_anywhere.warehouse">Optional iceberg-bioimage warehouse export and validation.</p>
+<p id="module-src.cp_anywhere.warehouse">Optional warehouse export and validation.</p>
 <p>This module maps <code class="xref py py-class docutils literal notranslate"><span class="pre">MeasurementResult</span></code> (and the
-MorphEm wide embeddings) onto the portable, Apache Iceberg-style warehouse
-contract specified by the Cytomining Warehouse Specification
-(<code class="docutils literal notranslate"><span class="pre">https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md</span></code>):</p>
+MorphEm wide embeddings) onto the portable warehouse contract specified by
+the Cytomining Warehouse Specification, as vendored in-repo at
+<code class="docutils literal notranslate"><span class="pre">spec/warehouse-spec.md</span></code>. The tables are plain Parquet files; no catalog
+or table-format service is needed to read them:</p>
 <ul class="simple">
 <li><p>Tables live in namespace-qualified directories,
 <code class="docutils literal notranslate"><span class="pre">&lt;warehouse_root&gt;/&lt;namespace&gt;/&lt;table&gt;/</span></code> (so <code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>
@@ -3189,6 +3190,14 @@ analysis level without opening the data.</p></li>
 the ordered <code class="docutils literal notranslate"><span class="pre">columns</span></code>, row counts, and producer provenance; the
 manifest is published last, after every table file is written and read
 back, so readers never see a manifest for a partial warehouse.</p></li>
+<li><p>A table directory may hold Hive-style partition directories
+(<code class="docutils literal notranslate"><span class="pre">experiment=HRCE-1/plate=25/part-0.parquet</span></code>). The manifest names the
+keys in <code class="docutils literal notranslate"><span class="pre">partition_keys</span></code> and the files by their path inside the table.
+<code class="docutils literal notranslate"><span class="pre">read_warehouse_table</span></code> adds the partition values as columns.</p></li>
+<li><p>The manifest may record run provenance (<code class="docutils literal notranslate"><span class="pre">run_id</span></code>, <code class="docutils literal notranslate"><span class="pre">git_commit</span></code>,
+<code class="docutils literal notranslate"><span class="pre">source_image_root</span></code>). <code class="docutils literal notranslate"><span class="pre">write_warehouse</span></code> reads every table back and
+checks the manifest against the files before it writes
+<code class="docutils literal notranslate"><span class="pre">validation_status:</span> <span class="pre">&quot;pass&quot;</span></code>, at the top level and for each table.</p></li>
 </ul>
 <p>Nothing here changes the existing <code class="docutils literal notranslate"><span class="pre">to_sqlite</span></code>/<code class="docutils literal notranslate"><span class="pre">to_duckdb</span></code>/
 <code class="docutils literal notranslate"><span class="pre">to_parquet</span></code> behavior or their CellProfiler-style table naming: the

@@ -548,11 +548,9 @@ for examples, particle-based segmentation, and storage trade-offs.</p>
 </section>
 <section id="warehouse-export">
 <h3>Warehouse export<a class="headerlink" href="#warehouse-export" title="Link to this heading">#</a></h3>
-<p>Results export to an
-<a class="reference external" href="https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md">iceberg-bioimage</a>-style
-warehouse (the specification is vendored in-repo at <code class="docutils literal notranslate"><span class="pre">spec/warehouse-spec.md</span></code>
-with its upstream revision, so the rules we abide by are versioned here and
-can evolve explicitly): namespace-qualified directories (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>,
+<p>Results export to a plain-Parquet warehouse (the specification is vendored
+in-repo at <code class="docutils literal notranslate"><span class="pre">spec/warehouse-spec.md</span></code> with its upstream revision, so the rules we
+abide by are versioned here and can evolve explicitly): namespace-qualified directories (<code class="docutils literal notranslate"><span class="pre">profiles.image_profiles</span></code>,
 <code class="docutils literal notranslate"><span class="pre">profiles.cells_profiles</span></code>, optionally the joined
 <code class="docutils literal notranslate"><span class="pre">profiles.joined_profiles</span></code>), MorphEm wide embeddings under
 <code class="docutils literal notranslate"><span class="pre">embeddings.*</span></code>, and a spec-conforming <code class="docutils literal notranslate"><span class="pre">warehouse_manifest.json</span></code>
@@ -568,16 +566,23 @@ for a partial warehouse):</p>
         <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">WarehouseTable</span><span class="p">(</span>
             <span class="n">name</span><span class="o">=</span><span class="s2">&quot;quality_control.blur_flags&quot;</span><span class="p">,</span>  <span class="c1"># any namespace.* table</span>
             <span class="n">data</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;image_id&quot;</span><span class="p">:</span> <span class="s2">&quot;...&quot;</span><span class="p">,</span> <span class="s2">&quot;passed&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">}],</span>
+            <span class="n">partition_by</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;plate&quot;</span><span class="p">,),</span>  <span class="c1"># optional: plate=&lt;value&gt;/ directories</span>
         <span class="p">)</span>
     <span class="p">],</span>
+    <span class="n">run_id</span><span class="o">=</span><span class="s2">&quot;pilot-2026-12&quot;</span><span class="p">,</span>  <span class="c1"># optional provenance in the manifest</span>
+    <span class="n">git_commit</span><span class="o">=</span><span class="s2">&quot;493e865&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">validate_warehouse</span><span class="p">(</span><span class="s2">&quot;warehouse_root&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
+<p>A partitioned table keeps Hive-style directories such as
+<code class="docutils literal notranslate"><span class="pre">experiment=HRCE-1/plate=25/part-0.parquet</span></code>, so DuckDB and PyArrow read it
+without cp-anywhere. Before the manifest is written, every table is read back
+and checked, and only then is <code class="docutils literal notranslate"><span class="pre">validation_status:</span> <span class="pre">&quot;pass&quot;</span></code> recorded.</p>
 <p><code class="docutils literal notranslate"><span class="pre">validate_warehouse</span></code> checks the manifest’s required fields, the role
-vocabulary, and that every declared file matches the manifest’s
-<code class="docutils literal notranslate"><span class="pre">columns</span></code>; <code class="docutils literal notranslate"><span class="pre">read_warehouse_table(root,</span> <span class="pre">&quot;profiles.cells_profiles&quot;)</span></code>
-reads a table back.</p>
+vocabulary, that every declared file matches the manifest’s <code class="docutils literal notranslate"><span class="pre">columns</span></code>, and that
+row counts agree; <code class="docutils literal notranslate"><span class="pre">read_warehouse_table(root,</span> <span class="pre">&quot;profiles.cells_profiles&quot;)</span></code>
+reads a table back, with any partition values as columns.</p>
 <p>MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in <code class="docutils literal notranslate"><span class="pre">morphem-model</span></code> Cargo
 feature (never downloaded or shipped unless you ask), and the pinned
