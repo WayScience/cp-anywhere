@@ -30,6 +30,7 @@ pub mod outline_overlay;
 pub mod overlap;
 #[cfg(feature = "pipeline")]
 pub mod pipeline;
+pub mod projection;
 pub mod segmentation;
 pub mod size_shape;
 pub mod size_shape_moments;

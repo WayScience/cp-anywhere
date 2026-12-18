@@ -354,6 +354,10 @@ lint.per-file-ignores."src/cp_anywhere/morphem.py" = [
 # pyarrow import at module scope would tax every plain-MeasurementResult
 # import.
 lint.per-file-ignores."src/cp_anywhere/object_export.py" = [ "PLC0415" ]
+# Ignore `PLR0913` (`project_features`' keyword-only settings -- method,
+# n_neighbors, min_dist, n_epochs, seed -- are each one of UMAP's own named
+# parameters, not incidental complexity to shrink) for the projection API.
+lint.per-file-ignores."src/cp_anywhere/projection.py" = [ "PLR0913" ]
 # Ignore `PLC0415` (deferred native-extension import, same reason as
 # api.py) and `PLR0913` (QcProfile.from_criteria's keyword arguments
 # each name one independent profile property -- name/version/criteria/

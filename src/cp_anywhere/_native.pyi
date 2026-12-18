@@ -8,6 +8,23 @@ def encode_apr(image: np.ndarray, tolerance: int) -> bytes: ...
 def inspect_apr(data: bytes) -> tuple[list[int], int, int]: ...
 def decode_apr(data: bytes) -> tuple[list[int], np.ndarray]: ...
 def segment_apr(data: bytes, threshold: int) -> tuple[list[int], np.ndarray]: ...
+def project_features(
+    matrix: np.ndarray,
+    method: str,
+    n_neighbors: int,
+    min_dist: float,
+    n_epochs: int,
+    seed: int,
+) -> tuple[
+    np.ndarray,
+    list[int],
+    list[int],
+    tuple[float, float] | None,
+    tuple[float, float] | None,
+    int | None,
+    int | None,
+]: ...
+def rank_features_by_axes(matrix: np.ndarray, coords: np.ndarray) -> list[int]: ...
 def search_classical(request_json: str) -> str: ...
 def cell_field_checks(
     cells: np.ndarray,  # type: ignore[name-defined]

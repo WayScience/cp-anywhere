@@ -18,6 +18,7 @@ mod instanseg;
 mod morphem;
 mod object_export;
 mod outline_overlay;
+mod projection;
 #[cfg(feature = "sammed3d-model")]
 mod sammed3d;
 #[cfg(feature = "splinedist-model")]
@@ -1440,6 +1441,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(apr::inspect_apr, module)?)?;
     module.add_function(wrap_pyfunction!(apr::decode_apr, module)?)?;
     module.add_function(wrap_pyfunction!(apr::segment_apr, module)?)?;
+    module.add_function(wrap_pyfunction!(projection::project_features, module)?)?;
+    module.add_function(wrap_pyfunction!(projection::rank_features_by_axes, module)?)?;
     module.add_function(wrap_pyfunction!(measure_object_skeleton, module)?)?;
     module.add_function(wrap_pyfunction!(measure_image_overlap, module)?)?;
     module.add_function(wrap_pyfunction!(measure_object_overlap, module)?)?;

@@ -57,6 +57,7 @@ from .plate_illumination import (
     load_plate_illumination_pipeline,
 )
 from .preview import preview_segmentation
+from .projection import FeatureProjection, project_features, rank_features
 from .sammed3d import (
     SAMMED3D_GRAPH_SHA256,
     fetch_sammed3d_model,
@@ -97,6 +98,7 @@ __all__ = [
     "ColocalizationStep",
     "CppipeError",
     "ExportToDatabaseStep",
+    "FeatureProjection",
     "GranularityResult",
     "GranularityStep",
     "IlluminationApplyImage",
@@ -155,6 +157,8 @@ __all__ = [
     "measure_volumetric",
     "object_shape_summary",
     "preview_segmentation",
+    "project_features",
+    "rank_features",
     "read_morphem_embeddings",
     "read_parquet_feature_names",
     "read_warehouse_manifest",
