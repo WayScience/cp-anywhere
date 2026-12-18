@@ -1,9 +1,10 @@
-"""Optional iceberg-bioimage warehouse export and validation.
+"""Optional warehouse export and validation.
 
 This module maps :class:`~cp_anywhere.api.MeasurementResult` (and the
-MorphEm wide embeddings) onto the portable, Apache Iceberg-style warehouse
-contract specified by the Cytomining Warehouse Specification
-(``https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md``):
+MorphEm wide embeddings) onto the portable warehouse contract specified by
+the Cytomining Warehouse Specification, as vendored in-repo at
+``spec/warehouse-spec.md``. The tables are plain Parquet files; no catalog
+or table-format service is needed to read them:
 
 * Tables live in namespace-qualified directories,
   ``<warehouse_root>/<namespace>/<table>/`` (so ``profiles.cells_profiles``
@@ -28,6 +29,14 @@ contract specified by the Cytomining Warehouse Specification
   the ordered ``columns``, row counts, and producer provenance; the
   manifest is published last, after every table file is written and read
   back, so readers never see a manifest for a partial warehouse.
+* A table directory may hold Hive-style partition directories
+  (``experiment=HRCE-1/plate=25/part-0.parquet``). The manifest names the
+  keys in ``partition_keys`` and the files by their path inside the table.
+  ``read_warehouse_table`` adds the partition values as columns.
+* The manifest may record run provenance (``run_id``, ``git_commit``,
+  ``source_image_root``). ``write_warehouse`` reads every table back and
+  checks the manifest against the files before it writes
+  ``validation_status: "pass"``, at the top level and for each table.
 
 Nothing here changes the existing ``to_sqlite``/``to_duckdb``/
 ``to_parquet`` behavior or their CellProfiler-style table naming: the
@@ -44,15 +53,23 @@ import shutil
 import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 WAREHOUSE_MANIFEST_NAME = "warehouse_manifest.json"
-WAREHOUSE_SPEC_VERSION = "0.1.0"
-WAREHOUSE_SPEC_URL = "https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md"
+# 0.2.0 adds, as backward-compatible optional parts: Hive-style partition
+# directories inside a table, and run provenance plus a read-back
+# `validation_status` in the manifest. A 0.1.0 reader still understands
+# every required field.
+WAREHOUSE_SPEC_VERSION = "0.2.0"
+WAREHOUSE_SPEC_URL = (
+    "https://github.com/WayScience/cp-anywhere/blob/main/spec/warehouse-spec.md"
+)
 # The spec is vendored in-repo (spec/warehouse-spec.md, with its upstream
 # revision recorded in the header) so the rules this module abides by can
 # evolve as an explicit, versioned fork rather than an external dependency.
+# The URL names that vendored text, the one this module conforms to.
 VENDORED_SPEC_PATH = Path("spec/warehouse-spec.md")
 
 _METADATA_PROFILE_LEVEL = b"cp_anywhere.profile_level"
@@ -98,6 +115,11 @@ class WarehouseTable:
     handle profiles and embeddings for you. ``role`` defaults to the
     namespace's spec role (``quality_control`` under ``quality_control``,
     ``image_crops`` under ``images``).
+
+    ``partition_by`` names columns to split the table on, as Hive-style
+    directories (``<column>=<value>/``) in the order given. The partition
+    values live in the directory names, not in the files, and a partition
+    column must not hold nulls. A reader gets them back as columns.
     """
 
     name: str
@@ -105,6 +127,7 @@ class WarehouseTable:
     role: str | None = None
     join_keys: tuple[str, ...] | None = None
     compartment: str | None = None
+    partition_by: tuple[str, ...] = ()
 
 
 def _semver_parts(version: str) -> tuple[int, int, int]:
@@ -194,6 +217,9 @@ def write_warehouse(
     warehouse_spec_version: str = WAREHOUSE_SPEC_VERSION,
     producer_version: str | None = None,
     producer_extra: Mapping[str, str] | None = None,
+    run_id: str | None = None,
+    git_commit: str | None = None,
+    source_image_root: str | None = None,
 ) -> list[str]:
     """Export results (and embeddings) as a spec-conforming warehouse.
 
@@ -223,6 +249,14 @@ def write_warehouse(
     producer provenance. Every table file is read back before the
     manifest is written, and the manifest is published last, so readers
     never observe a manifest for a partial warehouse.
+
+    ``run_id``, ``git_commit`` and ``source_image_root`` are optional
+    provenance and appear at the top level of the manifest only when given;
+    ``source_image_root`` is written as you pass it, so give a path you are
+    willing to share. Before the manifest is written, the tables are checked
+    against it exactly as :func:`validate_warehouse` does, and only then is
+    ``validation_status`` set to ``"pass"``, at the top level and per table.
+    A table that fails the check raises and no manifest is written.
 
     Returns the list of written table identifiers.
     """
@@ -283,7 +317,9 @@ def write_warehouse(
         for extra in extra_tables or []:
             namespace, table = _namespace_and_table(extra.name)
             files, row_count, columns = _write_table_data(
-                staging_path / namespace / table, extra.data
+                staging_path / namespace / table,
+                extra.data,
+                partition_by=extra.partition_by,
             )
             entry = _finish_table(
                 root / namespace / table,
@@ -295,10 +331,25 @@ def write_warehouse(
                 join_keys=extra.join_keys or ("image_id",),
                 compartment=extra.compartment,
                 profile_level=("image" if extra.compartment == "Image" else None),
+                partition_keys=extra.partition_by,
             )
             entry["table_name"] = extra.name
             entries[extra.name] = entry
 
+        # Every table is on the root now. Check each one against its entry
+        # the way `validate_warehouse` will, and only then claim "pass".
+        for key in sorted(entries):
+            _check_entry(root, entries[key])
+            entries[key]["validation_status"] = "pass"
+        provenance = {
+            name: value
+            for name, value in (
+                ("run_id", run_id),
+                ("git_commit", git_commit),
+                ("source_image_root", source_image_root),
+            )
+            if value is not None
+        }
         manifest = {
             "warehouse_spec_version": warehouse_spec_version,
             "warehouse_spec_url": WAREHOUSE_SPEC_URL,
@@ -307,22 +358,26 @@ def write_warehouse(
                 "version": producer_version,
                 **(producer_extra or {}),
             },
+            **provenance,
+            "validation_status": "pass",
             "tables": [entries[key] for key in sorted(entries)],
         }
-        # Every table is on the root now; publish the manifest last so a
-        # reader never observes a manifest for a partial warehouse.
+        # Publish the manifest last so a reader never observes a manifest
+        # for a partial warehouse.
         root.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(manifest, indent=1, default=str) + "\n")
     return sorted(entries)
 
 
 def _write_table_data(
-    table_dir: Path, data: object
+    table_dir: Path, data: object, *, partition_by: Sequence[str] = ()
 ) -> tuple[list[str], int, list[str]]:
     """Write a :class:`WarehouseTable` payload into ``table_dir``.
 
     Returns ``(files, row_count, columns)``; ``data`` may be a pyarrow
-    table or a list of dictionaries.
+    table or a list of dictionaries. With ``partition_by`` the files sit in
+    ``<key>=<value>/`` directories, ``files`` are paths inside the table,
+    and ``columns`` are the file columns followed by the partition keys.
     """
     import pyarrow as pa
     import pyarrow.parquet
@@ -337,9 +392,49 @@ def _write_table_data(
             "pyarrow Table or a list of dictionaries"
         )
     table_dir.mkdir(parents=True, exist_ok=True)
+    if partition_by:
+        return _write_partitioned(table_dir, table, tuple(partition_by))
     target = table_dir / "part-0000.parquet"
     pyarrow.parquet.write_table(table, str(target))
     return [target.name], table.num_rows, list(table.column_names)
+
+
+def _write_partitioned(
+    table_dir: Path, table: pa.Table, keys: tuple[str, ...]
+) -> tuple[list[str], int, list[str]]:
+    """Write ``table`` as Hive-style partitions, one directory level per key."""
+    import pyarrow.dataset
+
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"partition_by names a column twice: {list(keys)}")
+    for key in keys:
+        if key not in table.column_names:
+            raise ValueError(
+                f"partition column {key!r} is not a column of the table "
+                f"({table.column_names})"
+            )
+        if table.column(key).null_count:
+            raise ValueError(
+                f"partition column {key!r} holds nulls; a directory name "
+                "cannot record a missing value"
+            )
+    if len(keys) == len(table.column_names):
+        raise ValueError("partition_by uses every column, so the files would be empty")
+    pyarrow.dataset.write_dataset(
+        table,
+        str(table_dir),
+        format="parquet",
+        partitioning=pyarrow.dataset.partitioning(
+            table.select(list(keys)).schema, flavor="hive"
+        ),
+        basename_template="part-{i}.parquet",
+        existing_data_behavior="error",
+    )
+    files = sorted(
+        path.relative_to(table_dir).as_posix() for path in table_dir.rglob("*.parquet")
+    )
+    columns = [name for name in table.column_names if name not in keys]
+    return files, table.num_rows, [*columns, *keys]
 
 
 def _write_profile_tables(
@@ -463,6 +558,7 @@ def _finish_table(
     files: list[str] | None = None,
     row_count: int | None = None,
     columns: list[str] | None = None,
+    partition_keys: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Relocate a staged table to the root and read it back.
 
@@ -474,9 +570,15 @@ def _finish_table(
     import pyarrow.parquet
 
     table_dir.mkdir(parents=True, exist_ok=True)
-    sources = sorted(staged_dir.glob("*.parquet"))
-    for index, source in enumerate(sources):
-        target = table_dir / f"part-{index:04d}.parquet"
+    sources = sorted(staged_dir.rglob("*.parquet"))
+    flat_index = 0
+    for source in sources:
+        if source.parent == staged_dir:
+            target = table_dir / f"part-{flat_index:04d}.parquet"
+            flat_index += 1
+        else:  # a partition directory keeps its place inside the table
+            target = table_dir / source.relative_to(staged_dir)
+            target.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(source), str(target))
         if profile_level is not None or compartment is not None:
             # The profile level/compartment go into the file's own schema
@@ -494,41 +596,102 @@ def _finish_table(
     actual_columns: list[str] = []
     actual_rows = 0
     read_files: list[str] = []
-    for path in sorted(table_dir.glob("*.parquet")):
+    for path in sorted(table_dir.rglob("*.parquet")):
         schema = pyarrow.parquet.read_schema(path)
         if not actual_columns:
-            actual_columns = list(schema.names)
+            actual_columns = [*schema.names, *partition_keys]
         actual_rows += int(pyarrow.parquet.read_metadata(path).num_rows)
-        read_files.append(path.name)
-    return {
+        read_files.append(path.relative_to(table_dir).as_posix())
+    final_columns = columns if columns is not None else actual_columns
+    entry: dict[str, Any] = {
         "table_name": None,  # keyed by the caller
         "role": role,
         "format": "parquet",
         "join_keys": list(join_keys),
-        "columns": columns if columns is not None else actual_columns,
+        "columns": final_columns,
+        "column_count": len(final_columns),
         "row_count": row_count if row_count is not None else actual_rows,
         "files": files if files is not None else read_files,
         "profile_level": profile_level,
         "compartment": compartment,
     }
+    if partition_keys:
+        entry["partition_keys"] = list(partition_keys)
+    return entry
+
+
+def _partition_values(relative: Path) -> dict[str, str]:
+    """The ``key=value`` directory names above a file, as text, in order."""
+    values: dict[str, str] = {}
+    for part in relative.parts[:-1]:
+        key, separator, value = part.partition("=")
+        if not separator or not key:
+            raise ValueError(
+                f"directory {part!r} inside a table is not a Hive-style "
+                "'<key>=<value>' partition"
+            )
+        values[key] = unquote(value)
+    return values
+
+
+def _partition_column(values: list[str], length_per_file: list[int]) -> pa.Array:
+    """One partition column over all files: integers if they all are, else text."""
+    import pyarrow as pa
+
+    as_int = all(re.fullmatch(r"-?\d+", value) for value in values)
+    typed: list[Any] = [int(value) for value in values] if as_int else values
+    column: list[Any] = []
+    for value, length in zip(typed, length_per_file, strict=True):
+        column.extend([value] * length)
+    return pa.array(column, type=pa.int64() if as_int else pa.string())
 
 
 def read_warehouse_table(root: str | Path, table_name: str) -> pa.Table:
-    """Read one warehouse table (all its parquet files) into one table."""
+    """Read one warehouse table (all its parquet files) into one table.
+
+    Parquet files may sit in Hive-style partition directories
+    (``plate=25/part-0.parquet``). Each ``key=value`` directory becomes a
+    column after the file's own columns: an integer column when every value
+    is an integer, a text column otherwise.
+    """
     import pyarrow
     import pyarrow.parquet
 
     namespace, table = _namespace_and_table(table_name)
     table_dir = Path(root) / namespace / table
-    files = sorted(table_dir.glob("*.parquet"))
+    files = sorted(table_dir.rglob("*.parquet"))
     if not files:
         raise FileNotFoundError(
             f"warehouse table {table_name!r} has no parquet files under {table_dir}"
         )
-    return pyarrow.concat_tables(
-        [pyarrow.parquet.read_table(path) for path in files],
-        promote_options="default",
-    )
+    tables = [pyarrow.parquet.read_table(path) for path in files]
+    per_file = [_partition_values(path.relative_to(table_dir)) for path in files]
+    keys = list(per_file[0])
+    for path, values in zip(files, per_file, strict=True):
+        if list(values) != keys:
+            raise ValueError(
+                f"{path} sits under partition keys {list(values)}, but the "
+                f"table's other files use {keys}"
+            )
+    lengths = [item.num_rows for item in tables]
+    for key in keys:
+        if any(key in item.column_names for item in tables):
+            raise ValueError(
+                f"partition key {key!r} is also a column inside the files of "
+                f"{table_name!r}; the two cannot both be kept"
+            )
+    columns = {
+        key: _partition_column([values[key] for values in per_file], lengths)
+        for key in keys
+    }
+    start = 0
+    for index, length in enumerate(lengths):
+        for key in keys:
+            tables[index] = tables[index].append_column(
+                key, columns[key].slice(start, length)
+            )
+        start += length
+    return pyarrow.concat_tables(tables, promote_options="default")
 
 
 def read_warehouse_manifest(root: str | Path) -> dict[str, Any]:
@@ -560,46 +723,101 @@ def read_warehouse_manifest(root: str | Path) -> dict[str, Any]:
     return manifest
 
 
+def _check_file(
+    table_dir: Path, file_name: str, entry: dict[str, Any], keys: list[str]
+) -> int:
+    """Check one file of a table and return its row count."""
+    import pyarrow.parquet
+
+    name = entry["table_name"]
+    relative = PurePosixPath(file_name)
+    if relative.is_absolute() or ".." in relative.parts:
+        raise ValueError(
+            f"table {name!r} lists the file {file_name!r}, which is not a "
+            "path inside the table"
+        )
+    file_path = table_dir / relative
+    if not file_path.is_file():
+        raise ValueError(f"manifest lists missing file {file_path} for table {name!r}")
+    directories = relative.parts[:-1]
+    if len(directories) != len(keys) or any(
+        not directory.startswith(f"{key}=")
+        for directory, key in zip(directories, keys, strict=True)
+    ):
+        raise ValueError(
+            f"file {file_name!r} of table {name!r} does not sit under the "
+            f"partition directories for keys {keys}"
+        )
+    schema_names = [*pyarrow.parquet.read_schema(file_path).names, *keys]
+    if schema_names != entry["columns"]:
+        raise ValueError(
+            f"manifest columns for {name!r} do not match the table's "
+            f"schema: {schema_names}"
+        )
+    return int(pyarrow.parquet.read_metadata(file_path).num_rows)
+
+
+def _check_entry(root: str | Path, entry: dict[str, Any]) -> None:
+    """Check one manifest entry against the files on disk."""
+    name = entry["table_name"]
+    if entry["role"] not in _ALLOWED_ROLES:
+        raise ValueError(
+            f"table {name!r} declares role {entry['role']!r}, which is "
+            "outside the specification's controlled vocabulary"
+        )
+    namespace, table = _namespace_and_table(name)
+    table_dir = Path(root) / namespace / table
+    declared = entry.get("files")
+    if declared is None:  # a writer that lists no files: find them
+        declared = sorted(
+            path.relative_to(table_dir).as_posix()
+            for path in table_dir.rglob("*.parquet")
+        )
+    if not declared:
+        raise ValueError(f"table {name!r} has no parquet files")
+    keys = list(entry.get("partition_keys", []))
+    rows = sum(_check_file(table_dir, file, entry, keys) for file in declared)
+    for field_name, actual in (
+        ("row_count", rows),
+        ("column_count", len(entry["columns"])),
+    ):
+        if field_name in entry and entry[field_name] != actual:
+            raise ValueError(
+                f"manifest {field_name} for {name!r} is {entry[field_name]}, "
+                f"but the files give {actual}"
+            )
+    for join_key in entry["join_keys"]:
+        if join_key not in entry["columns"]:
+            raise ValueError(f"join key {join_key!r} is not a column of table {name!r}")
+    status = entry.get("validation_status", "pass")
+    if status != "pass":
+        raise ValueError(
+            f"table {name!r} records validation_status {status!r}; only "
+            "'pass' means the table was read back and checked"
+        )
+
+
 def validate_warehouse(root: str | Path) -> dict[str, Any]:
     """Validate a warehouse root and return its manifest.
 
     Checks the specification's conformance core: the manifest exists and
     parses with a semver ``warehouse_spec_version``; every entry carries
     the required fields with a unique dotted ``table_name``; the ``role``
-    comes from the controlled vocabulary; every declared file exists and
-    reads back; the manifest ``columns`` match each file's actual schema;
-    and every ``join_key`` is a column.
+    comes from the controlled vocabulary; every declared file exists, sits
+    under the table's partition directories and reads back; the manifest
+    ``columns`` (the file columns, then any ``partition_keys``) match each
+    file's schema; ``row_count`` and ``column_count``, when given, match the
+    files; every ``join_key`` is a column; and a recorded
+    ``validation_status`` is ``"pass"``. A manifest that lists no ``files``
+    for a table is checked against the parquet files found in its directory.
     """
     manifest = read_warehouse_manifest(root)
-
-    import pyarrow.parquet
-
+    status = manifest.get("validation_status", "pass")
+    if status != "pass":
+        raise ValueError(
+            f"the manifest records validation_status {status!r}; only "
+            "'pass' means the warehouse was read back and checked"
+        )
     for entry in manifest["tables"]:
-        if entry["role"] not in _ALLOWED_ROLES:
-            raise ValueError(
-                f"table {entry['table_name']!r} declares role "
-                f"{entry['role']!r}, which is outside the specification's "
-                "controlled vocabulary"
-            )
-        namespace, table = _namespace_and_table(entry["table_name"])
-        table_dir = Path(root) / namespace / table
-        for file_name in entry["files"]:
-            file_path = table_dir / file_name
-            if not file_path.is_file():
-                raise ValueError(
-                    f"manifest lists missing file {file_path} for table "
-                    f"{entry['table_name']!r}"
-                )
-            schema_names = list(pyarrow.parquet.read_schema(file_path).names)
-            if schema_names != entry["columns"]:
-                raise ValueError(
-                    f"manifest columns for {entry['table_name']!r} do not "
-                    f"match the table's schema: {schema_names}"
-                )
-        for join_key in entry["join_keys"]:
-            if join_key not in entry["columns"]:
-                raise ValueError(
-                    f"join key {join_key!r} is not a column of table "
-                    f"{entry['table_name']!r}"
-                )
+        _check_entry(root, entry)
     return manifest

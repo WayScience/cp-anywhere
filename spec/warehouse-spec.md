@@ -1,15 +1,25 @@
 # Vendored copy: Cytomining Warehouse Specification
 
-This file is a point-in-time copy of the Cytomining Warehouse Specification,
-vendored so cp-anywhere's conformance layer (`src/cp_anywhere/warehouse.py`)
-can track it as the ecosystem spec evolves.
+This file is a copy of the Cytomining Warehouse Specification, vendored so
+cp-anywhere's conformance layer (`src/cp_anywhere/warehouse.py`) can track it
+as the ecosystem spec evolves.
 
 - Upstream source: WayScience/iceberg-bioimage `docs/src/warehouse-spec.md`
 - Upstream revision: `07279c13ab0ea1e4e787ea2dc6a733926e339b73`
   (committed 2026-04-20)
 - Spec status upstream: Draft, intended to be normative for the ecosystem
-- cp-anywhere's declared `warehouse_spec_version` for this revision:
-  `0.1.0` (see `src/cp_anywhere/warehouse.py`)
+- cp-anywhere's declared `warehouse_spec_version` for this text: `0.2.0`
+  (see `src/cp_anywhere/warehouse.py`). The upstream revision above is `0.1.0`.
+- Local change, no requirement changed: everything specific to Apache Iceberg
+  is removed (the "Iceberg-style" framing, the links to the Iceberg
+  specification, and the table-format notes that depend on Iceberg support).
+  Tables are still `<namespace>.<table>` directories.
+- Local additions, all optional and backward-compatible, so the version goes
+  from `0.1.0` to `0.2.0`: Hive-style partition directories inside a table
+  (section "Partitioned Tables"), and run provenance plus a read-back
+  `validation_status` in the manifest (section "Manifest"). They follow what
+  the RxRx19a reanalysis (`profiles/.../experiment=<e>/plate=<p>/`) and the NF1
+  organoid pipeline (`run_id`, `git_commit`, `validation_status`) already write.
 
 When upstream revises the spec, re-vendor the new text here, update the
 revision and the declared version above (bump per the specs own semantic
@@ -60,17 +70,27 @@ An implementation conforms to this specification if it satisfies all requirement
 ## Namespaces and Tables
 
 This section defines the required identifier format and filesystem mapping for tables.
-In this specification, “Apache Iceberg-style” means using a namespace-qualified table identifier (`<namespace>.<table>`) rather than a flat table name.
-See the [Apache Iceberg specification](https://iceberg.apache.org/spec/) for background on Iceberg table and namespace concepts.
+A table identifier is namespace-qualified (`<namespace>.<table>`) rather than a flat table name.
+A table is a directory of data files. Reading one needs no catalog service.
 
-1. A warehouse root **MUST** organize tables by Apache Iceberg-style namespace and table identifier.
+1. A warehouse root **MUST** organize tables by namespace and table identifier.
 1. A canonical namespace and table identifier **MUST** be represented as `<namespace>.<table>`.
 1. On local filesystems, `<namespace>.<table>` **MUST** map to `<warehouse_root>/<namespace>/<table>/`.
 1. On non-local filesystems or object storage (such as AWS S3 or Google Cloud Storage), `<namespace>.<table>` **MUST** map to a path or key prefix equivalent to `.../<namespace>/<table>/` beneath the warehouse root URI.
 
-For clarity, this follows Apache Iceberg's namespace + table identifier model.
 For example, `images.image_assets` means namespace: `images` and table: `image_assets`.
 In a local exported warehouse, that identifier maps to `<warehouse_root>/images/image_assets/`.
+
+### Partitioned Tables
+
+A table directory **MAY** split its data files into Hive-style partition directories, for example `profiles/cell_profiles/experiment=HRCE-1/plate=25/part-0.parquet`.
+
+1. A partitioned table's manifest entry **MUST** list the directory keys, in order, in `partition_keys`.
+1. Every directory level below the table directory **MUST** be named `<key>=<value>`, with the value URL-encoded, and **MUST** match `partition_keys` by position.
+1. The partition values **MAY** be absent from the data files. When they are, `columns` **MUST** list the file columns first and then the partition keys, so `columns` names everything a reader sees.
+1. A partition value **MUST NOT** be null.
+1. If a manifest entry lists `files`, each is a path inside the table directory, written with `/`, and **MUST NOT** be absolute or contain `..`. If it omits `files`, a reader finds the data files by walking the table directory.
+1. Partitioning **MUST NOT** change the table identifier, role or join keys.
 
 ## Namespaces
 
@@ -101,9 +121,7 @@ This subsection defines how image-derived data should be represented under the `
 This subsection is informative and does not add conformance requirements.
 Parquet is the baseline default for tabular warehouse exports today.
 For image workflows, OME-Arrow and OME-Zarr are currently the most consistent fallback choices across the Cytomining ecosystem.
-Vortex is a promising future option for general tabular workloads once Apache Iceberg support is available.
 Lance is a promising future option for random-access-heavy workloads, including large image-oriented datasets with chunk-level access patterns, and readers may refer to the [Lance paper](https://doi.org/10.48550/arXiv.2504.15247) for background.
-Support status for these newer table formats in Apache Iceberg can be tracked at [apache/iceberg#12225](https://github.com/apache/iceberg/issues/12225).
 Implementations may adopt additional formats over time, but they should preserve interoperability-first defaults when cross-tool compatibility is required.
 
 ## Tables
@@ -182,6 +200,10 @@ This section defines the required structure and semantics of `warehouse_manifest
 1. Manifest entries **MUST** include the following fields: `table_name`, `role`, `format`, `join_keys`, and `columns`.
 1. Table names **MUST** be unique within a manifest.
 1. Metadata **MUST** include enough information for a reader to determine role, analysis level, and profile compatibility without inspecting table contents.
+1. Manifest entries **MAY** include `row_count`, `column_count`, `files` and `partition_keys`. When `row_count` or `column_count` is present, it **MUST** equal what the data files and `columns` give.
+1. A manifest **SHOULD** record run provenance at the top level: `run_id` (the run that made the warehouse), `git_commit` (the code version) and `source_image_root` (where the source images were read from). A producer **MUST NOT** record a value it does not have.
+1. A manifest and each of its entries **MAY** carry `validation_status`. A producer **MUST** write the value `pass` only after reading every table back and checking it against the manifest, and **MUST** otherwise omit the field. A reader **MUST** treat any other value as a warehouse that is not ready.
+1. A reader **MUST NOT** treat a missing optional field as a failure.
 
 ## Independent and External Writes
 

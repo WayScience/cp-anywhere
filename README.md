@@ -165,11 +165,9 @@ for examples, particle-based segmentation, and storage trade-offs.
 
 ### Warehouse export
 
-Results export to an
-[iceberg-bioimage](https://github.com/WayScience/iceberg-bioimage/blob/main/docs/src/warehouse-spec.md)-style
-warehouse (the specification is vendored in-repo at `spec/warehouse-spec.md`
-with its upstream revision, so the rules we abide by are versioned here and
-can evolve explicitly): namespace-qualified directories (`profiles.image_profiles`,
+Results export to a plain-Parquet warehouse (the specification is vendored
+in-repo at `spec/warehouse-spec.md` with its upstream revision, so the rules we
+abide by are versioned here and can evolve explicitly): namespace-qualified directories (`profiles.image_profiles`,
 `profiles.cells_profiles`, optionally the joined
 `profiles.joined_profiles`), MorphEm wide embeddings under
 `embeddings.*`, and a spec-conforming `warehouse_manifest.json`
@@ -187,16 +185,24 @@ cp_anywhere.write_warehouse(
         cp_anywhere.WarehouseTable(
             name="quality_control.blur_flags",  # any namespace.* table
             data=[{"image_id": "...", "passed": True}],
+            partition_by=("plate",),  # optional: plate=<value>/ directories
         )
     ],
+    run_id="pilot-2026-12",  # optional provenance in the manifest
+    git_commit="493e865",
 )
 cp_anywhere.validate_warehouse("warehouse_root")
 ```
 
+A partitioned table keeps Hive-style directories such as
+`experiment=HRCE-1/plate=25/part-0.parquet`, so DuckDB and PyArrow read it
+without cp-anywhere. Before the manifest is written, every table is read back
+and checked, and only then is `validation_status: "pass"` recorded.
+
 `validate_warehouse` checks the manifest's required fields, the role
-vocabulary, and that every declared file matches the manifest's
-`columns`; `read_warehouse_table(root, "profiles.cells_profiles")`
-reads a table back.
+vocabulary, that every declared file matches the manifest's `columns`, and that
+row counts agree; `read_warehouse_table(root, "profiles.cells_profiles")`
+reads a table back, with any partition values as columns.
 
 MorphEm embeddings are a third optional family, but they are not an
 extra: the native kernel is behind the opt-in `morphem-model` Cargo
