@@ -159,18 +159,35 @@
 
 
 <li class="nav-item ">
-  <a class="nav-link nav-internal" href="single-cell-report.html">
+  <a class="nav-link nav-internal" href="cellpose-models.html">
+    Cellpose models and your own models
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="single-cell-report.html">
     Single-cell report
   </a>
 </li>
 
 
-<li class="nav-item ">
-  <a class="nav-link nav-internal" href="project-docs.html">
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="project-docs.html">
     Project documentation
   </a>
 </li>
 
+                </ul>
+            </li>
+            
   </ul>
 </nav></div>
       
@@ -288,6 +305,13 @@
 <li class="nav-item ">
   <a class="nav-link nav-internal" href="apr.html">
     Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="cellpose-models.html">
+    Cellpose models and your own models
   </a>
 </li>
 
@@ -486,6 +510,8 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.ome.ImageMetadata.channel_windows">channel_windows (src.cp_anywhere.ome.ImageMetadata attribute)</a>
 </li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.check_reference">check_reference() (src.cp_anywhere.models.ModelRegistry method)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline">ClassicalPipeline (class in src.cp_anywhere.autosegment)</a>
 </li>
   </ul></td>
@@ -624,14 +650,16 @@
 <h2 id="G">G</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.get">get() (src.cp_anywhere.models.ModelRegistry method)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.GranularityStep.granular_spectrum_length">granular_spectrum_length (src.cp_anywhere.cppipe.GranularityStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.Pipeline.granularity_steps">granularity_steps (src.cp_anywhere.cppipe.Pipeline attribute)</a>
 </li>
-      <li><a href="python-api.html#src.cp_anywhere.cppipe.GranularityStep">GranularityStep (class in src.cp_anywhere.cppipe)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="python-api.html#src.cp_anywhere.cppipe.GranularityStep">GranularityStep (class in src.cp_anywhere.cppipe)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.TextureStep.gray_levels">gray_levels (src.cp_anywhere.cppipe.TextureStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.ImageQualityStep.groups">groups (src.cp_anywhere.cppipe.ImageQualityStep attribute)</a>
@@ -810,9 +838,19 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.segment.SizeResolution.min_diameter">min_diameter (src.cp_anywhere.segment.SizeResolution attribute)</a>
 </li>
+      <li><a href="python-api.html#src.cp_anywhere.cppipe.FlagCriterion.minimum">minimum (src.cp_anywhere.cppipe.FlagCriterion attribute)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelError">ModelError</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelInfo">ModelInfo (class in src.cp_anywhere.models)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="python-api.html#src.cp_anywhere.cppipe.FlagCriterion.minimum">minimum (src.cp_anywhere.cppipe.FlagCriterion attribute)</a>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry">ModelRegistry (class in src.cp_anywhere.models)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.models">models() (src.cp_anywhere.models.ModelRegistry method)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelSegmentation">ModelSegmentation (class in src.cp_anywhere.models)</a>
 </li>
       <li>
     module
@@ -829,6 +867,8 @@
         <li><a href="python-api.html#module-src.cp_anywhere.dog">src.cp_anywhere.dog</a>
 </li>
         <li><a href="python-api.html#module-src.cp_anywhere.io">src.cp_anywhere.io</a>
+</li>
+        <li><a href="python-api.html#module-src.cp_anywhere.models">src.cp_anywhere.models</a>
 </li>
         <li><a href="python-api.html#module-src.cp_anywhere.morphem">src.cp_anywhere.morphem</a>
 </li>
@@ -1013,6 +1053,10 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.quality.Reason">Reason (class in src.cp_anywhere.quality)</a>
 </li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.register">register() (src.cp_anywhere.models.ModelRegistry method)</a>
+</li>
+      <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.register_builtin_nuclei">register_builtin_nuclei() (src.cp_anywhere.models.ModelRegistry method)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.quality.QualityGateResult.rejected">rejected (src.cp_anywhere.quality.QualityGateResult property)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.api.MeasurementResult.relationships">relationships (src.cp_anywhere.api.MeasurementResult attribute)</a>
@@ -1031,10 +1075,10 @@
 </li>
       <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportField">ReportField (class in src.cp_anywhere.single_cell_report)</a>
 </li>
-      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportOptions">ReportOptions (class in src.cp_anywhere.single_cell_report)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="python-api.html#src.cp_anywhere.single_cell_report.ReportOptions">ReportOptions (class in src.cp_anywhere.single_cell_report)</a>
+</li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.IlluminationCalculateStep.rescale_option">rescale_option (src.cp_anywhere.cppipe.IlluminationCalculateStep attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.SaveImagesStep.resolve_filename">resolve_filename() (src.cp_anywhere.cppipe.SaveImagesStep method)</a>
@@ -1100,7 +1144,11 @@
       <li><a href="python-api.html#src.cp_anywhere.autosegment.ClassicalPipeline.seeded_settings">seeded_settings() (src.cp_anywhere.autosegment.ClassicalPipeline method)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.AutoSegmentResult.segment">segment() (src.cp_anywhere.autosegment.AutoSegmentResult method)</a>
+
+      <ul>
+        <li><a href="python-api.html#src.cp_anywhere.models.ModelRegistry.segment">(src.cp_anywhere.models.ModelRegistry method)</a>
 </li>
+      </ul></li>
       <li><a href="python-api.html#src.cp_anywhere.cppipe.Pipeline.segmentation_steps">segmentation_steps (src.cp_anywhere.cppipe.Pipeline attribute)</a>
 </li>
       <li><a href="python-api.html#src.cp_anywhere.autosegment.SegmentationOutcome">SegmentationOutcome (class in src.cp_anywhere.autosegment)</a>
@@ -1213,6 +1261,13 @@
 
       <ul>
         <li><a href="python-api.html#module-src.cp_anywhere.io">module</a>
+</li>
+      </ul></li>
+      <li>
+    src.cp_anywhere.models
+
+      <ul>
+        <li><a href="python-api.html#module-src.cp_anywhere.models">module</a>
 </li>
       </ul></li>
       <li>

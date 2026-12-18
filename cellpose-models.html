@@ -1,0 +1,882 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Cellpose models and your own models &#8212; cp-anywhere  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=05d2301c" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+
+    <script src="_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'cellpose-models';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Single-cell report" href="single-cell-report.html" />
+    <link rel="prev" title="Adaptive particle image storage" href="apr.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class=" navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">cp-anywhere</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class=" navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="cell-profiling-anywhere.html">
+    Cell Profiling Anywhere
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="browser-demo.html">
+    Cell profiling in your browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="python-api.html">
+    Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="apr.html">
+    Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#">
+    Cellpose models and your own models
+  </a>
+</li>
+
+            <li class="nav-item dropdown">
+                <button class="btn dropdown-toggle nav-item" type="button"
+                data-bs-toggle="dropdown" aria-expanded="false"
+                aria-controls="pst-nav-more-links">
+                    More
+                </button>
+                <ul id="pst-nav-more-links" class="dropdown-menu">
+                    
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="single-cell-report.html">
+    Single-cell report
+  </a>
+</li>
+
+
+<li class=" ">
+  <a class="nav-link dropdown-item nav-internal" href="project-docs.html">
+    Project documentation
+  </a>
+</li>
+
+                </ul>
+            </li>
+            
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/wayscience/cp-anywhere" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="cell-profiling-anywhere.html">
+    Cell Profiling Anywhere
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="browser-demo.html">
+    Cell profiling in your browser
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="python-api.html">
+    Python API
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="apr.html">
+    Adaptive particle image storage
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="#">
+    Cellpose models and your own models
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="single-cell-report.html">
+    Single-cell report
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="project-docs.html">
+    Project documentation
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
+    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/wayscience/cp-anywhere" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"></div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Cellpose models and your own models</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="cellpose-models-and-your-own-models">
+<h1>Cellpose models and your own models<a class="headerlink" href="#cellpose-models-and-your-own-models" title="Link to this heading">#</a></h1>
+<p>cp-anywhere can run the Cellpose <code class="docutils literal notranslate"><span class="pre">nuclei</span></code> model that ships with it, and any
+compatible Cellpose model you bring yourself. A model you bring is registered
+from two files, a JSON manifest and an ONNX network. You do not need a new
+cp-anywhere release, PyTorch or Cellpose to run it. The same code runs in
+Python, Rust and the browser, and gives the same labels.</p>
+<p>This is the first step of the plan in the Cellpose extension specification. It
+adds the registry, your own models and a second input channel. It does not yet
+add the <code class="docutils literal notranslate"><span class="pre">cyto3</span></code> model to the package, the other official models, the
+transformer models, automatic selection in AutoSegment, or other model families.
+See <a class="reference internal" href="#what-is-not-done-yet">what is not done yet</a>.</p>
+<p>You need a native build with the <code class="docutils literal notranslate"><span class="pre">cellpose-model</span></code> feature:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>maturin<span class="w"> </span>develop<span class="w"> </span>--release<span class="w"> </span>--features<span class="w"> </span>cellpose-model
+</pre></div>
+</div>
+<section id="run-the-bundled-model">
+<h2>Run the bundled model<a class="headerlink" href="#run-the-bundled-model" title="Link to this heading">#</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">cp_anywhere</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cp</span>
+
+<span class="n">registry</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">models</span><span class="o">.</span><span class="n">ModelRegistry</span><span class="p">()</span>
+<span class="n">nuclei</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">register_builtin_nuclei</span><span class="p">()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">nuclei</span><span class="o">.</span><span class="n">identity</span><span class="p">)</span>
+<span class="c1"># nuclei@sha256:a4b93f89f74f2c2898132214ccfe9037fed8d5cfb37efa3b4040f86fbd61fae0</span>
+
+<span class="n">image</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">&quot;fixtures/real/real_bbbc007/DNA.npy&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">nuclei</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mi">17</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">object_count</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">labels</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">result</span><span class="o">.</span><span class="n">labels</span><span class="o">.</span><span class="n">dtype</span><span class="p">)</span>
+<span class="c1"># 8 (128, 128) uint32</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">result.effective</span></code> lists what the run used: the model and its digest, the
+diameter, the thresholds, how the two channels were filled, and the image shape.
+Save it with your results.</p>
+</section>
+<section id="bring-your-own-model">
+<h2>Bring your own model<a class="headerlink" href="#bring-your-own-model" title="Link to this heading">#</a></h2>
+<ol class="arabic">
+<li><p><strong>Get weights you trust.</strong> A Cellpose 2.x or 3.x two-channel network, such as
+one you fine-tuned. Only convert weights from a source you trust.</p></li>
+<li><p><strong>Convert them once, offline.</strong> The converter needs Cellpose 3.1.1.1 and
+PyTorch. cp-anywhere does not.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>venv<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.11<span class="w"> </span>/tmp/cellpose-ref
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--python<span class="w"> </span>/tmp/cellpose-ref/bin/python<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s1">&#39;torch==2.8.0&#39;</span><span class="w"> </span><span class="s1">&#39;cellpose==3.1.1.1&#39;</span><span class="w"> </span><span class="s1">&#39;onnx==1.17.0&#39;</span><span class="w"> </span>onnxruntime<span class="w"> </span>numpy
+/tmp/cellpose-ref/bin/python<span class="w"> </span>scripts/cellpose/export_model.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--workdir<span class="w"> </span>/tmp/cellpose-work<span class="w"> </span>--out-dir<span class="w"> </span>my-model<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--checkpoint<span class="w"> </span>models/CP_20220729_LC2nuclei<span class="w"> </span>--trusted<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--id<span class="w"> </span>mylab/ao-nuclei<span class="w"> </span>--trained-with<span class="w"> </span><span class="m">2</span>.2.3<span class="w"> </span>--target<span class="w"> </span>nuclei<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--secondary<span class="w"> </span>unused<span class="w"> </span>--diameter<span class="w"> </span><span class="m">60</span><span class="w"> </span>--source<span class="w"> </span><span class="s2">&quot;internal: AO live cells&quot;</span>
+</pre></div>
+</div>
+<p>This writes <code class="docutils literal notranslate"><span class="pre">my-model/model.onnx</span></code>, <code class="docutils literal notranslate"><span class="pre">my-model/model.json</span></code> and an export
+report with the head parity it measured. <code class="docutils literal notranslate"><span class="pre">--trained-with</span></code> is the Cellpose
+version that trained the checkpoint and must be 2.x or 3.x. The <code class="docutils literal notranslate"><span class="pre">diam_mean</span></code>
+comes from the loaded model, not from a guess. For an official model use
+<code class="docutils literal notranslate"><span class="pre">--official</span> <span class="pre">cyto3</span></code> instead of <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+</li>
+<li><p><strong>Register it.</strong> Give the path to <code class="docutils literal notranslate"><span class="pre">model.json</span></code>. The files it names are read
+from that folder and nowhere else.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">info</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;my-model/model.json&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">identity</span><span class="p">)</span>  <span class="c1"># mylab/ao-nuclei@sha256:...</span>
+</pre></div>
+</div>
+</li>
+<li><p><strong>Check it on labels you trust.</strong></p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">report</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">check_reference</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">trusted_labels</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">&quot;exact&quot;</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">&quot;mismatched_pixels&quot;</span><span class="p">],</span> <span class="n">report</span><span class="p">[</span><span class="s2">&quot;foreground_iou&quot;</span><span class="p">])</span>
+</pre></div>
+</div>
+</li>
+<li><p><strong>Segment, and keep the identity.</strong> Save <code class="docutils literal notranslate"><span class="pre">info.identity</span></code> and
+<code class="docutils literal notranslate"><span class="pre">result.effective</span></code> with your results. To replay a run later, register the
+same files again. cp-anywhere will not download or swap in another model.</p></li>
+</ol>
+<p>A model with a nuclear anchor takes it as the second plane:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">info</span><span class="p">,</span> <span class="n">secondary</span><span class="o">=</span><span class="n">nuclei_plane</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="what-registration-checks">
+<h2>What registration checks<a class="headerlink" href="#what-registration-checks" title="Link to this heading">#</a></h2>
+<p>Registration checks, in this order, before anything runs:</p>
+<ul class="simple">
+<li><p>the manifest is strict JSON with every required setting. Unknown fields,
+missing settings and unsupported values are errors, never defaults;</p></li>
+<li><p>the model id is <code class="docutils literal notranslate"><span class="pre">namespace/name</span></code>, is not a built-in id such as <code class="docutils literal notranslate"><span class="pre">nuclei</span></code> or
+<code class="docutils literal notranslate"><span class="pre">cyto3</span></code>, and does not use a namespace that belongs to cp-anywhere;</p></li>
+<li><p>the artifact is the declared size and has the declared SHA-256;</p></li>
+<li><p>the graph uses only standard ONNX operators, keeps its weights inside the file,
+has a float32 <code class="docutils literal notranslate"><span class="pre">(batch,</span> <span class="pre">2,</span> <span class="pre">height,</span> <span class="pre">width)</span></code> input with dynamic batch and spatial
+axes, and has the named flows output with three channels;</p></li>
+<li><p>the network runs on a small probe tile and returns finite flows.</p></li>
+</ul>
+<p>That is structural and runtime validation. <strong>It says nothing about how well the
+model segments your images.</strong> Use <code class="docutils literal notranslate"><span class="pre">check_reference</span></code> on labels you trust. A hash
+shows which file you have. It does not show the file is safe or correct.</p>
+<p>A model id and digest name one model. Two models may share a display name. One
+id may hold two networks (for example after you retrain it); then you must give
+the digest, and an id alone is refused as ambiguous. Registering the same model
+twice returns the first entry. The same id and network with a different manifest
+is a conflict.</p>
+</section>
+<section id="the-manifest">
+<h2>The manifest<a class="headerlink" href="#the-manifest" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">export_model.py</span></code> writes this file. Edit it only if you know what a field does.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;schema_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;id&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;mylab/ao-nuclei&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;display_name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;AO nuclei (live MCF-7)&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;adapter&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;name&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cellpose-cpnet&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;upstream&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;framework&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cellpose&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;2.2.3&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;checkpoint&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;CP_20220729_LC2nuclei&quot;</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;provenance&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;origin&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user_supplied&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;source&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;internal: AO live cells&quot;</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;target&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;nuclei&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;channels&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;count&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;secondary&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;unused&quot;</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;network&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;artifact&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;network&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;input&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;layout&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;NCHW&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;dtype&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;float32&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;channels&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span>
+<span class="w">    </span><span class="nt">&quot;outputs&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;flows&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;flows&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;style&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;style&quot;</span><span class="p">,</span>
+<span class="w">                </span><span class="nt">&quot;flow_components&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">&quot;flow_y&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;flow_x&quot;</span><span class="p">,</span><span class="w"> </span><span class="s2">&quot;cell_probability&quot;</span><span class="p">]}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;preprocessing&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;normalize&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;percentile_1_99&quot;</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;tile&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">224</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;overlap&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.1</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;defaults&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;diam_mean&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">30.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;diameter&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">60.0</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;cellprob_threshold&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">,</span>
+<span class="w">               </span><span class="nt">&quot;flow_threshold&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.4</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;min_size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">15</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;max_size_fraction&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">0.4</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;niter&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;artifacts&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;network&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;file&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;model.onnx&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;sha256&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;…&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">26486794</span><span class="p">}}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">namespace/name</span></code>. Lowercase letters, digits, <code class="docutils literal notranslate"><span class="pre">.</span></code>, <code class="docutils literal notranslate"><span class="pre">_</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">provenance.origin</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">third_party</span></code> or <code class="docutils literal notranslate"><span class="pre">user_supplied</span></code>. <code class="docutils literal notranslate"><span class="pre">official</span></code> is only for models cp-anywhere ships. This says who made the weights. It is not a claim that the model works well.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">target</span></code></p></td>
+<td><p>What the model segments, such as <code class="docutils literal notranslate"><span class="pre">nuclei</span></code> or <code class="docutils literal notranslate"><span class="pre">cells</span></code>. A request for another target is refused.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">channels.secondary</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">unused</span></code> (always zero, like <code class="docutils literal notranslate"><span class="pre">nuclei</span></code>), <code class="docutils literal notranslate"><span class="pre">optional</span></code> (a nuclear anchor, zero when left out) or <code class="docutils literal notranslate"><span class="pre">required</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">defaults</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">diam_mean</span></code>, <code class="docutils literal notranslate"><span class="pre">cellprob_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">flow_threshold</span></code> (<code class="docutils literal notranslate"><span class="pre">null</span></code> switches the flow check off), <code class="docutils literal notranslate"><span class="pre">min_size</span></code> and <code class="docutils literal notranslate"><span class="pre">max_size_fraction</span></code> must be present. <code class="docutils literal notranslate"><span class="pre">diameter</span></code> is the model’s own default; leave it out and every request must give one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">artifacts</span></code></p></td>
+<td><p>The file name is for people. The bytes are matched by the key <code class="docutils literal notranslate"><span class="pre">network</span></code> and checked against <code class="docutils literal notranslate"><span class="pre">sha256</span></code> and <code class="docutils literal notranslate"><span class="pre">size</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conversion</span></code></p></td>
+<td><p>Optional. How the file was made: <code class="docutils literal notranslate"><span class="pre">tool</span></code>, <code class="docutils literal notranslate"><span class="pre">tool_version</span></code>, <code class="docutils literal notranslate"><span class="pre">onnx_opset</span></code>, <code class="docutils literal notranslate"><span class="pre">source_sha256</span></code> (the checkpoint) and <code class="docutils literal notranslate"><span class="pre">environment</span></code> (tool versions). <code class="docutils literal notranslate"><span class="pre">onnx_opset</span></code> must match the graph or the model is refused. <code class="docutils literal notranslate"><span class="pre">export_model.py</span></code> writes it.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="settings-and-the-effective-record">
+<h2>Settings and the effective record<a class="headerlink" href="#settings-and-the-effective-record" title="Link to this heading">#</a></h2>
+<p>Any setting you leave out comes from the manifest. <code class="docutils literal notranslate"><span class="pre">flow_threshold=None</span></code> turns
+the flow check off. <code class="docutils literal notranslate"><span class="pre">diameter</span></code> is in pixels. Every run returns the settings it
+used (<code class="docutils literal notranslate"><span class="pre">ModelSegmentation.effective</span></code>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">registry</span><span class="o">.</span><span class="n">segment</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">nuclei</span><span class="p">,</span> <span class="n">diameter</span><span class="o">=</span><span class="mi">34</span><span class="p">,</span> <span class="n">flow_threshold</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">effective</span><span class="p">[</span><span class="s2">&quot;rescale&quot;</span><span class="p">]</span>  <span class="c1"># 0.5, which is diam_mean / diameter</span>
+<span class="n">result</span><span class="o">.</span><span class="n">effective</span><span class="p">[</span><span class="s2">&quot;niter&quot;</span><span class="p">]</span>  <span class="c1"># 400</span>
+<span class="n">result</span><span class="o">.</span><span class="n">effective</span><span class="p">[</span><span class="s2">&quot;channels&quot;</span><span class="p">]</span>  <span class="c1"># {&#39;primary&#39;: &#39;image&#39;, &#39;secondary&#39;: &#39;zero_filled&#39;}</span>
+</pre></div>
+</div>
+</section>
+<section id="errors">
+<h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">#</a></h2>
+<p>Every error starts with a stable code in brackets, in all three languages. In
+Python it is <code class="docutils literal notranslate"><span class="pre">ModelError.code</span></code>.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">invalid_manifest</span></code></p></td>
+<td><p>The manifest is not valid or is missing something.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reserved_id</span></code></p></td>
+<td><p>The id is a built-in id, or in a namespace that belongs to cp-anywhere.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">unknown_model</span></code></p></td>
+<td><p>No registered model matches the id and digest.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ambiguous_model</span></code></p></td>
+<td><p>The id holds several networks. Give the digest.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conflict</span></code></p></td>
+<td><p>The id and network are registered with a different manifest.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">missing_artifact</span></code></p></td>
+<td><p>A declared file was not supplied.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">digest_mismatch</span></code></p></td>
+<td><p>The file is not the declared size or SHA-256.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">unsupported_architecture</span></code></p></td>
+<td><p>A network or family this build does not run.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">unsupported_option</span></code></p></td>
+<td><p>A setting this build does not support, or a wrong target.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">invalid_channels</span></code></p></td>
+<td><p>The second plane does not fit the model’s channel rules.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">invalid_parameter</span></code></p></td>
+<td><p>A bad diameter, threshold, size or unknown setting.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">invalid_input</span></code></p></td>
+<td><p>A bad image: empty, not finite, wrong size.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resource_limit</span></code></p></td>
+<td><p>A size or count limit was reached.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">runtime</span></code></p></td>
+<td><p>The network or decode failed while running.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A constant image is a valid, empty result with <code class="docutils literal notranslate"><span class="pre">object_count</span> <span class="pre">==</span> <span class="pre">0</span></code>. It is not an
+error. A bad input is never returned as an empty result.</p>
+</section>
+<section id="limits">
+<h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
+<p>A registry holds up to 32 models. A manifest may be up to 1 MiB, a network up to
+512 MiB with up to 20,000 graph nodes, and an image up to 16,777,216 pixels.
+Change them with <code class="docutils literal notranslate"><span class="pre">ModelRegistry(max_models=…,</span> <span class="pre">max_pixels=…,</span> <span class="pre">max_artifact_bytes=…)</span></code>.
+Cancellation is not available yet. The limits are the only bound on a run. A
+registry runs one segmentation at a time: calls from several threads wait for
+each other.</p>
+</section>
+<section id="rust">
+<h2>Rust<a class="headerlink" href="#rust" title="Link to this heading">#</a></h2>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="k">use</span><span class="w"> </span><span class="n">cp_anywhere</span><span class="p">::</span><span class="n">model_registry</span><span class="p">::{</span><span class="n">ModelRegistry</span><span class="p">,</span><span class="w"> </span><span class="n">SegmentSettings</span><span class="p">};</span>
+
+<span class="kd">let</span><span class="w"> </span><span class="n">onnx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="p">::</span><span class="n">fs</span><span class="p">::</span><span class="n">read</span><span class="p">(</span><span class="s">&quot;src/cp_anywhere/data/cellpose/nucleitorch_0.onnx&quot;</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="k">mut</span><span class="w"> </span><span class="n">registry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ModelRegistry</span><span class="p">::</span><span class="n">new</span><span class="p">();</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">nuclei</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">registry</span><span class="p">.</span><span class="n">register_builtin_nuclei</span><span class="p">(</span><span class="o">&amp;</span><span class="n">onnx</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">settings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SegmentSettings</span><span class="p">::</span><span class="n">from_json</span><span class="p">(</span><span class="s">r#&quot;{&quot;model&quot;: &quot;nuclei&quot;, &quot;diameter&quot;: 17}&quot;#</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<span class="kd">let</span><span class="w"> </span><span class="n">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">registry</span><span class="p">.</span><span class="n">segment</span><span class="p">(</span><span class="o">&amp;</span><span class="n">settings</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">image</span><span class="p">,</span><span class="w"> </span><span class="nb">None</span><span class="p">,</span><span class="w"> </span><span class="n">rows</span><span class="p">,</span><span class="w"> </span><span class="n">cols</span><span class="p">)</span><span class="o">?</span><span class="p">;</span>
+<span class="fm">println!</span><span class="p">(</span><span class="s">&quot;{} objects from {}&quot;</span><span class="p">,</span><span class="w"> </span><span class="n">result</span><span class="p">.</span><span class="n">object_count</span><span class="p">,</span><span class="w"> </span><span class="n">nuclei</span><span class="p">.</span><span class="n">identity</span><span class="p">);</span>
+</pre></div>
+</div>
+<p>Your own model: <code class="docutils literal notranslate"><span class="pre">registry.register(manifest_json,</span> <span class="pre">&amp;[(&quot;network&quot;,</span> <span class="pre">network_bytes)])</span></code>.
+Pass the second plane as <code class="docutils literal notranslate"><span class="pre">Some(&amp;plane)</span></code> to <code class="docutils literal notranslate"><span class="pre">segment</span></code>. Build with
+<code class="docutils literal notranslate"><span class="pre">--features</span> <span class="pre">cellpose-model</span></code>.</p>
+</section>
+<section id="in-the-browser">
+<h2>In the browser<a class="headerlink" href="#in-the-browser" title="Link to this heading">#</a></h2>
+<p>The browser gives your code the bytes of files the user picked. The page never
+fetches a model and never uploads one. Run inference in a Web Worker so the page
+stays responsive. The page below stages the picked files, registers them and
+segments:</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span class="c1">// worker.js</span>
+<span class="k">import</span><span class="w"> </span><span class="nx">init</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="kr">as</span><span class="w"> </span><span class="nx">wasm</span><span class="w"> </span><span class="kr">from</span><span class="w"> </span><span class="s1">&#39;./cp_anywhere.js&#39;</span><span class="p">;</span>
+<span class="k">await</span><span class="w"> </span><span class="nx">init</span><span class="p">();</span>
+<span class="kd">const</span><span class="w"> </span><span class="nx">registry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">wasm</span><span class="p">.</span><span class="nx">ModelRegistry</span><span class="p">(</span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span><span class="w"> </span><span class="c1">// 0 keeps each default limit</span>
+<span class="nx">onmessage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">({</span><span class="w"> </span><span class="nx">data</span><span class="w"> </span><span class="p">})</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">op</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">&#39;register&#39;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nx">registry</span><span class="p">.</span><span class="nx">stageArtifact</span><span class="p">(</span><span class="s1">&#39;network&#39;</span><span class="p">,</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nb">Uint8Array</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">network</span><span class="p">));</span><span class="w"> </span><span class="c1">// bytes from a file input</span>
+<span class="w">      </span><span class="nx">postMessage</span><span class="p">({</span><span class="w"> </span><span class="nx">info</span><span class="o">:</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">registry</span><span class="p">.</span><span class="nx">register</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">manifest</span><span class="p">))</span><span class="w"> </span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">const</span><span class="w"> </span><span class="nx">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">registry</span><span class="p">.</span><span class="nx">segment</span><span class="p">(</span><span class="nb">JSON</span><span class="p">.</span><span class="nx">stringify</span><span class="p">(</span><span class="nx">data</span><span class="p">.</span><span class="nx">settings</span><span class="p">),</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">image</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">secondary</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">rows</span><span class="p">,</span><span class="w"> </span><span class="nx">data</span><span class="p">.</span><span class="nx">cols</span><span class="p">);</span>
+<span class="w">      </span><span class="nx">postMessage</span><span class="p">({</span><span class="w"> </span><span class="nx">labels</span><span class="o">:</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">labels</span><span class="p">,</span><span class="w"> </span><span class="nx">objects</span><span class="o">:</span><span class="w"> </span><span class="nx">result</span><span class="p">.</span><span class="nx">objectCount</span><span class="p">,</span><span class="w"> </span><span class="nx">effective</span><span class="o">:</span><span class="w"> </span><span class="nb">JSON</span><span class="p">.</span><span class="nx">parse</span><span class="p">(</span><span class="nx">result</span><span class="p">.</span><span class="nx">effective</span><span class="p">)</span><span class="w"> </span><span class="p">});</span>
+<span class="w">      </span><span class="nx">result</span><span class="p">.</span><span class="nx">free</span><span class="p">();</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">postMessage</span><span class="p">({</span><span class="w"> </span><span class="nx">error</span><span class="o">:</span><span class="w"> </span><span class="nb">String</span><span class="p">(</span><span class="nx">error</span><span class="p">)</span><span class="w"> </span><span class="p">});</span><span class="w"> </span><span class="c1">// starts with [code]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">registry.registerBuiltinNuclei(onnxBytes)</span></code> registers the bundled model from its
+pinned bytes. Staged bytes are released after every <code class="docutils literal notranslate"><span class="pre">register</span></code>, whether or not it
+succeeded.</p>
+</section>
+<section id="what-was-verified">
+<h2>What was verified<a class="headerlink" href="#what-was-verified" title="Link to this heading">#</a></h2>
+<p>Everything below ran against the real Cellpose 3.1.1.1 on CPU with PyTorch 2.8.0.</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">nuclei</span></code>, through the registry.</strong> On the four existing probes, a registered
+copy gives the same labels as the original <code class="docutils literal notranslate"><span class="pre">cellpose_segment</span></code> path, pixel for
+pixel. The two probes without a rescale or flow-check removal also match real
+Cellpose exactly. The other two stay within the bounds the Cellpose notice
+already documents.</p></li>
+<li><p><strong>A second input plane.</strong> Two cases, with Actin as the second plane and with
+the planes swapped, match real Cellpose masks pixel for pixel. <code class="docutils literal notranslate"><span class="pre">nuclei</span></code> was
+trained with an empty second plane, so this checks that the plane reaches the
+network the way Cellpose feeds it. It does not show good segmentation.</p></li>
+<li><p><strong>A model the build never saw.</strong> The official <code class="docutils literal notranslate"><span class="pre">cyto3</span></code> weights were converted
+with <code class="docutils literal notranslate"><span class="pre">export_model.py</span></code> (head difference from PyTorch at most 1.9e-5 for flows
+and 6e-8 for style). They are not in the package. Registered from files, they
+reproduce real Cellpose masks pixel for pixel on a two-channel case (10 cells)
+and a one-channel case (11 cells) of BBBC007, in Rust, in Python, in Node
+WebAssembly and in real Chrome. Run it yourself with
+<code class="docutils literal notranslate"><span class="pre">CELLPOSE_BYOM_DIR=&lt;exported</span> <span class="pre">folder&gt;</span></code>; see <code class="docutils literal notranslate"><span class="pre">tests/test_models.py</span></code>.</p></li>
+<li><p><strong>Refusals.</strong> 29 refused manifests and 15 refused requests give the same code in
+Rust, Python and WebAssembly. They come from one file written by hand,
+<code class="docutils literal notranslate"><span class="pre">crates/cp_anywhere/tests/fixtures/models/registry_cases.json</span></code>.</p></li>
+<li><p><strong>Browser.</strong> In Chrome the page registers files chosen with a file input, runs
+in a worker, keeps working with the network switched off, and requests nothing
+but its own files. The slowest gap in the page’s timer while segmenting was
+96 ms.</p></li>
+</ul>
+<p>These are checks on a handful of small fields. They show the code agrees with
+Cellpose. They do not show that any model is good for your images.</p>
+</section>
+<section id="what-is-not-done-yet">
+<h2>What is not done yet<a class="headerlink" href="#what-is-not-done-yet" title="Link to this heading">#</a></h2>
+<p>From the specification, in its own order:</p>
+<ul class="simple">
+<li><p>the <code class="docutils literal notranslate"><span class="pre">cyto3</span></code> model in the package, whole-cell plans that match nuclei to cells
+and derive cytoplasm, and the other official CPnet models (phases 1 and 2);</p></li>
+<li><p>model and target choices in AutoSegment, saved plans that record a model
+identity, and <code class="docutils literal notranslate"><span class="pre">.cppipe</span></code> export for <code class="docutils literal notranslate"><span class="pre">RunCellpose</span></code> (phase 4);</p></li>
+<li><p>the instance-label adapter and other model families (phase 5);</p></li>
+<li><p>Cellpose 4 transformer models (phase 6).</p></li>
+</ul>
+<p>Also not supported: Cellpose 4 networks, custom ONNX operators, external weight
+files, static input shapes, normalization other than the 1st and 99th percentile
+default, tile settings other than 224 with 0.1 overlap, automatic diameter
+estimation, flow and probability maps as output, test-time augmentation, 3D, and
+cancellation. These are refused with a code, not approximated.</p>
+<p>The official models were trained on data that includes some licensed CC-BY-NC.
+Read <code class="docutils literal notranslate"><span class="pre">src/cp_anywhere/data/cellpose/NOTICE.md</span></code> before using them in a setting
+where that matters. cp-anywhere does not certify the accuracy or the license of
+a model you bring.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="apr.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">Adaptive particle image storage</p>
+      </div>
+    </a>
+    <a class="right-next"
+       href="single-cell-report.html"
+       title="next page">
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">next</p>
+        <p class="prev-next-title">Single-cell report</p>
+      </div>
+      <i class="fa-solid fa-angle-right"></i>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Dave Bunten.
+      <br/>
+    
+  </p>
+</div>
+      
+    </div>
+  
+  
+    <div class="footer-items__center">
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

@@ -209,6 +209,314 @@ export class FeatureProjection {
 if (Symbol.dispose) FeatureProjection.prototype[Symbol.dispose] = FeatureProjection.prototype.free;
 
 /**
+ * A set of registered models. Create one per page (or per worker).
+ */
+export class ModelRegistry {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ModelRegistryFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_modelregistry_free(ptr, 0);
+    }
+    /**
+     * Segment, then compare with labels you trust. Returns the report as JSON.
+     * @param {string} settings_json
+     * @param {Float32Array | number[]} primary
+     * @param {Float32Array | number[] | null | undefined} secondary
+     * @param {number} rows
+     * @param {number} cols
+     * @param {Uint32Array | number[]} expected
+     * @returns {string}
+     */
+    checkReference(settings_json, primary, secondary, rows, cols, expected) {
+        let deferred8_0;
+        let deferred8_1;
+        try {
+            const val5 = +rows;
+            const val6 = +cols;
+            let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+            try {
+                ptr0 = passStringToWasm0(settings_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = passArrayF32ToWasm0(primary, wasm.__wbindgen_malloc_command_export);
+                len1 = WASM_VECTOR_LEN;
+                ptr2 = isLikeNone(secondary) ? 0 : passArrayF32ToWasm0(secondary, wasm.__wbindgen_malloc_command_export);
+                len2 = WASM_VECTOR_LEN;
+                ptr3 = passArray32ToWasm0(expected, wasm.__wbindgen_malloc_command_export);
+                len3 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr3) { wasm.__wbindgen_free_command_export(ptr3, len3 * 4, 4); }
+                if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 4, 4); }
+                if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+                if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.modelregistry_checkReference(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, val5, val6, ptr3, len3);
+            var ptr7 = ret[0];
+            var len7 = ret[1];
+            if (ret[3]) {
+                ptr7 = 0; len7 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred8_0 = ptr7;
+            deferred8_1 = len7;
+            return getStringFromWasm0(ptr7, len7);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred8_0, deferred8_1, 1);
+        }
+    }
+    /**
+     * Drop anything staged.
+     */
+    clearStaged() {
+        wasm.modelregistry_clearStaged(this.__wbg_ptr);
+    }
+    /**
+     * One model's info as JSON; `digest` is needed when an id has several networks.
+     * @param {string} model_id
+     * @param {string | null} [digest]
+     * @returns {string}
+     */
+    getJson(model_id, digest) {
+        let deferred4_0;
+        let deferred4_1;
+        try {
+            let ptr0, len0, ptr1, len1;
+            try {
+                ptr0 = passStringToWasm0(model_id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+                len0 = WASM_VECTOR_LEN;
+                ptr1 = isLikeNone(digest) ? 0 : passStringToWasm0(digest, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+                len1 = WASM_VECTOR_LEN;
+            } catch (e) {
+                if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+                if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+                throw e;
+            }
+            const ret = wasm.modelregistry_getJson(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var ptr3 = ret[0];
+            var len3 = ret[1];
+            if (ret[3]) {
+                ptr3 = 0; len3 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred4_0 = ptr3;
+            deferred4_1 = len3;
+            return getStringFromWasm0(ptr3, len3);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred4_0, deferred4_1, 1);
+        }
+    }
+    /**
+     * Every registered model, as a JSON list.
+     * @returns {string}
+     */
+    modelsJson() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.modelregistry_modelsJson(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * `0` for any limit keeps its default.
+     * @param {number} max_models
+     * @param {number} max_pixels
+     * @param {number} max_artifact_bytes
+     */
+    constructor(max_models, max_pixels, max_artifact_bytes) {
+        const ret = wasm.modelregistry_new(max_models, max_pixels, max_artifact_bytes);
+        this.__wbg_ptr = ret;
+        ModelRegistryFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Register the bundled `nuclei` model from its pinned ONNX bytes.
+     * @param {Uint8Array | number[]} onnx
+     * @returns {string}
+     */
+    registerBuiltinNuclei(onnx) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passArray8ToWasm0(onnx, wasm.__wbindgen_malloc_command_export);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.modelregistry_registerBuiltinNuclei(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Register a model from its manifest text and the staged artifacts. The
+     * staged bytes are released whether or not registration succeeds. Returns
+     * the model's info as JSON.
+     * @param {string} manifest_json
+     * @returns {string}
+     */
+    register(manifest_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(manifest_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.modelregistry_register(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Segment one image (`Float32Array`, row-major). `settingsJson` names the
+     * model and any settings that differ from its manifest.
+     * @param {string} settings_json
+     * @param {Float32Array | number[]} primary
+     * @param {Float32Array | number[] | null | undefined} secondary
+     * @param {number} rows
+     * @param {number} cols
+     * @returns {ModelSegmentation}
+     */
+    segment(settings_json, primary, secondary, rows, cols) {
+        const val4 = +rows;
+        const val5 = +cols;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(settings_json, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(primary, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(secondary) ? 0 : passArrayF32ToWasm0(secondary, wasm.__wbindgen_malloc_command_export);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free_command_export(ptr2, len2 * 4, 4); }
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.modelregistry_segment(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, val4, val5);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ModelSegmentation.__wrap(ret[0]);
+    }
+    /**
+     * Hold a model file's bytes under the manifest's artifact key
+     * (`"network"`) until the next `register`.
+     * @param {string} name
+     * @param {Uint8Array | number[]} bytes
+     */
+    stageArtifact(name, bytes) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        wasm.modelregistry_stageArtifact(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+}
+if (Symbol.dispose) ModelRegistry.prototype[Symbol.dispose] = ModelRegistry.prototype.free;
+
+/**
+ * Labels from one run. `labels` is a row-major `Uint32Array`, 0 for
+ * background and consecutive from 1; `effective` is the settings the run used,
+ * as JSON, to save with the result.
+ */
+export class ModelSegmentation {
+    static __wrap(ptr) {
+        const obj = Object.create(ModelSegmentation.prototype);
+        obj.__wbg_ptr = ptr;
+        ModelSegmentationFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ModelSegmentationFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_modelsegmentation_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get cols() {
+        const ret = wasm.modelsegmentation_cols(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {string}
+     */
+    get effective() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.modelsegmentation_effective(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free_command_export(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {Uint32Array}
+     */
+    get labels() {
+        const ret = wasm.modelsegmentation_labels(this.__wbg_ptr);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free_command_export(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get objectCount() {
+        const ret = wasm.modelsegmentation_objectCount(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    get rows() {
+        const ret = wasm.modelsegmentation_rows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+}
+if (Symbol.dispose) ModelSegmentation.prototype[Symbol.dispose] = ModelSegmentation.prototype.free;
+
+/**
  * The rows of one export. `summaryJson` holds everything but the bytes: the
  * image id, channels, image column name, and each row's scope, object id, box
  * and area. `imageBlob(i)` and `maskBlob(i)` are row `i`'s bytes, ready to
@@ -2229,6 +2537,12 @@ const CppipePipelineFinalization = (typeof FinalizationRegistry === 'undefined')
 const FeatureProjectionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_featureprojection_free(ptr, 1));
+const ModelRegistryFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_modelregistry_free(ptr, 1));
+const ModelSegmentationFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_modelsegmentation_free(ptr, 1));
 const ObjectCropTableFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_objectcroptable_free(ptr, 1));
@@ -2276,6 +2590,14 @@ function getDataViewMemory0() {
         cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
     }
     return cachedDataViewMemory0;
+}
+
+let cachedFloat32ArrayMemory0 = null;
+function getFloat32ArrayMemory0() {
+    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
+        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32ArrayMemory0;
 }
 
 let cachedFloat64ArrayMemory0 = null;
@@ -2352,6 +2674,13 @@ function passArray64ToWasm0(arg, malloc) {
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -2452,6 +2781,7 @@ function __wbg_finalize_init(instance, module) {
     wasmModule = module;
     cachedBigUint64ArrayMemory0 = null;
     cachedDataViewMemory0 = null;
+    cachedFloat32ArrayMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
     cachedUint16ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;

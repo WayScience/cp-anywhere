@@ -20,6 +20,7 @@ cell-profiling-anywhere
 browser-demo
 python-api
 apr
+cellpose-models
 single-cell-report
 project-docs
 ```
