@@ -148,6 +148,31 @@ def measure_sammed3d(
 ) -> dict[str, Any]: ...
 
 # Only present in native builds that enable the cellpose-model feature.
+class ModelRegistry:
+    def __init__(
+        self,
+        max_models: int | None = None,
+        max_pixels: int | None = None,
+        max_artifact_bytes: int | None = None,
+    ) -> None: ...
+    def register(self, manifest_json: str, artifacts: dict[str, bytes]) -> str: ...
+    def register_builtin_nuclei(self, onnx: bytes) -> str: ...
+    def models_json(self) -> str: ...
+    def get_json(self, model_id: str, digest: str | None = None) -> str: ...
+    def segment(
+        self,
+        settings_json: str,
+        primary: np.ndarray,
+        secondary: np.ndarray | None = None,
+    ) -> dict[str, Any]: ...
+    def check_reference(
+        self,
+        settings_json: str,
+        primary: np.ndarray,
+        expected: np.ndarray,
+        secondary: np.ndarray | None = None,
+    ) -> str: ...
+
 def cellpose_segment(
     image: np.ndarray,
     rows: int,

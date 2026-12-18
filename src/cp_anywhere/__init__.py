@@ -1,5 +1,6 @@
 """CellProfiler-compatible native measurements."""
 
+from . import models
 from .api import (
     MeasurementResult,
     measure,

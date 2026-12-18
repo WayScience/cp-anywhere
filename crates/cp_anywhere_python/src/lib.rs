@@ -14,6 +14,8 @@ mod image_quality;
 mod image_quality_summary;
 #[cfg(feature = "instanseg-model")]
 mod instanseg;
+#[cfg(feature = "cellpose-model")]
+mod model_registry;
 #[cfg(feature = "morphem-model")]
 mod morphem;
 mod object_export;
@@ -1493,6 +1495,8 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(sammed3d::measure_sammed3d, module)?)?;
     #[cfg(feature = "cellpose-model")]
     module.add_function(wrap_pyfunction!(cellpose::cellpose_segment, module)?)?;
+    #[cfg(feature = "cellpose-model")]
+    module.add_class::<model_registry::PyModelRegistry>()?;
     #[cfg(feature = "splinedist-model")]
     module.add_function(wrap_pyfunction!(splinedist::splinedist_segment, module)?)?;
     #[cfg(feature = "stardist-model")]

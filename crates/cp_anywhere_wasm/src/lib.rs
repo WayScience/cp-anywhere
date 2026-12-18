@@ -19,6 +19,8 @@ mod cell_compare;
 mod cppipe;
 mod illumination;
 mod image_quality_summary;
+#[cfg(feature = "cellpose-model")]
+mod model_registry;
 mod object_export;
 mod projection;
 
