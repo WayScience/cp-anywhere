@@ -140,10 +140,12 @@ lint.per-file-ignores."crates/**/tests/**/*.py" = [
 # for the traced wrapper module's `__init__` and `PLR2004` for the
 # tolerance literals in the parity checks, and `I001` so `import torch`
 # stays ahead of `cellpose` as the script's comment requires, for the
-# Cellpose model conversion script. It is a finished one-off, not part of
-# the package; `torch` and `cellpose` are imported lazily because they are
-# not project dependencies.
-lint.per-file-ignores."scripts/cellpose/convert.py" = [
+# Cellpose model conversion scripts (`convert.py` for the pinned `nuclei`
+# model, `export_model.py` for any trusted checkpoint). They are maintenance
+# tools, not part of the package; `torch` and `cellpose` are imported lazily
+# because they are not project dependencies. `PLR0913` covers the oracle
+# runner, which takes one argument per Cellpose `eval` setting it varies.
+lint.per-file-ignores."scripts/cellpose/{convert,export_model}.py" = [
   "ANN001",
   "ANN201",
   "ANN202",
@@ -152,6 +154,7 @@ lint.per-file-ignores."scripts/cellpose/convert.py" = [
   "F841",
   "I001",
   "PLC0415",
+  "PLR0913",
   "PLR2004",
 ]
 lint.per-file-ignores."scripts/cppipe/generate_fixtures.py" = [ "PLR0913" ]
@@ -335,6 +338,11 @@ lint.per-file-ignores."src/cp_anywhere/intensity_distribution.py" = [
 # imports so loading one file format doesn't require the others, and
 # `measure_files` stays usable without pandas imported at module load.
 lint.per-file-ignores."src/cp_anywhere/io.py" = [ "PLC0415" ]
+# Ignore `PLR0913` (`ModelRegistry.segment`'s keyword settings each name one
+# of the manifest's own decode settings, not incidental complexity to shrink)
+# and `ANN401` (`segment(**settings)` forwards those same keywords) for the
+# model registry API.
+lint.per-file-ignores."src/cp_anywhere/models.py" = [ "ANN401", "PLR0913" ]
 # Ignore `PLC0415` for the MorphEm family: the optional native kernel is
 # feature-gated, so its deferred imports (urllib in the fetch helper,
 # the native symbol) stay inside the functions that need them, and a
@@ -426,6 +434,9 @@ lint.per-file-ignores."tests/quality/test_{benchmark_report,candidate_results,ce
 # Optional SAM-Med3D fixture tests: the oracle fixture dict is loosely
 # typed (see the InstanSeg conversion looseness above); the family's
 # parity tests carry the same tolerance literals as the kernel's.
+# Ignore `PLR0913` (the test manifest builder takes one keyword per manifest
+# field a test varies) for the model registry tests.
+lint.per-file-ignores."tests/test_models.py" = [ "PLR0913" ]
 lint.per-file-ignores."tests/test_sammed3d.py" = [
   "ANN401",
   "E501",
@@ -492,13 +503,19 @@ maturin develop --uv --locked --features splinedist-model &&
 python -c 'from cp_anywhere._native import splinedist_segment' &&
 pytest --no-cov tests/quality/test_autosegment.py -k splinedist
 """
-# Exercise the opt-in Cellpose pipeline with the real model, not the
-# feature-off skips.
+# Exercise the opt-in Cellpose pipeline and the model registry with the real
+# model, not the feature-off skips. A positional test-name filter applies to
+# every target and would hide the integration tests (their names do not contain
+# "cellpose"), so each target runs on its own.
 tasks.test-cellpose.shell = """
-cargo test --locked -p cp-anywhere --features cellpose-model cellpose &&
+cargo test --locked -p cp-anywhere --features cellpose-model --lib cellpose &&
+cargo test --locked -p cp-anywhere --features cellpose-model --lib model_registry &&
+cargo test --locked -p cp-anywhere --features cellpose-model --test cellpose_parity &&
+cargo test --locked -p cp-anywhere --features cellpose-model --test model_registry &&
 maturin develop --uv --locked --features cellpose-model &&
-python -c 'from cp_anywhere._native import cellpose_segment' &&
-pytest --no-cov tests/quality/test_autosegment.py -k cellpose
+python -c 'from cp_anywhere._native import ModelRegistry, cellpose_segment' &&
+pytest --no-cov tests/quality/test_autosegment.py -k cellpose &&
+pytest --no-cov tests/test_models.py
 """
 # Exercise the opt-in MorphEm family with the pinned graph. The graph is
 # not committed (~86 MB): the task requires MORPHEM_ONNX and explains how

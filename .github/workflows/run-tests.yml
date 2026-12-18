@@ -364,6 +364,8 @@ jobs:
         run: node scripts/wasm/check_apr.mjs
       - name: Check WASM feature projection bit parity with Python and Rust
         run: node scripts/wasm/check_projection.mjs
+      - name: Check the WASM model registry against Cellpose and Python/Rust
+        run: node scripts/wasm/check_models.mjs
       - name: Check the WASM MorphEm embedder against the oracle fixture
         run: >-
           node scripts/wasm/check_morphem.mjs crates/cp_anywhere_wasm/pkg
@@ -375,6 +377,8 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium
+      - name: Check model registration and segmentation in Chromium
+        run: node examples/browser-vite/check-models.mjs
       - name: Build the example single-cell report and check it in Chromium
         run: |
           uv run --frozen python scripts/reports/build_example_report.py \

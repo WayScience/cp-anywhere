@@ -78,3 +78,21 @@ documented like the repo's single adaptive-threshold fixture exception:
    label-exactly.
 
 `scripts/cellpose/convert.py --verify-only` re-runs the head parity.
+
+## Models you bring
+
+`cp_anywhere.models` (and the Rust and WebAssembly registry behind it) runs
+other Cellpose CPnet networks from a manifest and an ONNX file. The bundled
+`nucleitorch_0.onnx` above is the only model shipped. A model you register keeps
+its own license and terms. cp-anywhere does not check or certify the license, the
+training data or the accuracy of a model you bring, and a SHA-256 shows which
+file you have, not that it is safe or correct. Record the source and terms in the
+manifest (`provenance`).
+
+`scripts/cellpose/export_model.py` converts a trusted checkpoint (the same
+export as `convert.py`, with the same style-pooling adjustment recorded in the
+manifest's `known_deviations`). The official `cyto3` weights were converted with
+it to test the registry against a model this build does not contain; their
+SHA-256 (`2dc3087a8abd7da46d1ab0ddd5824639933cc3ff63b382af3fa1939a392db93c`) is
+pinned in the script. The converted file is not distributed with cp-anywhere.
+The same training-data caveat as for `nuclei` applies to `cyto3`.

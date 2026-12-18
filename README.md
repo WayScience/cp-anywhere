@@ -138,6 +138,24 @@ Rust and WebAssembly share (`project_features`); the report builder itself is
 Python only.
 See the [single-cell report guide](https://wayscience.github.io/cp-anywhere/single-cell-report.html).
 
+### Cellpose models and your own models
+
+Register the bundled Cellpose `nuclei` model, or a compatible model you bring
+as a JSON manifest and an ONNX file, then segment with it. The registry runs in
+the same Rust code in Python, Rust and the browser, and needs no PyTorch or
+Cellpose. It needs a build with the `cellpose-model` feature.
+See the [Cellpose models guide](https://wayscience.github.io/cp-anywhere/cellpose-models.html).
+
+```python
+import cp_anywhere as cp
+
+registry = cp.models.ModelRegistry()
+info = registry.register(
+    "my-model/model.json"
+)  # made by scripts/cellpose/export_model.py
+labels = registry.segment(image, info, diameter=60).labels
+```
+
 ### Adaptive particle storage
 
 Use `encode_apr` and `decode_apr` for optional adaptive storage of `uint16`

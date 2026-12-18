@@ -53,6 +53,13 @@ cp_anywhere.projection
 ```
 
 ```{eval-rst}
+cp_anywhere.models
+------------------
+.. automodule:: src.cp_anywhere.models
+   :members: ModelRegistry, ModelInfo, ModelSegmentation, ModelError
+```
+
+```{eval-rst}
 cp_anywhere.single_cell_report
 ------------------------------
 .. automodule:: src.cp_anywhere.single_cell_report
