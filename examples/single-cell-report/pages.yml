@@ -1,0 +1,93 @@
+# Template: publish a single-cell report to GitHub Pages.
+#
+# Copy this file to .github/workflows/report-pages.yml in the repository that
+# holds your report inputs, then change the two lines marked CHANGE ME.
+# One time, set Settings -> Pages -> Source to "GitHub Actions".
+#
+# Pull requests build and check the report but do not publish it. A push to
+# main builds, checks and publishes it. Publishing makes every crop image on
+# the page public, so get the normal data-sharing approval first.
+---
+# yamllint disable rule:line-length
+name: Report Pages
+
+"on":
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: report-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check the report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Build the report
+        # CHANGE ME: run your own build. build_report.py reads a samples.csv of
+        # image files; see its docstring. The report builder first ships in the
+        # release after 0.0.8, so this requirement fails clearly until then.
+        run: |
+          uv venv
+          uv pip install "cp-anywhere>0.0.8"
+          uv run python build_report.py samples.csv --output dist/report \
+            --title "My single-cell report" \
+            --setting "Segmentation=describe how the labels were made"
+      - name: Check the report in a real browser
+        # check-single-cell-report.mjs comes from the cp-anywhere repository
+        # (examples/browser-vite); copy it beside your workflow to keep this step.
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.65.1
+          npx playwright install --with-deps chromium
+          node check-single-cell-report.mjs dist/report
+      - name: Upload the report
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: dist/report
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy:
+    name: Deploy the report
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the Pages configuration
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+        with:
+          enablement: false
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

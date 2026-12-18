@@ -382,6 +382,19 @@ lint.per-file-ignores."src/cp_anywhere/save_images.py" = [ "PLC0415" ]
 # `return` per supported threshold-method name is the clearest mapping,
 # not a function to shrink) for the segmentation API.
 lint.per-file-ignores."src/cp_anywhere/segment.py" = [ "PLC0415", "PLR0911", "PLR0913" ]
+# Ignore `PLC0415` (Pillow and pyarrow load only when a report is built, so
+# `import cp_anywhere` stays light), `PLR0913`/`PLR0917` (the internal build
+# steps each take the validated plan, the options and the output path, and
+# are called by keyword-free position from one place), and `C901`/`PLR0912`
+# (_plan validates every input before any file is written, one rule per
+# check) for the single-cell report builder.
+lint.per-file-ignores."src/cp_anywhere/single_cell_report.py" = [
+  "C901",
+  "PLC0415",
+  "PLR0912",
+  "PLR0913",
+  "PLR0917",
+]
 # Ignore `PLC0415` (deferred native-extension import, same reason as
 # api.py) and `PLR0913` (measure_texture's keyword arguments each name
 # one of MeasureTexture's own CellProfiler settings, not a function to

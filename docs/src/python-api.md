@@ -46,6 +46,20 @@ array.
 ```
 
 ```{eval-rst}
+cp_anywhere.projection
+----------------------
+.. automodule:: src.cp_anywhere.projection
+   :members: FeatureProjection, project_features, rank_features
+```
+
+```{eval-rst}
+cp_anywhere.single_cell_report
+------------------------------
+.. automodule:: src.cp_anywhere.single_cell_report
+   :members: ReportField, ReportOptions, ReportBuild, build_single_cell_report
+```
+
+```{eval-rst}
 OME metadata
 ------------
 :mod:`cp_anywhere.ome` reads the pixel size and channel labels from OME-Zarr

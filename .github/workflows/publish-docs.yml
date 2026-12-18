@@ -50,6 +50,8 @@ jobs:
           uv run --frozen --group docs sphinx-build -d docs/_build/doctrees \
             docs/src pages
           uv run --frozen python scripts/wasm/stage_docs_demo.py pages
+          uv run --frozen python scripts/reports/build_example_report.py \
+            pages/reports/example
       - name: Deploy documentation
         uses: JamesIves/github-pages-deploy-action@v4.9.0
         with:

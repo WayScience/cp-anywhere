@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>__REPORT_TITLE__</title>
+<style>__REPORT_CSS__</style>
+</head>
+<body>
+<a class="skip-link" href="#plot">Skip to the plot</a>
+<div class="container">
+  <header class="page-header">
+    <p class="eyebrow">cp-anywhere / single-cell report</p>
+    <h1><a id="title-link" href="#" target="_blank" rel="noopener noreferrer"><span id="title-text"></span> <span aria-hidden="true">↗</span></a></h1>
+    <p id="lede" class="lede">Loading…</p>
+  </header>
+  <main>
+    <div id="error-banner" class="banner error" role="alert" hidden></div>
+    <section class="controls" aria-label="Display controls">
+      <fieldset class="channel-controls" aria-describedby="channel-help">
+        <legend>Channels</legend>
+        <div id="channel-toggles" class="channel-toggles"></div>
+        <label id="outline-row" class="channel-toggle" hidden><input type="checkbox" id="outline-toggle" checked><span class="swatch outline-swatch" aria-hidden="true"></span>Object outline</label>
+        <p id="channel-help" class="microcopy">Selected channels are mixed in the browser, one color each. All crops share one intensity range per channel.</p>
+      </fieldset>
+      <div class="toolbar">
+        <label>Color by<select id="color-select"></select></label>
+        <div class="zoom-controls" role="group" aria-label="Plot view">
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+          <output id="zoom-label" aria-label="Zoom level">100%</output>
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="reset-view" type="button">Reset view</button>
+        </div>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="plot-panel" aria-label="Object projection">
+        <div class="plot-heading"><h2 id="plot-title">Projection</h2><p id="plot-count" role="status" aria-live="polite"></p></div>
+        <div id="plot-wrap" class="plot-wrap">
+          <canvas id="plot" tabindex="0" role="img" aria-label="Scatter plot of objects. Hover to preview an object; click or tap to pin it. Use the left and right arrow keys to move between objects, plus and minus to zoom." aria-describedby="plot-help"></canvas>
+        </div>
+        <p id="plot-help" class="microcopy">Hover to preview · click or tap to pin · drag to pan · ctrl/⌘ + scroll or the buttons to zoom · ← / → to move between objects · Esc to unpin</p>
+        <p id="projection-note" class="microcopy"></p>
+        <div class="legend-heading"><h3 id="legend-title">Legend</h3><span id="legend-hint" class="microcopy"></span></div>
+        <div id="legend" class="legend" aria-labelledby="legend-title"></div>
+      </section>
+      <aside id="inspector" class="inspector" aria-labelledby="inspector-title">
+        <div class="inspector-heading"><h2 id="inspector-title">Object inspector</h2><span id="pin-status" class="badge">Unpinned</span></div>
+        <p id="inspector-hint" class="microcopy">Hover a point to preview its crop. Click it to keep it here.</p>
+        <div class="cell-navigation" role="group" aria-label="Object navigation">
+          <button id="previous-cell" type="button">← Previous</button>
+          <button id="next-cell" type="button">Next →</button>
+          <button id="unpin-cell" type="button" disabled>Unpin</button>
+        </div>
+        <p id="cell-id" class="cell-id">No object selected</p>
+        <canvas id="crop-canvas" class="crop-canvas" aria-label="Mixed channel crop of the selected object"></canvas>
+        <div id="channel-crops" class="channel-crops"></div>
+        <dl id="cell-metadata" class="metadata"></dl>
+        <h3 id="feature-title" class="feature-title">Features</h3>
+        <table id="feature-table" class="feature-table"><thead><tr><th scope="col">Feature</th><th scope="col">Value</th><th scope="col">Rank</th></tr></thead><tbody></tbody></table>
+      </aside>
+    </div>
+    <section class="block" aria-labelledby="measurements-title">
+      <h2 id="measurements-title">What was measured</h2>
+      <p id="measurements-intro" class="microcopy"></p>
+      <table id="measurements-table" class="data-table"><thead><tr><th scope="col">Object set</th><th scope="col">Measurement family</th><th scope="col">Features</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section class="block" aria-labelledby="provenance-title">
+      <h2 id="provenance-title">How this page was made</h2>
+      <p id="provenance-intro" class="microcopy"></p>
+      <dl id="provenance" class="provenance"></dl>
+      <p class="microcopy">The displayed objects with every measured feature are in <a href="data/cells.parquet" download>data/cells.parquet</a>; each image file's path, size and SHA-256 are in <a href="data/image_assets.parquet" download>data/image_assets.parquet</a>. <a href="manifest.json">manifest.json</a> lists the settings and file hashes.</p>
+    </section>
+  </main>
+  <footer class="page-footer" id="footer"></footer>
+</div>
+<div id="hover-preview" class="hover-preview" role="tooltip" hidden>
+  <p id="hover-preview-title" class="hover-preview-title"></p>
+  <canvas id="hover-canvas" class="crop-canvas"></canvas>
+</div>
+<noscript><p class="banner error">JavaScript is required to draw this report. No network connection is needed once the report folder is downloaded.</p></noscript>
+<script type="application/json" id="report-data">__REPORT_DATA__</script>
+<script>__REPORT_JS__</script>
+</body>
+</html>

@@ -128,6 +128,16 @@ extension with `maturin develop --features sammed3d-model` in a
 checkout; the pinned graph provenance lives in
 `src/cp_anywhere/data/sammed3d/NOTICE.md`.
 
+### Single-cell report
+
+`build_single_cell_report` turns measurements, images and labels into a static
+folder you open in a browser or publish on GitHub Pages: a plot of every
+object with hover previews, channel mixing, outlines and the settings used.
+The plot is a UMAP by default. Its projection runs in Rust code that Python,
+Rust and WebAssembly share (`project_features`); the report builder itself is
+Python only.
+See the [single-cell report guide](https://wayscience.github.io/cp-anywhere/single-cell-report.html).
+
 ### Adaptive particle storage
 
 Use `encode_apr` and `decode_apr` for optional adaptive storage of `uint16`

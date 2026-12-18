@@ -79,6 +79,12 @@ from .segment import (
     identify_tertiary_objects,
     object_shape_summary,
 )
+from .single_cell_report import (
+    ReportBuild,
+    ReportField,
+    ReportOptions,
+    build_single_cell_report,
+)
 from .texture import TextureResult, measure_texture
 from .volumetric import VOLUMETRIC_FEATURE_TYPES, measure_volumetric
 from .warehouse import (
@@ -114,6 +120,9 @@ __all__ = [
     "Pipeline",
     "PipelineModuleCheck",
     "PlateIlluminationPipeline",
+    "ReportBuild",
+    "ReportField",
+    "ReportOptions",
     "SaveImagesStep",
     "SecondaryObjectsResult",
     "SecondaryObjectsStep",
@@ -128,6 +137,7 @@ __all__ = [
     "TextureStep",
     "WarehouseTable",
     "apply_illumination",
+    "build_single_cell_report",
     "calculate_illumination",
     "calculate_illumination_across",
     "decode_apr",

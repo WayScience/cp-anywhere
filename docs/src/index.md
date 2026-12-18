@@ -20,5 +20,6 @@ cell-profiling-anywhere
 browser-demo
 python-api
 apr
+single-cell-report
 project-docs
 ```

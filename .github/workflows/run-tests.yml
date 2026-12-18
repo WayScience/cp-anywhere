@@ -375,6 +375,12 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: examples/browser-vite
         run: npx playwright install --with-deps chromium
+      - name: Build the example single-cell report and check it in Chromium
+        run: |
+          uv run --frozen python scripts/reports/build_example_report.py \
+            "$RUNNER_TEMP/cp-report"
+          node examples/browser-vite/check-single-cell-report.mjs \
+            "$RUNNER_TEMP/cp-report"
       - name: Build and run the real-browser smoke test
         working-directory: examples/browser-vite
         run: |
