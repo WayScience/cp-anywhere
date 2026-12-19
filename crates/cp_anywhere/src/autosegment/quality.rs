@@ -162,6 +162,23 @@ fn median(sorted: &[f64]) -> f64 {
     }
 }
 
+/// [`median`] of unsorted finite values, without sorting them all.
+fn median_by_selection(values: &mut [f64]) -> f64 {
+    let middle = values.len() / 2;
+    let even = values.len() % 2 == 0;
+    let (lower, &mut upper, _) = values.select_nth_unstable_by(middle, f64::total_cmp);
+    if even {
+        let below = lower
+            .iter()
+            .copied()
+            .max_by(f64::total_cmp)
+            .unwrap_or(upper);
+        (below + upper) / 2.0
+    } else {
+        upper
+    }
+}
+
 fn quantile(sorted: &[f64], quantile: f64) -> f64 {
     let index = (sorted.len() - 1) as f64 * quantile;
     let lo = sorted[index.floor() as usize];
@@ -184,7 +201,9 @@ fn intensity_metrics(channel: &QualityChannel<'_>, metrics: &mut BTreeMap<String
     for value in &mut sorted {
         *value = (*value - center).abs();
     }
-    sorted.sort_unstable_by(f64::total_cmp);
+    // Only the middle of the deviations is read, so select it instead of
+    // sorting them all again.
+    let mad = median_by_selection(&mut sorted);
     let span = if high > low { high - low } else { 1.0 };
     let near_zero = channel
         .pixels
@@ -194,7 +213,7 @@ fn intensity_metrics(channel: &QualityChannel<'_>, metrics: &mut BTreeMap<String
         / channel.pixels.len() as f64;
     for (key, value) in [
         ("Median", center),
-        ("MAD", median(&sorted)),
+        ("MAD", mad),
         ("P01", low),
         ("P99", high),
         ("Background", low),
@@ -324,4 +343,57 @@ pub fn assess_quality(
         }
     }
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `intensity_metrics` as the first version wrote it: two full sorts.
+    fn sorted_intensity_metrics(pixels: &[f64]) -> [f64; 3] {
+        let mut sorted = pixels.to_vec();
+        sorted.sort_unstable_by(f64::total_cmp);
+        let center = median(&sorted);
+        for value in &mut sorted {
+            *value = (*value - center).abs();
+        }
+        sorted.sort_unstable_by(f64::total_cmp);
+        [center, median(&sorted), quantile(&sorted, 0.5)]
+    }
+
+    #[test]
+    fn the_mad_by_selection_is_the_mad_by_sorting() {
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let mut next = || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as f64
+        };
+        for n in [1, 2, 3, 4, 7, 8, 100, 101, 999, 1000] {
+            for levels in [2.0, 9.0, 65536.0] {
+                let pixels: Vec<f64> = (0..n).map(|_| next() % levels / levels).collect();
+                let channel = QualityChannel {
+                    name: "X",
+                    shape: [1, n],
+                    pixels: &pixels,
+                    float32: false,
+                    threshold_divisor: 1.0,
+                };
+                let mut metrics = BTreeMap::new();
+                intensity_metrics(&channel, &mut metrics);
+                let [center, mad, _] = sorted_intensity_metrics(&pixels);
+                assert_eq!(
+                    metrics["Intensity_Median_X"].to_bits(),
+                    center.to_bits(),
+                    "median, {n} values, {levels} levels"
+                );
+                assert_eq!(
+                    metrics["Intensity_MAD_X"].to_bits(),
+                    mad.to_bits(),
+                    "MAD, {n} values, {levels} levels"
+                );
+            }
+        }
+    }
 }

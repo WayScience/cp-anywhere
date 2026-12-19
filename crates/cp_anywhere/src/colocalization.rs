@@ -123,7 +123,7 @@
 //!   directly (count of distinct values strictly less than each pixel's
 //!   own value), with no sorting-order dependency to replicate.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, rc::Rc};
 
 /// Which Costes' automated-threshold search the real module's
 /// `fast_costes` setting selects. All three are implemented and
@@ -275,6 +275,33 @@ fn scipy_pearsonr(x: &[f64], y: &[f64]) -> Option<f64> {
 /// values strictly less than each pixel's own value (see this module's
 /// doc comment for why the label-tiebreak never affects the result).
 fn dense_rank(values: &[f64]) -> Vec<u32> {
+    if values.iter().any(|value| value.is_nan()) {
+        // The comparison below panics on NaN, as this function always has.
+        return dense_rank_by_search(values);
+    }
+    // Rank integers, not floats: map each value to an unsigned key that sorts
+    // the same way (and makes -0.0 and 0.0 the same key, as `<` does), so an
+    // unstable integer sort replaces the stable float sort with its closure.
+    let key = |value: f64| -> u64 {
+        let bits = (value + 0.0).to_bits();
+        if bits >> 63 == 1 {
+            !bits
+        } else {
+            bits | (1 << 63)
+        }
+    };
+    let keys: Vec<u64> = values.iter().map(|&value| key(value)).collect();
+    let mut sorted = keys.clone();
+    sorted.sort_unstable();
+    sorted.dedup();
+    keys.iter()
+        .map(|k| sorted.partition_point(|s| s < k) as u32)
+        .collect()
+}
+
+/// The first version of [`dense_rank`]: sort the values, drop repeats, and
+/// search for each value. Used when a value is `NaN`.
+fn dense_rank_by_search(values: &[f64]) -> Vec<u32> {
     let mut sorted: Vec<f64> = values.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
     sorted.dedup();
@@ -282,6 +309,83 @@ fn dense_rank(values: &[f64]) -> Vec<u32> {
         .iter()
         .map(|v| sorted.partition_point(|&s| s < *v) as u32)
         .collect()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many rankings the current test thread has computed.
+    static RANKINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Dense ranks of each image over the pixels a pair measurement uses.
+///
+/// A pair's pixels are those both images are valid at (and, for objects, inside
+/// an object). With no masks that is the same set for every pair, so an image's
+/// ranks are the same in all its pairs: five channels have ten pairs but only
+/// five rankings. Ranking sorts every pixel, so it is the biggest cost here.
+/// An entry is reused only when the pixel set is identical, so images with
+/// different masks are still ranked over each pair's own pixels.
+struct RankCache {
+    entries: Vec<Option<RankEntry>>,
+    /// Rankings computed, for the tests.
+    #[cfg(test)]
+    computed: usize,
+}
+
+struct RankEntry {
+    subset: Vec<bool>,
+    ranks: Rc<Vec<u32>>,
+}
+
+impl RankCache {
+    fn new(images: usize) -> Self {
+        Self {
+            entries: (0..images).map(|_| None).collect(),
+            #[cfg(test)]
+            computed: 0,
+        }
+    }
+
+    /// Ranks of `values`, the `image`'s pixels at `subset`.
+    fn ranks(&mut self, image: usize, subset: &[bool], values: &[f64]) -> Rc<Vec<u32>> {
+        if let Some(entry) = &self.entries[image] {
+            if entry.subset == subset {
+                return Rc::clone(&entry.ranks);
+            }
+        }
+        let ranks = Rc::new(dense_rank(values));
+        #[cfg(test)]
+        {
+            self.computed += 1;
+            RANKINGS.with(|count| count.set(count.get() + 1));
+        }
+        self.entries[image] = Some(RankEntry {
+            subset: subset.to_vec(),
+            ranks: Rc::clone(&ranks),
+        });
+        ranks
+    }
+}
+
+/// Where a pair's ranks come from: the shared cache, and which two images.
+struct PairRanks<'a> {
+    cache: &'a mut RankCache,
+    first: usize,
+    second: usize,
+}
+
+impl PairRanks<'_> {
+    fn of(
+        &mut self,
+        subset: &[bool],
+        first_values: &[f64],
+        second_values: &[f64],
+    ) -> (Rc<Vec<u32>>, Rc<Vec<u32>>) {
+        (
+            self.cache.ranks(self.first, subset, first_values),
+            self.cache.ranks(self.second, subset, second_values),
+        )
+    }
 }
 
 /// Which dtype CellProfiler's arrays carry: pixels read from a float32 image
@@ -553,6 +657,7 @@ fn whole_image_pair(
     mask_b: &[bool],
     config: &Config,
     precision: Precision,
+    ranks: &mut PairRanks<'_>,
 ) -> WholeImagePair {
     let mask: Vec<bool> = (0..a.len())
         .map(|i| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan())
@@ -574,8 +679,13 @@ fn whole_image_pair(
     }
     let fi: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| a[i]).collect();
     let si: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| b[i]).collect();
+    let (rank1, rank2) = if config.do_rwc {
+        ranks.of(&mask, &fi, &si)
+    } else {
+        (Rc::default(), Rc::default())
+    };
     if precision == Precision::Single {
-        return whole_image_pair_single(&fi, &si, config);
+        return whole_image_pair_single(&fi, &si, config, (&rank1, &rank2));
     }
 
     let mut out = WholeImagePair {
@@ -633,8 +743,6 @@ fn whole_image_pair(
     }
 
     if config.do_rwc {
-        let rank1 = dense_rank(&fi);
-        let rank2 = dense_rank(&si);
         let r = rank1
             .iter()
             .max()
@@ -644,7 +752,7 @@ fn whole_image_pair(
             + 1.0;
         let weight: Vec<f64> = rank1
             .iter()
-            .zip(&rank2)
+            .zip(rank2.iter())
             .map(|(&r1, &r2)| {
                 let di = (r1 as f64 - r2 as f64).abs();
                 (r - di) / r
@@ -707,7 +815,12 @@ fn whole_image_pair(
 /// single-precision rounding error (up to about 3e-3 relative on real
 /// fields) cannot be matched without that routine's own arithmetic. This
 /// port solves it in float64.
-fn whole_image_pair_single(fi: &[f64], si: &[f64], config: &Config) -> WholeImagePair {
+fn whole_image_pair_single(
+    fi: &[f64],
+    si: &[f64],
+    config: &Config,
+    (rank1, rank2): (&[u32], &[u32]),
+) -> WholeImagePair {
     let precision = Precision::Single;
     let mut out = WholeImagePair {
         correlation: f64::NAN,
@@ -772,8 +885,6 @@ fn whole_image_pair_single(fi: &[f64], si: &[f64], config: &Config) -> WholeImag
     }
 
     if config.do_rwc {
-        let rank1 = dense_rank(fi);
-        let rank2 = dense_rank(si);
         let r = rank1
             .iter()
             .max()
@@ -868,6 +979,9 @@ fn group_max(values: &[f64], labels: &[u32], n_objects: usize) -> Vec<f64> {
 /// Costes' threshold itself still derived from the *whole-image* masked
 /// pixels (not the per-object ones), matching a real, if surprising,
 /// quirk of the original algorithm.
+// One argument over clippy's limit: the images, their masks and labels, the
+// settings, the dtype, and where the pair's ranks are shared.
+#[allow(clippy::too_many_arguments)]
 fn object_pair(
     a: &[f64],
     b: &[f64],
@@ -876,6 +990,7 @@ fn object_pair(
     labels_full: &[u32],
     config: &Config,
     prepared_float32: bool,
+    ranks: &mut PairRanks<'_>,
 ) -> BTreeMap<&'static str, Vec<f64>> {
     let n_objects = labels_full.iter().copied().max().unwrap_or(0) as usize;
     let mut out: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
@@ -908,17 +1023,6 @@ fn object_pair(
         }
         return out;
     }
-
-    // Costes' threshold is derived from the whole-image masked pixels,
-    // not the per-object ones -- confirmed live (see doc comment).
-    let fi_whole: Vec<f64> = (0..a.len())
-        .filter(|&i| whole_mask[i])
-        .map(|i| a[i])
-        .collect();
-    let si_whole: Vec<f64> = (0..a.len())
-        .filter(|&i| whole_mask[i])
-        .map(|i| b[i])
-        .collect();
 
     let obj_mask: Vec<bool> = (0..a.len())
         .map(|i| labels_full[i] >= 1 && mask_a[i] && mask_b[i])
@@ -1065,8 +1169,7 @@ fn object_pair(
     }
 
     if config.do_rwc {
-        let rank1 = dense_rank(&first_pixels);
-        let rank2 = dense_rank(&second_pixels);
+        let (rank1, rank2) = ranks.of(&obj_mask, &first_pixels, &second_pixels);
         let r = rank1
             .iter()
             .max()
@@ -1076,7 +1179,7 @@ fn object_pair(
             + 1.0;
         let weight: Vec<f64> = rank1
             .iter()
-            .zip(&rank2)
+            .zip(rank2.iter())
             .map(|(&r1, &r2)| {
                 let di = (r1 as f64 - r2 as f64).abs();
                 (r - di) / r
@@ -1160,6 +1263,18 @@ fn object_pair(
 
     if config.do_costes {
         let precision = Precision::of(prepared_float32);
+        // Costes' threshold is derived from the whole-image masked pixels,
+        // not the per-object ones -- confirmed live (see doc comment). They
+        // are gathered only here: every other measurement uses the object
+        // pixels, and copying the whole image twice per pair is not free.
+        let fi_whole: Vec<f64> = (0..a.len())
+            .filter(|&i| whole_mask[i])
+            .map(|i| a[i])
+            .collect();
+        let si_whole: Vec<f64> = (0..a.len())
+            .filter(|&i| whole_mask[i])
+            .map(|i| b[i])
+            .collect();
         let (thr_fi_c, thr_si_c) = costes_threshold(&fi_whole, &si_whole, config, precision);
         // The pixels are float32 arrays, so NumPy rounds the threshold to float32.
         let (thr_fi_c, thr_si_c) = (precision.threshold(thr_fi_c), precision.threshold(thr_si_c));
@@ -1370,6 +1485,10 @@ fn measure_impl(
 
     let all_true = vec![true; size];
     let mut result = ColocalizationResult::default();
+    // Ranks are shared across pairs; whole-image and per-object pairs rank
+    // different pixels, so each keeps its own cache.
+    let mut image_ranks = RankCache::new(images.len());
+    let mut object_ranks = RankCache::new(images.len());
 
     for i in 0..images.len() {
         for j in (i + 1)..images.len() {
@@ -1386,6 +1505,11 @@ fn measure_impl(
                     mask_b,
                     config,
                     Precision::of(prepared_float32),
+                    &mut PairRanks {
+                        cache: &mut image_ranks,
+                        first: i,
+                        second: j,
+                    },
                 );
                 if config.do_corr_and_slope {
                     result.image.insert(
@@ -1440,8 +1564,20 @@ fn measure_impl(
 
             if config.wants_object_measurements {
                 let label_slice = labels.expect("checked above");
-                let families =
-                    object_pair(a, b, mask_a, mask_b, label_slice, config, prepared_float32);
+                let families = object_pair(
+                    a,
+                    b,
+                    mask_a,
+                    mask_b,
+                    label_slice,
+                    config,
+                    prepared_float32,
+                    &mut PairRanks {
+                        cache: &mut object_ranks,
+                        first: i,
+                        second: j,
+                    },
+                );
                 if config.do_corr_and_slope {
                     result.objects.insert(
                         format!("Correlation_Correlation_{name_a}_{name_b}"),
@@ -1529,6 +1665,134 @@ mod tests {
     // fixture file.
     include!("../../../fixtures/colocalization/oracle_tests.rs");
     include!("../../../fixtures/colocalization/jump_original_object.rs");
+
+    /// The first version of `dense_rank`, kept as the definition the faster
+    /// one has to match: the number of distinct values strictly below each value.
+    fn reference_dense_rank(values: &[f64]) -> Vec<u32> {
+        let mut sorted: Vec<f64> = values.to_vec();
+        sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        sorted.dedup();
+        values
+            .iter()
+            .map(|v| sorted.partition_point(|&s| s < *v) as u32)
+            .collect()
+    }
+
+    /// Small deterministic generator (xorshift64*), so a failing case can be
+    /// replayed from its seed.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+
+        fn level(&mut self, levels: u64) -> f64 {
+            (self.next() >> 33) as f64 % levels as f64 / levels as f64
+        }
+    }
+
+    #[test]
+    fn dense_rank_matches_the_sort_and_search_definition() {
+        let mut rng = Lcg(17);
+        for (n, levels) in [
+            (0, 1),
+            (1, 1),
+            (2, 1),
+            (7, 3),
+            (500, 4),
+            (500, 400),
+            (4000, 65536),
+        ] {
+            let values: Vec<f64> = (0..n).map(|_| rng.level(levels)).collect();
+            assert_eq!(
+                dense_rank(&values),
+                reference_dense_rank(&values),
+                "{n} values, {levels} levels"
+            );
+        }
+        // Negative values, infinities and the two zeros: -0.0 equals 0.0.
+        let special = [
+            -3.5,
+            0.0,
+            -0.0,
+            2.0,
+            f64::NEG_INFINITY,
+            f64::INFINITY,
+            -0.0,
+            0.0,
+            2.0,
+            -1e-300,
+            1e-300,
+            f64::MIN_POSITIVE,
+            -f64::MIN_POSITIVE,
+            7.0,
+        ];
+        assert_eq!(dense_rank(&special), reference_dense_rank(&special));
+    }
+
+    #[test]
+    fn a_rank_cache_ranks_an_image_once_for_one_subset() {
+        let values = [3.0, 1.0, 2.0, 1.0];
+        let subset = [true, true, true, true];
+        let mut cache = RankCache::new(2);
+        let first = cache.ranks(0, &subset, &values);
+        let again = cache.ranks(0, &subset, &values);
+        assert_eq!(*first, vec![2, 0, 1, 0]);
+        assert!(
+            Rc::ptr_eq(&first, &again),
+            "the second call reuses the first"
+        );
+        assert_eq!(cache.computed, 1);
+
+        // Another image has its own ranks.
+        let other = cache.ranks(1, &subset, &values);
+        assert!(!Rc::ptr_eq(&first, &other));
+        assert_eq!(cache.computed, 2);
+
+        // The same image over different pixels is ranked again, not reused.
+        let narrower = [true, false, true, true];
+        let values_in_subset = [3.0, 2.0, 1.0];
+        let changed = cache.ranks(0, &narrower, &values_in_subset);
+        assert_eq!(*changed, vec![2, 1, 0]);
+        assert_eq!(cache.computed, 3);
+    }
+
+    #[test]
+    fn five_images_are_ranked_five_times_not_once_per_pair() {
+        let (rows, cols) = (16, 16);
+        let mut rng = Lcg(3);
+        let pixels: Vec<Vec<f64>> = (0..5)
+            .map(|_| (0..rows * cols).map(|_| rng.level(50)).collect())
+            .collect();
+        let names = ["A", "B", "C", "D", "E"];
+        let images: Vec<(&str, &[f64])> = names
+            .iter()
+            .copied()
+            .zip(pixels.iter().map(Vec::as_slice))
+            .collect();
+        let labels: Vec<u32> = (0..rows * cols).map(|i| (i % 4) as u32).collect();
+        let config = Config {
+            threshold_percent: 15.0,
+            fast_costes: FastCostesMode::Faster,
+            costes_scale_max: 255.0,
+            do_corr_and_slope: true,
+            do_manders: true,
+            do_rwc: true,
+            do_overlap: true,
+            do_costes: false,
+            wants_image_measurements: true,
+            wants_object_measurements: true,
+        };
+        RANKINGS.with(|count| count.set(0));
+        measure(&images, rows, cols, None, Some(&labels), &config).unwrap();
+        // Five channels over the whole image and five over the object pixels.
+        // Ten pairs used to cost twenty rankings in each of the two places.
+        assert_eq!(RANKINGS.with(std::cell::Cell::get), 10);
+    }
 
     #[test]
     fn original_jump_nucleus_overlap_matches_archived_cellprofiler() {

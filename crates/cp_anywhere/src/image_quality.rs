@@ -251,13 +251,20 @@ fn median_f32(values: &[f32]) -> f32 {
     if values.iter().any(|v| v.is_nan()) {
         return f32::NAN;
     }
-    let mut sorted = values.to_vec();
-    sorted.sort_unstable_by(f32::total_cmp);
-    let mid = sorted.len() / 2;
-    if sorted.len() % 2 == 1 {
-        sorted[mid]
+    // Selection, not a full sort: only the middle one or two values matter,
+    // and they are the same values a sort would put there.
+    let mut work = values.to_vec();
+    let mid = work.len() / 2;
+    let (lower, &mut upper, _) = work.select_nth_unstable_by(mid, f32::total_cmp);
+    if values.len() % 2 == 1 {
+        upper
     } else {
-        ((f64::from(sorted[mid - 1] + sorted[mid])) / 2.0) as f32
+        let below = lower
+            .iter()
+            .copied()
+            .max_by(f32::total_cmp)
+            .unwrap_or(upper);
+        ((f64::from(below + upper)) / 2.0) as f32
     }
 }
 
@@ -265,13 +272,18 @@ fn median_f64(values: &[f64]) -> f64 {
     if values.iter().any(|v| v.is_nan()) {
         return f64::NAN;
     }
-    let mut sorted = values.to_vec();
-    sorted.sort_unstable_by(f64::total_cmp);
-    let mid = sorted.len() / 2;
-    if sorted.len() % 2 == 1 {
-        sorted[mid]
+    let mut work = values.to_vec();
+    let mid = work.len() / 2;
+    let (lower, &mut upper, _) = work.select_nth_unstable_by(mid, f64::total_cmp);
+    if values.len() % 2 == 1 {
+        upper
     } else {
-        (sorted[mid - 1] + sorted[mid]) / 2.0
+        let below = lower
+            .iter()
+            .copied()
+            .max_by(f64::total_cmp)
+            .unwrap_or(upper);
+        (below + upper) / 2.0
     }
 }
 
@@ -698,6 +710,10 @@ struct Fft {
 
 enum FftAlgorithm {
     Radix2(Vec<Complex>),
+    /// The definition, `X[k] = sum x[j] * w^(j k)`, for the primes 3, 5 and 7.
+    /// Cheaper than a Bluestein convolution at these sizes, and every length
+    /// made of small primes ends in one of them.
+    Direct(Vec<Complex>),
     Factor {
         radix: usize,
         roots: Vec<Complex>,
@@ -730,6 +746,12 @@ impl Fft {
                     roots: roots(n, n),
                     inner,
                 },
+            });
+        }
+        if matches!(n, 3 | 5 | 7) {
+            return Ok(Self {
+                scratch_len: 0,
+                algorithm: FftAlgorithm::Direct(roots(n, n)),
             });
         }
         // Bluestein reduces an arbitrary-length DFT to a linear convolution
@@ -785,6 +807,19 @@ impl Fft {
                 }
                 radix2(out, roots);
             }
+            FftAlgorithm::Direct(roots) => {
+                let mut x = [Complex::default(); DIRECT_MAX];
+                for (dst, &src) in x.iter_mut().zip(values) {
+                    *dst = src;
+                }
+                for (k, dst) in out.iter_mut().enumerate() {
+                    let mut sum = x[0];
+                    for (j, &value) in x.iter().enumerate().take(n).skip(1) {
+                        sum = sum.add(value.mul(roots[j * k % n]));
+                    }
+                    *dst = sum;
+                }
+            }
             FftAlgorithm::Factor {
                 radix,
                 roots,
@@ -794,14 +829,25 @@ impl Fft {
                 for (i, band) in out.chunks_exact_mut(size).enumerate() {
                     inner.transform(&input[i * stride..], stride * radix, band, scratch);
                 }
-                for (k, dst) in scratch[..n].iter_mut().enumerate() {
-                    let j = k % size;
+                // `phases[i]` is `i * k % n`, kept by adding `i` and wrapping once
+                // (`i < radix <= 7 < n`), not by a 64-bit division per element.
+                // `j` is `k % size` the same way.
+                let mut phases = [0usize; DIRECT_MAX];
+                let mut j = 0;
+                for dst in scratch[..n].iter_mut() {
                     *dst = out[j];
                     for i in 1..*radix {
-                        // Reduce phase before multiplication so an otherwise
-                        // impractical 32-bit allocation cannot wrap an index.
-                        let phase = (i as u64 * k as u64 % n as u64) as usize;
-                        *dst = dst.add(out[i * size + j].mul(roots[phase]));
+                        *dst = dst.add(out[i * size + j].mul(roots[phases[i]]));
+                    }
+                    j += 1;
+                    if j == size {
+                        j = 0;
+                    }
+                    for (i, phase) in phases.iter_mut().enumerate().take(*radix).skip(1) {
+                        *phase += i;
+                        if *phase >= n {
+                            *phase -= n;
+                        }
                     }
                 }
                 out.copy_from_slice(&scratch[..n]);
@@ -829,6 +875,9 @@ impl Fft {
         }
     }
 }
+
+/// The longest transform [`FftAlgorithm::Direct`] handles.
+const DIRECT_MAX: usize = 7;
 
 fn roots(n: usize, len: usize) -> Vec<Complex> {
     (0..len)
@@ -878,5 +927,149 @@ fn radix2(values: &mut [Complex], roots: &[Complex]) {
             break;
         }
         width *= 2;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Small deterministic generator (xorshift64*), so a failing case can be
+    /// replayed from its seed.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+
+        fn level(&mut self, levels: u64) -> f64 {
+            (self.next() >> 33) as f64 % levels as f64 / levels as f64 - 0.25
+        }
+    }
+
+    /// `np.median` as the first version computed it: sort everything.
+    fn sorted_median_f64(values: &[f64]) -> f64 {
+        let mut sorted = values.to_vec();
+        sorted.sort_unstable_by(f64::total_cmp);
+        let mid = sorted.len() / 2;
+        if sorted.len() % 2 == 1 {
+            sorted[mid]
+        } else {
+            (sorted[mid - 1] + sorted[mid]) / 2.0
+        }
+    }
+
+    fn sorted_median_f32(values: &[f32]) -> f32 {
+        let mut sorted = values.to_vec();
+        sorted.sort_unstable_by(f32::total_cmp);
+        let mid = sorted.len() / 2;
+        if sorted.len() % 2 == 1 {
+            sorted[mid]
+        } else {
+            ((f64::from(sorted[mid - 1] + sorted[mid])) / 2.0) as f32
+        }
+    }
+
+    #[test]
+    fn medians_match_the_sorted_definition() {
+        let mut rng = Lcg(7);
+        for n in [1, 2, 3, 4, 5, 10, 11, 100, 101, 1000, 4097] {
+            for levels in [2, 5, 1000] {
+                let values: Vec<f64> = (0..n).map(|_| rng.level(levels)).collect();
+                assert_eq!(
+                    median_f64(&values).to_bits(),
+                    sorted_median_f64(&values).to_bits(),
+                    "{n} values, {levels} levels"
+                );
+                let single: Vec<f32> = values.iter().map(|&v| v as f32).collect();
+                assert_eq!(
+                    median_f32(&single).to_bits(),
+                    sorted_median_f32(&single).to_bits(),
+                    "{n} float32 values, {levels} levels"
+                );
+            }
+        }
+        assert!(median_f64(&[1.0, f64::NAN, 3.0]).is_nan());
+        assert!(median_f32(&[1.0, f32::NAN, 3.0]).is_nan());
+    }
+
+    /// The discrete Fourier transform from its definition, with exact twiddle
+    /// angles reduced by the index, for checking [`Fft`].
+    fn naive_dft(input: &[Complex]) -> Vec<Complex> {
+        let n = input.len();
+        (0..n)
+            .map(|k| {
+                let mut sum = Complex::default();
+                for (j, &x) in input.iter().enumerate() {
+                    let angle = -std::f64::consts::TAU * ((j * k) % n) as f64 / n as f64;
+                    sum = sum.add(x.mul(Complex::phase(angle)));
+                }
+                sum
+            })
+            .collect()
+    }
+
+    fn transform(n: usize, input: &[Complex]) -> Vec<Complex> {
+        let fft = Fft::new(n).unwrap();
+        let mut out = vec![Complex::default(); n];
+        let mut scratch = vec![Complex::default(); fft.scratch_len.max(1)];
+        fft.transform(input, 1, &mut out, &mut scratch);
+        out
+    }
+
+    #[test]
+    fn the_fft_matches_the_definition_for_every_length() {
+        let mut rng = Lcg(11);
+        for n in (2..=70).chain([77, 90, 121, 143, 270, 540, 1080]) {
+            let input: Vec<Complex> = (0..n)
+                .map(|_| Complex {
+                    re: rng.level(1000),
+                    im: rng.level(1000),
+                })
+                .collect();
+            let expected = naive_dft(&input);
+            let actual = transform(n, &input);
+            let scale = expected
+                .iter()
+                .map(|c| c.re.hypot(c.im))
+                .fold(0.0, f64::max)
+                .max(1.0);
+            for (k, (a, e)) in actual.iter().zip(&expected).enumerate() {
+                let error = (a.re - e.re).hypot(a.im - e.im);
+                assert!(
+                    error <= 1e-12 * scale,
+                    "length {n}, bin {k}: error {error:e}"
+                );
+            }
+        }
+    }
+
+    /// Whether any transform inside this plan is a Bluestein convolution.
+    fn uses_bluestein(fft: &Fft) -> bool {
+        match &fft.algorithm {
+            FftAlgorithm::Bluestein { .. } => true,
+            FftAlgorithm::Factor { inner, .. } => uses_bluestein(inner),
+            FftAlgorithm::Radix2(_) | FftAlgorithm::Direct(_) => false,
+        }
+    }
+
+    #[test]
+    fn lengths_made_of_small_primes_never_need_bluestein() {
+        // 2160 = 2^4 * 3^3 * 5, the width of a 2160-pixel image. Its last
+        // factor, 5, used to be a Bluestein convolution of length 16 inside
+        // each of 432 leaves; a direct transform of 5 points is far cheaper.
+        for n in [3, 5, 7, 15, 45, 135, 2160, 1080, 540, 270, 3 * 5 * 7] {
+            assert!(
+                !uses_bluestein(&Fft::new(n).unwrap()),
+                "length {n} still uses Bluestein"
+            );
+        }
+        // A large prime still has to.
+        assert!(uses_bluestein(&Fft::new(11).unwrap()));
+        assert!(uses_bluestein(&Fft::new(2 * 11).unwrap()));
     }
 }

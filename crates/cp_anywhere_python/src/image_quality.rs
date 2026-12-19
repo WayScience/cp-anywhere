@@ -17,7 +17,11 @@ type Report = (
 );
 
 #[pyfunction]
-pub(crate) fn assess_quality(channels: Vec<Channel<'_>>, profile: &str) -> PyResult<Report> {
+pub(crate) fn assess_quality(
+    py: Python<'_>,
+    channels: Vec<Channel<'_>>,
+    profile: &str,
+) -> PyResult<Report> {
     let profile: QualityProfile =
         serde_json::from_str(profile).map_err(|error| PyValueError::new_err(error.to_string()))?;
     let channels = channels
@@ -38,7 +42,11 @@ pub(crate) fn assess_quality(channels: Vec<Channel<'_>>, profile: &str) -> PyRes
             })
         })
         .collect::<PyResult<Vec<_>>>()?;
-    let report = assess(&channels, &profile).map_err(PyValueError::new_err)?;
+    // The assessment is the slow part and touches no Python objects, so give
+    // the interpreter back while it runs.
+    let report = py
+        .detach(|| assess(&channels, &profile))
+        .map_err(PyValueError::new_err)?;
     Ok((
         report.status.as_str(),
         report.metrics,
