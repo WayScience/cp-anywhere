@@ -364,6 +364,8 @@ jobs:
         run: node scripts/wasm/check_apr.mjs
       - name: Check WASM feature projection bit parity with Python and Rust
         run: node scripts/wasm/check_projection.mjs
+      - name: Check WASM granularity and colocalization against locked outputs
+        run: node scripts/wasm/check_performance_locks.mjs
       - name: Check the WASM model registry against Cellpose and Python/Rust
         run: node scripts/wasm/check_models.mjs
       - name: Check the WASM MorphEm embedder against the oracle fixture

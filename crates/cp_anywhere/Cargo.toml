@@ -32,6 +32,8 @@ exclude = [
     "tests/fixtures/models/",
     "tests/cellpose_fixtures/two_plane/",
     "tests/cellpose_fixtures/byom_cyto3/",
+    "tests/performance_locks.rs",
+    "tests/fixtures/performance_locks/",
 ]
 
 [dependencies]
