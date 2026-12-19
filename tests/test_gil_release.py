@@ -40,7 +40,7 @@ def _field() -> tuple[dict[str, np.ndarray], np.ndarray]:
 
 
 def _longest_pause_while_running(call: Callable[[], object]) -> tuple[float, float]:
-    """Run ``call`` in a thread; return the main thread's longest loop pause and the call's time."""
+    """Run ``call`` in a thread; return (longest main-thread pause, call time)."""
     finished = threading.Event()
     seconds: list[float] = []
     errors: list[BaseException] = []
@@ -49,7 +49,7 @@ def _longest_pause_while_running(call: Callable[[], object]) -> tuple[float, flo
         start = time.perf_counter()
         try:
             call()
-        except BaseException as error:  # noqa: BLE001 - reported on the main thread
+        except BaseException as error:  # reported on the main thread
             errors.append(error)
         finally:
             seconds.append(time.perf_counter() - start)

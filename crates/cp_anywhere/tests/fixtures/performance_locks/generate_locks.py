@@ -100,8 +100,12 @@ def granularity_cases() -> list[dict]:
     for rows, cols, sub, back, element, length, f32, seed in specs:
         pixels = np.array(image(rows, cols, seed)).reshape(rows, cols)
         objects = {
-            "Nuclei": np.array(labels(rows, cols, 12, 3), dtype=np.uint32).reshape(rows, cols),
-            "Cells": np.array(labels(rows, cols, 12, 5), dtype=np.uint32).reshape(rows, cols),
+            "Nuclei": np.array(labels(rows, cols, 12, 3), dtype=np.uint32).reshape(
+                rows, cols
+            ),
+            "Cells": np.array(labels(rows, cols, 12, 5), dtype=np.uint32).reshape(
+                rows, cols
+            ),
         }
         result = cp.measure_granularity(
             pixels,
@@ -152,7 +156,12 @@ def colocalization_cases() -> list[dict]:
     ]
     cases = []
     for name, extra, f32 in variants:
-        kwargs = {"objects": lab, "wants_object_measurements": True, "_float32": f32, **extra}
+        kwargs = {
+            "objects": lab,
+            "wants_object_measurements": True,
+            "_float32": f32,
+            **extra,
+        }
         kwargs.setdefault("do_costes", False)
         result = cp.measure_colocalization(arrays, **kwargs)
         cases.append(
@@ -167,9 +176,7 @@ def colocalization_cases() -> list[dict]:
                 "do_rwc": bool(kwargs.get("do_rwc", True)),
                 "threshold_percent": float(kwargs.get("threshold_percent", 15.0)),
                 "image": {k: bits(float(v)) for k, v in sorted(result.image.items())},
-                "objects": {
-                    k: bits_all(v) for k, v in sorted(result.objects.items())
-                },
+                "objects": {k: bits_all(v) for k, v in sorted(result.objects.items())},
             }
         )
     return cases
@@ -194,8 +201,16 @@ def quality_cases() -> list[dict]:
             mask = np.ones((rows, cols), dtype=bool)
             mask[5:20, 7:30] = False
         raw = _native.measure_image_quality(
-            np.ascontiguousarray(pixels), "X", [3, 5], True, True, 2.0, f32,
-            intensity=True, all_thresholds=True, mask=mask,
+            np.ascontiguousarray(pixels),
+            "X",
+            [3, 5],
+            True,
+            True,
+            2.0,
+            f32,
+            intensity=True,
+            all_thresholds=True,
+            mask=mask,
         )
         cases.append(
             {
