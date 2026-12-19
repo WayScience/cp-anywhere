@@ -18,7 +18,10 @@
 //! 1-row or 1-column image. [`measure`] returns a clear [`Err`] for that case
 //! instead of panicking or silently producing 0/NaN.
 
-use std::{borrow::Cow, collections::BTreeMap};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, VecDeque},
+};
 
 /// Settings mirroring `MeasureGranularity`'s module settings.
 #[derive(Clone, Copy, Debug)]
@@ -218,6 +221,57 @@ fn sample_bilinear(
     precision.store(total)
 }
 
+/// One axis of a bilinear sample: whether the coordinate is inside the array,
+/// the two source indices (mirror-extended) and their weights. They depend on
+/// the row or the column alone, so a whole resample builds them once per row
+/// and once per column instead of once per pixel. Same formulas as
+/// [`sample_bilinear`], so the results are bit for bit the same.
+struct Axis {
+    inside: bool,
+    index: [usize; 2],
+    weight: [f64; 2],
+}
+
+impl Axis {
+    fn new(coordinate: f64, len: usize) -> Self {
+        if coordinate < 0.0 || coordinate > (len - 1) as f64 {
+            return Self {
+                inside: false,
+                index: [0, 0],
+                weight: [0.0, 0.0],
+            };
+        }
+        let floor = coordinate.floor();
+        let fraction = coordinate - floor;
+        let base = floor as isize;
+        Self {
+            inside: true,
+            index: [mirror_index(base, len), mirror_index(base + 1, len)],
+            weight: [1.0 - fraction, fraction],
+        }
+    }
+}
+
+/// [`sample_bilinear`] from prepared axes. An out-of-range row or column makes
+/// the whole sample `0.0`, as in SciPy.
+fn sample_axes(data: &[f64], cols: usize, row: &Axis, col: &Axis, precision: Precision) -> f64 {
+    if !row.inside || !col.inside {
+        return 0.0;
+    }
+    let mut total = 0.0;
+    for (&ri, &w_r) in row.index.iter().zip(&row.weight) {
+        for (&cj, &w_c) in col.index.iter().zip(&col.weight) {
+            let pixel = data[ri * cols + cj];
+            total += match precision {
+                Precision::Float64 => w_r * w_c * pixel,
+                // SciPy applies the row then the column weight to the pixel.
+                Precision::Float32 => pixel * w_r * w_c,
+            };
+        }
+    }
+    precision.store(total)
+}
+
 /// `scipy.ndimage.map_coordinates(coeffs, (r, c), order=3, mode='constant',
 /// cval=0.0, prefilter=False)` for a single output point, on already-prefiltered
 /// cubic B-spline coefficients.
@@ -378,7 +432,7 @@ fn disk_offsets(radius: usize) -> Vec<(isize, isize)> {
     offsets
 }
 
-/// Grayscale erosion (min filter over `offsets`), ignoring out-of-bounds
+/// Grayscale erosion with `disk(radius)` (min filter), ignoring out-of-bounds
 /// neighbors entirely (equivalent to padding with `+inf`).
 ///
 /// Probe finding (`probe7_morph_match.py`): `skimage.morphology.erosion`
@@ -387,19 +441,120 @@ fn disk_offsets(radius: usize) -> Vec<(isize, isize)> {
 /// excludes any neighbor offset that falls outside the array from the
 /// min/max, confirmed by exhaustive comparison against a naive
 /// bounds-checked reference over many random small arrays/radii.
-fn grey_erosion(img: &[f64], rows: usize, cols: usize, offsets: &[(isize, isize)]) -> Vec<f64> {
-    extremum_filter(img, rows, cols, offsets, f64::min)
+fn grey_erosion(img: &[f64], rows: usize, cols: usize, radius: usize) -> Vec<f64> {
+    disk_filter(img, rows, cols, radius, true)
 }
 
-/// Grayscale dilation (max filter over `offsets`), ignoring out-of-bounds
+/// Grayscale dilation with `disk(radius)` (max filter), ignoring out-of-bounds
 /// neighbors entirely (equivalent to padding with `-inf`). See
 /// [`grey_erosion`] for the border-handling probe finding (dilation is the
 /// same filter with `max` instead of `min`).
-fn grey_dilation(img: &[f64], rows: usize, cols: usize, offsets: &[(isize, isize)]) -> Vec<f64> {
-    extremum_filter(img, rows, cols, offsets, f64::max)
+fn grey_dilation(img: &[f64], rows: usize, cols: usize, radius: usize) -> Vec<f64> {
+    disk_filter(img, rows, cols, radius, false)
 }
 
-fn extremum_filter(
+/// Min or max filter over `disk(radius)`.
+///
+/// A disk is a stack of horizontal runs: the row `dr` away reaches `w(dr)`
+/// pixels to each side. So the result is, per pixel, the min (or max) over the
+/// `2 * radius + 1` rows of one horizontal window each. Each distinct window
+/// width is filtered once over the whole image (van Herk / Gil-Werman, three
+/// operations per pixel whatever the width), then rows are combined. A radius
+/// of 10 takes about 40 operations per pixel instead of the 317 a
+/// neighbour-by-neighbour scan needs. Only min, max and copies are involved, so
+/// the pixels are the same as the scan's.
+///
+/// `NaN` pixels follow `f64::min` and `f64::max`, which skip them; padding with
+/// infinity would change that for a window that is all `NaN`, so images with a
+/// `NaN` take the scan.
+fn disk_filter(img: &[f64], rows: usize, cols: usize, radius: usize, take_min: bool) -> Vec<f64> {
+    let (combine, identity): (fn(f64, f64) -> f64, f64) = if take_min {
+        (f64::min, f64::INFINITY)
+    } else {
+        (f64::max, f64::NEG_INFINITY)
+    };
+    if img.iter().any(|value| value.is_nan()) {
+        let offsets = disk_offsets(radius);
+        return extremum_filter_by_offsets(img, rows, cols, &offsets, combine);
+    }
+    // Half-width of the run at each row offset 0..=radius (symmetric).
+    let reach: Vec<usize> = (0..=radius)
+        .map(|dr| {
+            let mut width = radius;
+            while dr * dr + width * width > radius * radius {
+                width -= 1;
+            }
+            width
+        })
+        .collect();
+    let mut filtered: BTreeMap<usize, Cow<[f64]>> = BTreeMap::new();
+    for &width in &reach {
+        filtered.entry(width).or_insert_with(|| {
+            if width == 0 {
+                Cow::Borrowed(img)
+            } else {
+                Cow::Owned(window_filter(img, rows, cols, width, combine, identity))
+            }
+        });
+    }
+    let mut out = vec![0.0; rows * cols];
+    for r in 0..rows {
+        let dest = &mut out[r * cols..(r + 1) * cols];
+        dest.copy_from_slice(&filtered[&reach[0]][r * cols..(r + 1) * cols]);
+        for dr in 1..=radius {
+            let source = &filtered[&reach[dr]];
+            for source_row in [r.checked_sub(dr), (r + dr < rows).then_some(r + dr)]
+                .into_iter()
+                .flatten()
+            {
+                for (d, &v) in dest.iter_mut().zip(&source[source_row * cols..]) {
+                    *d = combine(*d, v);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Min or max over the window `[c - width, c + width]` of each row, clipped to
+/// the row (van Herk / Gil-Werman, with `identity` padding on both sides).
+fn window_filter(
+    img: &[f64],
+    rows: usize,
+    cols: usize,
+    width: usize,
+    combine: fn(f64, f64) -> f64,
+    identity: f64,
+) -> Vec<f64> {
+    let len = 2 * width + 1;
+    let padded_len = (cols + 2 * width).div_ceil(len) * len;
+    let mut padded = vec![identity; padded_len];
+    let mut prefix = vec![identity; padded_len];
+    let mut suffix = vec![identity; padded_len];
+    let mut out = vec![0.0; rows * cols];
+    for r in 0..rows {
+        padded[width..width + cols].copy_from_slice(&img[r * cols..(r + 1) * cols]);
+        for block in (0..padded_len).step_by(len) {
+            prefix[block] = padded[block];
+            for k in 1..len {
+                prefix[block + k] = combine(prefix[block + k - 1], padded[block + k]);
+            }
+            suffix[block + len - 1] = padded[block + len - 1];
+            for k in (0..len - 1).rev() {
+                suffix[block + k] = combine(suffix[block + k + 1], padded[block + k]);
+            }
+        }
+        for c in 0..cols {
+            out[r * cols + c] = combine(suffix[c], prefix[c + len - 1]);
+        }
+    }
+    out
+}
+
+/// Min or max over `offsets`, one neighbour at a time, skipping neighbours
+/// outside the image. The definition [`disk_filter`] has to agree with; it is
+/// also its path for images with a `NaN`.
+fn extremum_filter_by_offsets(
     img: &[f64],
     rows: usize,
     cols: usize,
@@ -430,16 +585,122 @@ fn extremum_filter(
     out
 }
 
-/// Morphological reconstruction by dilation: `skimage.morphology.
-/// reconstruction(seed, mask_image, method='dilation', footprint=...)`.
+/// Morphological reconstruction by dilation with the 4-connected footprint
+/// `disk(1)`: `skimage.morphology.reconstruction(seed, mask_image,
+/// method='dilation', footprint=...)`.
 ///
-/// Probe finding (`probe8_reconstruction.py`): skimage's fast hybrid
-/// algorithm and this naive "dilate, cap by mask, repeat until a fixed
-/// point" loop produce bit-identical results over many random cases --
-/// expected, since reconstruction by dilation is *defined* as the unique
-/// maximal fixed point of that iteration; any correct algorithm computing it
-/// must agree, regardless of internal strategy.
-fn reconstruct_by_dilation(
+/// Reconstruction by dilation is *defined* as the unique maximal fixed point of
+/// "dilate, cap by the mask, repeat" (see [`reconstruct_by_iteration`]), so any
+/// correct algorithm returns the same pixels. This one is Vincent's hybrid
+/// algorithm (1993): a raster pass, an anti-raster pass that also queues the
+/// pixels that still have to spread, then a first-in first-out queue until
+/// nothing is left. It touches each pixel a few times instead of once per
+/// pixel of the longest path, which is why it replaces the loop: the loop
+/// needed one full-image pass for every pixel a bright region had to grow.
+/// It only copies existing values (no arithmetic), so the result is bit for
+/// bit what the loop gave.
+///
+/// The seed is not assumed to sit below the mask: one dilate-and-cap step runs
+/// first, exactly as the definition does, and that leaves it below the mask.
+/// `NaN` pixels follow `f64::min` and `f64::max`, which skip them; the
+/// queue algorithm does not model that, so images with a `NaN` take the loop.
+fn reconstruct_by_dilation(seed: &[f64], mask_image: &[f64], rows: usize, cols: usize) -> Vec<f64> {
+    if seed.iter().chain(mask_image).any(|value| value.is_nan()) {
+        return reconstruct_by_iteration(seed, mask_image, rows, cols, &disk_offsets(1));
+    }
+    let mut cur = dilate_and_cap_once(seed, mask_image, rows, cols);
+
+    // Raster order: each pixel takes the larger of itself and the neighbours
+    // already visited (left and above), capped by the mask.
+    for r in 0..rows {
+        for c in 0..cols {
+            let i = r * cols + c;
+            let mut value = cur[i];
+            if c > 0 {
+                value = value.max(cur[i - 1]);
+            }
+            if r > 0 {
+                value = value.max(cur[i - cols]);
+            }
+            cur[i] = value.min(mask_image[i]);
+        }
+    }
+
+    // Anti-raster order: the same with the right and below neighbours. Those two
+    // were visited before this pixel, so they have not seen its final value. If
+    // one is still lower and still below its own mask, this pixel has to pass
+    // its value on, so it joins the queue. (The left and upper neighbours are
+    // visited next and take the value in this same pass.)
+    let mut queue = VecDeque::new();
+    for r in (0..rows).rev() {
+        for c in (0..cols).rev() {
+            let i = r * cols + c;
+            let mut value = cur[i];
+            if c + 1 < cols {
+                value = value.max(cur[i + 1]);
+            }
+            if r + 1 < rows {
+                value = value.max(cur[i + cols]);
+            }
+            let value = value.min(mask_image[i]);
+            cur[i] = value;
+            let is_lower = |q: usize| cur[q] < value && cur[q] < mask_image[q];
+            if (c + 1 < cols && is_lower(i + 1)) || (r + 1 < rows && is_lower(i + cols)) {
+                queue.push_back(i);
+            }
+        }
+    }
+
+    // Spread what is left, first in first out.
+    while let Some(i) = queue.pop_front() {
+        let value = cur[i];
+        let (r, c) = (i / cols, i % cols);
+        let neighbours = [
+            (c > 0).then(|| i - 1),
+            (c + 1 < cols).then(|| i + 1),
+            (r > 0).then(|| i - cols),
+            (r + 1 < rows).then(|| i + cols),
+        ];
+        for q in neighbours.into_iter().flatten() {
+            if cur[q] < value && cur[q] < mask_image[q] {
+                cur[q] = value.min(mask_image[q]);
+                queue.push_back(q);
+            }
+        }
+    }
+    cur
+}
+
+/// One step of the definition: grey dilation with `disk(1)`, capped by the mask.
+fn dilate_and_cap_once(seed: &[f64], mask_image: &[f64], rows: usize, cols: usize) -> Vec<f64> {
+    let mut out = Vec::with_capacity(rows * cols);
+    for r in 0..rows {
+        for c in 0..cols {
+            let i = r * cols + c;
+            let mut value = seed[i];
+            if c > 0 {
+                value = value.max(seed[i - 1]);
+            }
+            if c + 1 < cols {
+                value = value.max(seed[i + 1]);
+            }
+            if r > 0 {
+                value = value.max(seed[i - cols]);
+            }
+            if r + 1 < rows {
+                value = value.max(seed[i + cols]);
+            }
+            out.push(value.min(mask_image[i]));
+        }
+    }
+    out
+}
+
+/// The definition of reconstruction by dilation, run literally: dilate, cap by
+/// the mask, repeat until a fixed point. Probe finding (`probe8_reconstruction.py`):
+/// skimage's own hybrid algorithm and this loop gave bit-identical results over
+/// many random cases. It is the slow path, used only for images with `NaN`.
+fn reconstruct_by_iteration(
     seed: &[f64],
     mask_image: &[f64],
     rows: usize,
@@ -456,7 +717,7 @@ fn reconstruct_by_dilation(
         .saturating_mul(4)
         .saturating_add(1_000);
     for _ in 0..max_iter {
-        let dilated = grey_dilation(&cur, rows, cols, offsets);
+        let dilated = extremum_filter_by_offsets(&cur, rows, cols, offsets, f64::max);
         let mut changed = false;
         let mut next = vec![0.0; rows * cols];
         for i in 0..rows * cols {
@@ -535,8 +796,76 @@ fn per_object_means(data: &[f64], masked_labels: &[u32], nobjects: usize) -> Vec
         .collect()
 }
 
+/// The pixels that lie inside at least one object of at least one set, and for
+/// each set which of them belong to which object. The per-scale object means
+/// only ever read those pixels, so the reconstruction is sampled there and
+/// nowhere else. Pixels are kept in raster order, so every object's sum adds
+/// its pixels in the same order [`per_object_means`] does.
+struct Foreground {
+    /// Raster index of every pixel inside some object.
+    pixels: Vec<usize>,
+    sets: Vec<SetPixels>,
+}
+
+struct SetPixels {
+    /// For each pixel of this set, its position in [`Foreground::pixels`].
+    slots: Vec<usize>,
+    /// The same pixels' zero-based object numbers.
+    objects: Vec<usize>,
+    /// Pixels per object; zero for an object with no pixel under the mask.
+    counts: Vec<usize>,
+}
+
+impl Foreground {
+    /// `label_sets` pairs each set's (already masked) labels with its object
+    /// count, which comes from the unmasked labels: an object the mask removes
+    /// entirely still has a slot, and reports `NaN`.
+    fn new(label_sets: &[(&[u32], usize)]) -> Self {
+        let size = label_sets.first().map_or(0, |(labels, _)| labels.len());
+        let pixels: Vec<usize> = (0..size)
+            .filter(|&i| label_sets.iter().any(|(labels, _)| labels[i] > 0))
+            .collect();
+        let sets = label_sets
+            .iter()
+            .map(|&(labels, nobjects)| {
+                let mut set = SetPixels {
+                    slots: Vec::new(),
+                    objects: Vec::new(),
+                    counts: vec![0; nobjects],
+                };
+                for (slot, &i) in pixels.iter().enumerate() {
+                    if labels[i] > 0 {
+                        let object = labels[i] as usize - 1;
+                        set.slots.push(slot);
+                        set.objects.push(object);
+                        set.counts[object] += 1;
+                    }
+                }
+                set
+            })
+            .collect();
+        Self { pixels, sets }
+    }
+}
+
+impl SetPixels {
+    /// Per-object mean of `at_foreground` (one value per [`Foreground::pixels`]
+    /// entry); `NaN` for an object with no pixels, as in [`per_object_means`].
+    fn means(&self, at_foreground: &[f64]) -> Vec<f64> {
+        let mut sums = vec![0.0; self.counts.len()];
+        for (&slot, &object) in self.slots.iter().zip(&self.objects) {
+            sums[object] += at_foreground[slot];
+        }
+        sums.iter()
+            .zip(&self.counts)
+            .map(|(&sum, &count)| sum / count as f64)
+            .collect()
+    }
+}
+
 struct ObjectState {
-    masked_labels: Vec<u32>,
+    /// Position of this set in [`Foreground::sets`].
+    set: usize,
     nobjects: usize,
     current_mean: Vec<f64>,
     start_mean: Vec<f64>,
@@ -732,15 +1061,14 @@ fn measure_with_precision(
         return Err("image_sample_size produced an empty background grid".into());
     }
 
-    let selem = disk_offsets(config.element_size);
     let masked: Vec<f64> = (0..back_rows * back_cols)
         .map(|i| if back_mask0[i] { back_pixels0[i] } else { 0.0 })
         .collect();
-    let eroded = grey_erosion(&masked, back_rows, back_cols, &selem);
+    let eroded = grey_erosion(&masked, back_rows, back_cols, config.element_size);
     let masked2: Vec<f64> = (0..back_rows * back_cols)
         .map(|i| if back_mask0[i] { eroded[i] } else { 0.0 })
         .collect();
-    let dilated = grey_dilation(&masked2, back_rows, back_cols, &selem);
+    let dilated = grey_dilation(&masked2, back_rows, back_cols, config.element_size);
 
     let back_pixels_final: Vec<f64> = if image_sample_size < 1.0 {
         let mut out = vec![0.0; grid_rows * grid_cols];
@@ -781,6 +1109,8 @@ fn measure_with_precision(
     // Per-object-set full-resolution baseline means, independent of the
     // downsampling above.
     let mut obj_state: BTreeMap<String, ObjectState> = BTreeMap::new();
+    let mut masked_sets: Vec<Vec<u32>> = Vec::new();
+    let mut set_sizes: Vec<usize> = Vec::new();
     for &(name, labels) in objects {
         let nobjects = labels.iter().copied().max().unwrap_or(0) as usize;
         let masked_labels: Vec<u32> = (0..size)
@@ -794,13 +1124,34 @@ fn measure_with_precision(
         obj_state.insert(
             name.to_owned(),
             ObjectState {
-                masked_labels,
+                set: masked_sets.len(),
                 nobjects,
                 current_mean,
                 start_mean,
             },
         );
+        masked_sets.push(masked_labels);
+        set_sizes.push(nobjects);
     }
+    let masked_refs: Vec<(&[u32], usize)> = masked_sets
+        .iter()
+        .zip(&set_sizes)
+        .map(|(labels, &nobjects)| (labels.as_slice(), nobjects))
+        .collect();
+    let foreground = Foreground::new(&masked_refs);
+    // Where each full-resolution row and column falls on the working grid.
+    let row_axes: Vec<Axis> = (0..rows)
+        .map(|r| {
+            let ii = precision.projected_coordinate(r, new_shape_float[0] - 1.0, orig_rows_f - 1.0);
+            Axis::new(ii, grid_rows)
+        })
+        .collect();
+    let col_axes: Vec<Axis> = (0..cols)
+        .map(|c| {
+            let jj = precision.projected_coordinate(c, new_shape_float[1] - 1.0, orig_cols_f - 1.0);
+            Axis::new(jj, grid_cols)
+        })
+        .collect();
 
     let ng = config.granular_spectrum_length;
     let startmean = precision.mean(&ds_pixels_bgsub, &ds_mask);
@@ -811,7 +1162,6 @@ fn measure_with_precision(
     // Plain Python `max`, not `numpy.maximum` -- see [`py_max`]'s doc comment.
     let startmean_clamped = py_max(startmean, NP_EPS);
 
-    let footprint1 = disk_offsets(1);
     let mut image_out = Vec::with_capacity(ng);
     let mut objects_out: BTreeMap<String, Vec<Vec<f64>>> = objects
         .iter()
@@ -823,32 +1173,35 @@ fn measure_with_precision(
         let ero_masked: Vec<f64> = (0..grid_rows * grid_cols)
             .map(|i| if ds_mask[i] { ero[i] } else { 0.0 })
             .collect();
-        ero = grey_erosion(&ero_masked, grid_rows, grid_cols, &footprint1);
-        let rec =
-            reconstruct_by_dilation(&ero, &ds_pixels_bgsub, grid_rows, grid_cols, &footprint1);
+        ero = grey_erosion(&ero_masked, grid_rows, grid_cols, 1);
+        let rec = reconstruct_by_dilation(&ero, &ds_pixels_bgsub, grid_rows, grid_cols);
         currentmean = precision.mean(&rec, &ds_mask);
         let gs = precision.subtract(prevmean, currentmean) * 100.0 / startmean_clamped;
         image_out.push(gs);
 
         // Rescale `rec` (at the downsampled grid resolution) back up to the
-        // ORIGINAL full resolution for the object-level means.
-        let mut rec_full = vec![0.0; size];
-        for r in 0..rows {
-            let ii = precision.projected_coordinate(r, new_shape_float[0] - 1.0, orig_rows_f - 1.0);
-            for c in 0..cols {
-                let jj =
-                    precision.projected_coordinate(c, new_shape_float[1] - 1.0, orig_cols_f - 1.0);
-                rec_full[r * cols + c] =
-                    sample_bilinear(&rec, grid_rows, grid_cols, ii, jj, precision);
-            }
-        }
+        // ORIGINAL full resolution, but only where an object has a pixel: the
+        // object means below read nothing else.
+        let at_foreground: Vec<f64> = foreground
+            .pixels
+            .iter()
+            .map(|&i| {
+                sample_axes(
+                    &rec,
+                    grid_cols,
+                    &row_axes[i / cols],
+                    &col_axes[i % cols],
+                    precision,
+                )
+            })
+            .collect();
 
         for &(name, _labels) in objects {
             let state = obj_state
                 .get_mut(name)
                 .expect("inserted above for every name");
             let gss = if state.nobjects > 0 {
-                let new_mean = per_object_means(&rec_full, &state.masked_labels, state.nobjects);
+                let new_mean = foreground.sets[state.set].means(&at_foreground);
                 let gss: Vec<f64> = state
                     .current_mean
                     .iter()
@@ -902,6 +1255,265 @@ mod tests {
     // Generated by scripts/reference/generate_granularity.py; real-oracle
     // fixtures from fixtures/granularity/. One #[test] per fixture file.
     include!("../../../fixtures/granularity/oracle_tests.rs");
+
+    /// The definition of morphological reconstruction by dilation that the
+    /// first version of this port used: dilate, cap by the mask, repeat until
+    /// nothing changes. Slow, and kept here only as the reference the fast
+    /// version has to match exactly.
+    fn reference_reconstruction(
+        seed: &[f64],
+        mask_image: &[f64],
+        rows: usize,
+        cols: usize,
+    ) -> Vec<f64> {
+        let offsets = disk_offsets(1);
+        let mut cur = seed.to_vec();
+        loop {
+            let dilated = extremum_filter_by_offsets(&cur, rows, cols, &offsets, f64::max);
+            let next: Vec<f64> = dilated
+                .iter()
+                .zip(mask_image)
+                .map(|(&d, &m)| d.min(m))
+                .collect();
+            if next
+                .iter()
+                .zip(&cur)
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+            {
+                return next;
+            }
+            cur = next;
+        }
+    }
+
+    /// Small deterministic generator (xorshift64*), so a failing case can be
+    /// replayed from its seed.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+
+        /// A value from a few levels, so ties and flat plateaus are common.
+        fn level(&mut self, levels: u64) -> f64 {
+            (self.next() >> 33) as f64 % levels as f64 / levels as f64
+        }
+    }
+
+    fn same_values(actual: &[f64], expected: &[f64], label: &str) {
+        assert_eq!(actual.len(), expected.len(), "{label}: length");
+        for (i, (a, e)) in actual.iter().zip(expected).enumerate() {
+            assert!(
+                (a.is_nan() && e.is_nan()) || a == e,
+                "{label}[{i}]: got {a:?}, expected {e:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn reconstruction_matches_the_dilate_and_cap_definition() {
+        for (rows, cols) in [(2, 2), (2, 9), (9, 2), (3, 5), (17, 9), (24, 31), (40, 40)] {
+            for seed_value in 1..=12u64 {
+                let mut rng = Lcg(seed_value * 7919 + (rows * 131 + cols) as u64);
+                let levels = 2 + seed_value % 5;
+                let mask: Vec<f64> = (0..rows * cols).map(|_| rng.level(levels)).collect();
+                // Seeds below the mask, as the granularity loop produces...
+                let low: Vec<f64> = mask
+                    .iter()
+                    .map(|&m| if rng.next() % 4 == 0 { m } else { 0.0 })
+                    .collect();
+                // ...and arbitrary seeds, some above the mask.
+                let any: Vec<f64> = (0..rows * cols).map(|_| rng.level(levels + 3)).collect();
+                for (name, seed) in [("below the mask", low), ("anywhere", any)] {
+                    let expected = reference_reconstruction(&seed, &mask, rows, cols);
+                    let actual = reconstruct_by_dilation(&seed, &mask, rows, cols);
+                    same_values(
+                        &actual,
+                        &expected,
+                        &format!("{rows}x{cols} seed {seed_value}, seed {name}"),
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reconstruction_follows_a_long_corridor_in_one_pass() {
+        // A serpentine corridor about 20,000 pixels long. Dilating until
+        // nothing changes needs one full-image pass per pixel of corridor.
+        let (rows, cols) = (201, 201);
+        let mut mask = vec![0.0; rows * cols];
+        for r in 0..rows {
+            if r % 2 == 0 {
+                for c in 0..cols {
+                    mask[r * cols + c] = 0.75;
+                }
+            } else {
+                // A single gap in each wall, alternating ends.
+                let gap = if (r / 2) % 2 == 0 { cols - 1 } else { 0 };
+                mask[r * cols + gap] = 0.75;
+            }
+        }
+        let mut seed = vec![0.0; rows * cols];
+        seed[0] = 0.75;
+        let result = reconstruct_by_dilation(&seed, &mask, rows, cols);
+        same_values(&result, &mask, "the whole corridor fills, the walls stay");
+    }
+
+    #[test]
+    fn reconstruction_keeps_the_old_answer_when_a_pixel_is_nan() {
+        let (rows, cols) = (9, 11);
+        let mut rng = Lcg(99);
+        let mut mask: Vec<f64> = (0..rows * cols).map(|_| rng.level(4)).collect();
+        let seed: Vec<f64> = mask
+            .iter()
+            .map(|&m| if rng.next() % 3 == 0 { m } else { 0.0 })
+            .collect();
+        mask[4 * cols + 5] = f64::NAN;
+        let expected = reference_reconstruction(&seed, &mask, rows, cols);
+        let actual = reconstruct_by_dilation(&seed, &mask, rows, cols);
+        same_values(&actual, &expected, "NaN in the mask");
+    }
+
+    #[test]
+    fn disk_filters_match_the_neighbour_by_neighbour_definition() {
+        // Radii from 0 to the opening's 10, on images that are smaller than,
+        // equal to and larger than the disk, with plenty of ties.
+        let shapes = [
+            (1, 1),
+            (1, 6),
+            (7, 1),
+            (2, 3),
+            (5, 4),
+            (9, 21),
+            (23, 17),
+            (40, 41),
+        ];
+        for radius in [0, 1, 2, 3, 5, 10] {
+            let offsets = disk_offsets(radius);
+            for (rows, cols) in shapes {
+                let mut rng = Lcg((radius * 977 + rows * 31 + cols) as u64 + 1);
+                let levels = 3 + (rows * cols % 40) as u64;
+                let img: Vec<f64> = (0..rows * cols).map(|_| rng.level(levels)).collect();
+                same_values(
+                    &grey_erosion(&img, rows, cols, radius),
+                    &extremum_filter_by_offsets(&img, rows, cols, &offsets, f64::min),
+                    &format!("erosion radius {radius} on {rows}x{cols}"),
+                );
+                same_values(
+                    &grey_dilation(&img, rows, cols, radius),
+                    &extremum_filter_by_offsets(&img, rows, cols, &offsets, f64::max),
+                    &format!("dilation radius {radius} on {rows}x{cols}"),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn disk_filters_keep_the_old_answer_when_a_pixel_is_nan() {
+        let (rows, cols) = (12, 14);
+        let mut rng = Lcg(321);
+        let mut img: Vec<f64> = (0..rows * cols).map(|_| rng.level(11)).collect();
+        img[5 * cols + 6] = f64::NAN;
+        for radius in [1, 4] {
+            let offsets = disk_offsets(radius);
+            same_values(
+                &grey_erosion(&img, rows, cols, radius),
+                &extremum_filter_by_offsets(&img, rows, cols, &offsets, f64::min),
+                &format!("erosion radius {radius} with a NaN"),
+            );
+        }
+    }
+
+    #[test]
+    fn sampling_from_per_axis_tables_matches_the_point_sampler() {
+        // Rows and columns have their own stencil and weights, so a whole
+        // resample can build them once per row and once per column.
+        for precision in [Precision::Float64, Precision::Float32] {
+            for (rows, cols) in [(2, 2), (3, 7), (9, 4), (16, 16)] {
+                let mut rng = Lcg((rows * 31 + cols) as u64);
+                let data: Vec<f64> = (0..rows * cols).map(|_| rng.level(97)).collect();
+                // In-range, on the edges, just outside, and far outside.
+                let coordinate = |rng: &mut Lcg, len: usize| match rng.next() % 6 {
+                    0 => 0.0,
+                    1 => (len - 1) as f64,
+                    2 => -0.25,
+                    3 => len as f64,
+                    _ => rng.level(1000) * (len - 1) as f64,
+                };
+                for _ in 0..200 {
+                    let (r, c) = (coordinate(&mut rng, rows), coordinate(&mut rng, cols));
+                    let expected = sample_bilinear(&data, rows, cols, r, c, precision);
+                    let actual = sample_axes(
+                        &data,
+                        cols,
+                        &Axis::new(r, rows),
+                        &Axis::new(c, cols),
+                        precision,
+                    );
+                    assert_eq!(
+                        actual.to_bits(),
+                        expected.to_bits(),
+                        "{rows}x{cols} at ({r}, {c})"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn object_means_over_foreground_pixels_match_the_full_image_means() {
+        let (rows, cols) = (23, 19);
+        let mut rng = Lcg(5);
+        let values: Vec<f64> = (0..rows * cols).map(|_| rng.level(1013)).collect();
+        // Two object sets over the same grid; the second has an empty object
+        // (label 3 never appears) and the first leaves much of the image alone.
+        let first: Vec<u32> = (0..rows * cols)
+            .map(|i| {
+                if rng.next() % 3 == 0 {
+                    (i % 4 + 1) as u32
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let second: Vec<u32> = (0..rows * cols)
+            .map(|i| match i % 5 {
+                0 => 1,
+                1 => 2,
+                2 => 4,
+                _ => 0,
+            })
+            .collect();
+        let sets = [first.as_slice(), second.as_slice()];
+        let sized: Vec<(&[u32], usize)> = sets
+            .iter()
+            .map(|labels| (*labels, labels.iter().copied().max().unwrap() as usize))
+            .collect();
+        let foreground = Foreground::new(&sized);
+        let at_foreground: Vec<f64> = foreground.pixels.iter().map(|&i| values[i]).collect();
+        for (labels, set) in sets.iter().zip(&foreground.sets) {
+            let nobjects = labels.iter().copied().max().unwrap() as usize;
+            let expected = per_object_means(&values, labels, nobjects);
+            let actual = set.means(&at_foreground);
+            assert_eq!(actual.len(), nobjects);
+            for (a, e) in actual.iter().zip(&expected) {
+                assert!(
+                    (a.is_nan() && e.is_nan()) || a.to_bits() == e.to_bits(),
+                    "per-object mean: got {a:?}, expected {e:?}"
+                );
+            }
+        }
+        // A pixel in no object of any set is not visited at all.
+        let covered = (0..rows * cols)
+            .filter(|&i| first[i] > 0 || second[i] > 0)
+            .count();
+        assert_eq!(foreground.pixels.len(), covered);
+    }
 
     #[test]
     fn rejects_single_row_image() {
