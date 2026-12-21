@@ -81,5 +81,17 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .hover-preview[hidden]{display:none}
 .hover-preview-title{margin:0 0 6px;font-size:.8125rem;max-width:160px;overflow-wrap:anywhere}
 .hover-preview .crop-canvas{width:160px;height:160px}
+.plot-interactions,.selection-header,.selection-pages{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+.plot-interactions p{flex:1 1 220px}
+.selection-pages[hidden]{display:none}
+#move-plot[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.selection-gallery{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.selection-header{justify-content:space-between}
+.selection-pages{margin-top:12px}
+.selection-images{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:12px;margin-top:12px}
+.selection-images>.microcopy{grid-column:1/-1}
+.selection-figure{margin:0;min-width:0;font-size:.8125rem;color:var(--muted)}
+.selection-figure .crop-canvas{width:100%;height:auto;aspect-ratio:1}
+.selection-figure figcaption{overflow-wrap:anywhere}
 @media (max-width:900px){.workspace{grid-template-columns:minmax(0,1fr)}.inspector{position:static;max-height:none}}
 @media (max-width:520px){.container{padding:0 16px}h1{font-size:1.5rem}.provenance{grid-template-columns:1fr}}

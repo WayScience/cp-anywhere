@@ -39,12 +39,18 @@
       <section class="plot-panel" aria-label="Object projection">
         <div class="plot-heading"><h2 id="plot-title">Projection</h2><p id="plot-count" role="status" aria-live="polite"></p></div>
         <div id="plot-wrap" class="plot-wrap">
-          <canvas id="plot" tabindex="0" role="img" aria-label="Scatter plot of objects. Hover to preview an object; click or tap to pin it. Use the left and right arrow keys to move between objects, plus and minus to zoom." aria-describedby="plot-help"></canvas>
+          <canvas id="plot" tabindex="0" role="img" aria-label="Scatter plot of objects. Hover to preview an object; click or tap to pin it. Drag around points to select them and see their crops below the plot. Use the left and right arrow keys to move between objects, plus and minus to zoom." aria-describedby="plot-help"></canvas>
         </div>
-        <p id="plot-help" class="microcopy">Hover to preview · click or tap to pin · drag to pan · ctrl/⌘ + scroll or the buttons to zoom · ← / → to move between objects · Esc to unpin</p>
+        <div class="plot-interactions"><button id="move-plot" type="button" aria-pressed="false" aria-controls="plot">Move plot</button><p id="plot-help" class="microcopy">Drag around points to see their crops below · hover to preview · click or tap to pin · ctrl/⌘ + scroll or the buttons to zoom · ← / → to move between objects · Esc to clear the selection, then unpin</p></div>
         <p id="projection-note" class="microcopy"></p>
         <div class="legend-heading"><h3 id="legend-title">Legend</h3><span id="legend-hint" class="microcopy"></span></div>
         <div id="legend" class="legend" aria-labelledby="legend-title"></div>
+        <section id="selection-gallery" class="selection-gallery" aria-labelledby="selection-title" hidden>
+          <div class="selection-header"><h3 id="selection-title">Selected object images</h3><button id="clear-selection" type="button">Clear selection</button></div>
+          <p id="selection-count" class="microcopy" role="status"></p>
+          <div id="selection-pages" class="selection-pages" role="group" aria-label="Selected object image pages" hidden><button id="selection-prev" type="button">Previous page</button><button id="selection-next" type="button">Next page</button></div>
+          <div id="selection-images" class="selection-images"></div>
+        </section>
       </section>
       <aside id="inspector" class="inspector" aria-labelledby="inspector-title">
         <div class="inspector-heading"><h2 id="inspector-title">Object inspector</h2><span id="pin-status" class="badge">Unpinned</span></div>

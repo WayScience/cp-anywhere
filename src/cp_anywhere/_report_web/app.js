@@ -29,6 +29,7 @@
     outline: data.outlines,
     hover: -1,
     pinned: -1,
+    movePlot: false,
     view: {k: 1, tx: 0, ty: 0},
     screen: null,
     order: [],
@@ -102,8 +103,10 @@
   const canvas = $("plot");
   const ctx = canvas.getContext("2d");
   let cssW = 0, cssH = 0, dpr = 1;
+  let drag = null, frame = 0;
 
   const resize = () => {
+    drag = null;
     const rect = canvas.getBoundingClientRect();
     dpr = window.devicePixelRatio || 1;
     cssW = rect.width; cssH = rect.height;
@@ -113,10 +116,32 @@
   };
   const plotW = () => Math.max(1, cssW - MARGIN.left - MARGIN.right);
   const plotH = () => Math.max(1, cssH - MARGIN.top - MARGIN.bottom);
-  const toScreen = (i) => ({
-    x: MARGIN.left + (points.x[i] - bounds.minX) / (bounds.maxX - bounds.minX) * plotW() * state.view.k + state.view.tx,
-    y: MARGIN.top + (1 - (points.y[i] - bounds.minY) / (bounds.maxY - bounds.minY)) * plotH() * state.view.k + state.view.ty,
+  // Data coordinates <-> canvas pixels. A lasso is kept in data coordinates so it moves with the view.
+  const project = (x, y) => ({
+    x: MARGIN.left + (x - bounds.minX) / (bounds.maxX - bounds.minX) * plotW() * state.view.k + state.view.tx,
+    y: MARGIN.top + (1 - (y - bounds.minY) / (bounds.maxY - bounds.minY)) * plotH() * state.view.k + state.view.ty,
   });
+  const unproject = ({x, y}) => ({
+    x: bounds.minX + (x - MARGIN.left - state.view.tx) / (plotW() * state.view.k) * (bounds.maxX - bounds.minX),
+    y: bounds.minY + (1 - (y - MARGIN.top - state.view.ty) / (plotH() * state.view.k)) * (bounds.maxY - bounds.minY),
+  });
+  const toScreen = (i) => project(points.x[i], points.y[i]);
+  const clampToPlot = ({x, y}) => ({
+    x: Math.min(Math.max(x, MARGIN.left), MARGIN.left + plotW()),
+    y: Math.min(Math.max(y, MARGIN.top), MARGIN.top + plotH()),
+  });
+  // Even/odd ray crossing: matches the fill of the drawn loop, including concave loops.
+  const insideLoop = (x, y, loop) => {
+    let inside = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[i], b = loop[j];
+      if ((a.y > y) !== (b.y > y) && x < a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside;
+    }
+    return inside;
+  };
+  // The lasso: `region` is the finished loop in data coordinates, `ids` the visible points inside it.
+  const lasso = {region: null, ids: [], page: 0};
+  const PAGE = 24;
   const radius = () => (count > 5000 ? 2.4 : 3.6);
 
   const draw = () => {
@@ -128,6 +153,15 @@
     ctx.clip();
     state.screen = new Array(count);
     const r = radius();
+    const loop = drag && drag.path && drag.moved ? drag.path : lasso.region && lasso.region.map((v) => project(v.x, v.y));
+    if (loop && loop.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(loop[0].x, loop[0].y);
+      for (const {x, y} of loop.slice(1)) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = "#86dbce25"; ctx.fill("evenodd");
+      ctx.strokeStyle = "#86dbce"; ctx.lineWidth = 1.5; ctx.stroke();
+    }
     ctx.globalAlpha = 0.85;
     for (let i = 0; i < count; i++) {
       const p = toScreen(i);
@@ -140,6 +174,12 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+    ctx.strokeStyle = "#86dbce"; ctx.lineWidth = 1.2;
+    for (const i of lasso.ids) {
+      const p = state.screen[i];
+      if (p.x < MARGIN.left - r || p.x > cssW || p.y < MARGIN.top - r || p.y > cssH) continue;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 2.5, 0, Math.PI * 2); ctx.stroke();
+    }
     for (const [i, color, width] of [[state.hover, "#ffffff", 2], [state.pinned, "#ffd166", 3]]) {
       if (i < 0 || !isVisible(i)) continue;
       const p = state.screen[i];
@@ -173,6 +213,7 @@
   };
 
   const zoomAt = (factor, cx, cy) => {
+    if (drag && drag.path) return;
     const old = state.view.k;
     const k = Math.min(Math.max(old * factor, 1), 40);
     const f = k / old;
@@ -311,16 +352,72 @@
     movePreview(clientX, clientY);
   };
 
-  let drag = null, frame = 0;
+  // ---- lasso and selection gallery ----------------------------------------------
+  const localPoint = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    return {x: event.clientX - rect.left, y: event.clientY - rect.top};
+  };
+  const renderGallery = () => {
+    const gallery = $("selection-gallery"), box = $("selection-images");
+    gallery.hidden = lasso.region === null;
+    box.replaceChildren();
+    if (gallery.hidden) { $("selection-count").textContent = ""; return; }
+    const total = lasso.ids.length, start = lasso.page * PAGE, end = Math.min(start + PAGE, total);
+    $("selection-count").textContent = `${plural(total, "cell")} selected` + (total > PAGE ? ` · showing ${(start + 1).toLocaleString()}–${end.toLocaleString()}` : "");
+    $("selection-pages").hidden = total <= PAGE;
+    $("selection-prev").disabled = start === 0;
+    $("selection-next").disabled = end >= total;
+    if (!total) { box.append(el("p", "microcopy", "No visible cells in this area. Draw another loop.")); return; }
+    for (const i of lasso.ids.slice(start, end)) {
+      const figure = el("figure", "selection-figure"), crop = el("canvas", "crop-canvas");
+      crop.setAttribute("aria-label", `Mixed channel crop of ${points.cell_id[i]}`);
+      const caption = el("figcaption", "", points.cell_id[i]);
+      caption.title = points.cell_id[i];
+      figure.append(crop, caption);
+      box.append(figure);
+      renderCrop(crop, i);
+    }
+  };
+  // The selection is the visible points inside the loop, so hiding a legend group removes its
+  // points and showing the group brings them back.
+  const refreshSelection = () => {
+    const before = lasso.ids.length;
+    lasso.ids = [];
+    if (lasso.region) {
+      for (let i = 0; i < count; i++) if (isVisible(i) && insideLoop(points.x[i], points.y[i], lasso.region)) lasso.ids.push(i);
+    }
+    if (lasso.ids.length !== before) lasso.page = 0;
+    renderGallery();
+    draw();
+  };
+  const clearSelection = () => { lasso.region = null; lasso.page = 0; refreshSelection(); };
+  const setMovePlot = (on) => {
+    state.movePlot = on;
+    drag = null;
+    $("move-plot").setAttribute("aria-pressed", String(on));
+    $("plot-help").textContent = on ? MOVE_HELP : LASSO_HELP;
+    canvas.style.cursor = on ? "grab" : "crosshair";
+    setHover(-1, 0, 0);
+  };
+
   canvas.addEventListener("pointerdown", (event) => {
+    if (drag || (event.button !== undefined && event.button !== 0)) return;
+    cancelAnimationFrame(frame);
     canvas.setPointerCapture(event.pointerId);
-    drag = {x: event.clientX, y: event.clientY, tx: state.view.tx, ty: state.view.ty, moved: false};
+    drag = {id: event.pointerId, x: event.clientX, y: event.clientY, tx: state.view.tx, ty: state.view.ty, moved: false,
+      path: state.movePlot ? null : [clampToPlot(localPoint(event))]};
   });
   canvas.addEventListener("pointermove", (event) => {
     if (drag) {
+      if (drag.id !== event.pointerId) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
-      if (drag.moved && state.view.k > 1) { state.view.tx = drag.tx + dx; state.view.ty = drag.ty + dy; draw(); }
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) { drag.moved = true; setHover(-1, 0, 0); }
+      if (drag.path) {
+        const at = clampToPlot(localPoint(event)), last = drag.path[drag.path.length - 1];
+        if (Math.hypot(at.x - last.x, at.y - last.y) >= 3) { drag.path.push(at); if (drag.moved) draw(); }
+      } else if (drag.moved && state.view.k > 1) {
+        state.view.tx = drag.tx + dx; state.view.ty = drag.ty + dy; draw();
+      }
       return;
     }
     const {clientX, clientY} = event;
@@ -328,13 +425,27 @@
     frame = requestAnimationFrame(() => setHover(nearest(clientX, clientY), clientX, clientY));
   });
   canvas.addEventListener("pointerup", (event) => {
-    const wasClick = drag && !drag.moved;
+    if (!drag || drag.id !== event.pointerId) return;
+    const {moved, path} = drag;
     drag = null;
-    if (wasClick) {
+    if (!moved) {
       const hit = nearest(event.clientX, event.clientY);
       if (hit >= 0) select(hit); else if (state.pinned >= 0) select(-1);
+    } else if (path) {
+      if (path.length >= 3) {
+        path.push(clampToPlot(localPoint(event)));
+        lasso.region = path.map(unproject);
+        lasso.page = 0;
+        refreshSelection();
+      } else draw();
     }
   });
+  const cancelDrag = (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    drag = null; draw();
+  };
+  canvas.addEventListener("pointercancel", cancelDrag);
+  canvas.addEventListener("lostpointercapture", cancelDrag);
   canvas.addEventListener("pointerleave", () => { if (!drag) setHover(-1, 0, 0); });
   // Plain scrolling must still scroll the page; only ctrl/cmd + wheel zooms.
   canvas.addEventListener("wheel", (event) => {
@@ -348,7 +459,12 @@
     else if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
     else if (event.key === "+" || event.key === "=") zoomAt(1.25, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2);
     else if (event.key === "-") zoomAt(0.8, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2);
-    else if (event.key === "Escape") select(-1);
+    else if (event.key === "Escape") {
+      // Cancel a loop being drawn, then clear a finished one, then unpin.
+      if (drag && drag.path) { drag = null; draw(); }
+      else if (lasso.region) clearSelection();
+      else select(-1);
+    }
   });
   $("zoom-in").addEventListener("click", () => zoomAt(1.25, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2));
   $("zoom-out").addEventListener("click", () => zoomAt(0.8, MARGIN.left + plotW() / 2, MARGIN.top + plotH() / 2));
@@ -356,6 +472,12 @@
   $("previous-cell").addEventListener("click", () => step(-1));
   $("next-cell").addEventListener("click", () => step(1));
   $("unpin-cell").addEventListener("click", () => select(-1));
+  $("move-plot").addEventListener("click", () => setMovePlot(!state.movePlot));
+  $("clear-selection").addEventListener("click", () => { clearSelection(); $("move-plot").focus(); });
+  $("selection-prev").addEventListener("click", () => { lasso.page--; renderGallery(); });
+  $("selection-next").addEventListener("click", () => { lasso.page++; renderGallery(); });
+  const LASSO_HELP = $("plot-help").textContent;
+  const MOVE_HELP = "Drag to move the plot (zoom in first) · click or tap to pin · turn off Move plot to select cells";
 
   // ---- legend and controls -----------------------------------------------------
   const buildLegend = () => {
@@ -378,7 +500,7 @@
         button.addEventListener("click", () => {
           if (state.hidden.has(code)) state.hidden.delete(code); else state.hidden.add(code);
           if (state.pinned >= 0 && !isVisible(state.pinned)) state.pinned = -1;
-          buildLegend(); draw(); refreshInspector();
+          buildLegend(); refreshSelection(); refreshInspector();
         });
         legend.append(button);
       }
@@ -398,7 +520,7 @@
   colorSelect.value = state.colorKey;
   colorSelect.addEventListener("change", () => {
     state.colorKey = colorSelect.value; state.hidden.clear();
-    buildLegend(); draw();
+    buildLegend(); refreshSelection();
   });
 
   const toggles = $("channel-toggles");
@@ -409,13 +531,13 @@
     label.append(box, swatch, document.createTextNode(channel.name));
     box.addEventListener("change", () => {
       if (box.checked) state.channels.add(channel.name); else state.channels.delete(channel.name);
-      refreshInspector();
+      refreshInspector(); renderGallery();
     });
     toggles.append(label);
   }
   if (data.outlines) {
     $("outline-row").hidden = false;
-    $("outline-toggle").addEventListener("change", (event) => { state.outline = event.target.checked; refreshInspector(); });
+    $("outline-toggle").addEventListener("change", (event) => { state.outline = event.target.checked; refreshInspector(); renderGallery(); });
   }
 
   // ---- static sections -----------------------------------------------------------
@@ -472,7 +594,13 @@
 
   // A small read-only handle for automated checks.
   window.cpReport = {
-    get state() { return {pinned: state.pinned, hover: state.hover, colorKey: state.colorKey, hidden: [...state.hidden], channels: [...state.channels], outline: state.outline, zoom: state.view.k}; },
+    get state() { return {pinned: state.pinned, hover: state.hover, colorKey: state.colorKey, hidden: [...state.hidden], channels: [...state.channels], outline: state.outline, zoom: state.view.k, selected: [...lasso.ids], movePlot: state.movePlot}; },
+    // The finished loop in page (client) pixels; null when nothing is selected.
+    lassoScreen: () => {
+      if (!lasso.region) return null;
+      const rect = canvas.getBoundingClientRect();
+      return lasso.region.map((v) => { const p = project(v.x, v.y); return [rect.left + p.x, rect.top + p.y]; });
+    },
     count,
     cropSize: data.crop_size,
     channelColor: (i) => hex(data.channels[i].color),

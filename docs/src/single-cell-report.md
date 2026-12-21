@@ -2,8 +2,8 @@
 
 A single-cell report is a folder you can open in a browser. It shows every
 object in your dataset as a point. You can hover over a point to see the cell,
-pin it to inspect its images and measurements, and color the plot by any
-metadata or feature. The folder needs no server, no packages and no network.
+pin it to inspect its images and measurements, draw a lasso around a group of
+points to see all their crops, and color the plot by any metadata or feature. The folder needs no server, no packages and no network.
 You can also publish it unchanged on GitHub Pages.
 
 ```{raw} html
@@ -90,10 +90,28 @@ The page is built from your data and your options, not from a fixed layout.
 | "What was measured"        | The feature names in your results, grouped by object set and family (`Intensity`, `AreaShape`...).                  |
 | "How this page was made"   | `ReportOptions.settings`, then what the builder used: crop size, display ranges, projection, sampling and versions. |
 
-Hover to preview, click or tap to pin, and drag to pan. Zoom with the buttons
-or with ctrl/⌘ and the scroll wheel; plain scrolling still scrolls the page.
-The left and right arrow keys move between objects when the plot has focus.
-Clicking a legend key hides or shows that group.
+Hover to preview and click or tap to pin. Zoom with the buttons or with
+ctrl/⌘ and the scroll wheel; plain scrolling still scrolls the page. The left
+and right arrow keys move between objects when the plot has focus. Clicking a
+legend key hides or shows that group.
+
+### Select cells with a lasso
+
+Drag around some points to draw a loop. Every visible cell inside the loop is
+selected, and its crop appears below the plot, 24 at a time. Use the page
+buttons to see the rest. The crops follow the channel and outline choices
+above the plot.
+
+- The loop is kept when you zoom, so it stays on the same cells.
+- Cells in a hidden legend group are left out. Show the group again and they
+  come back.
+- To move the plot, turn on **Move plot** (zoom in first), then drag. Turn it
+  off to draw loops again.
+- A short click still pins a cell. It does not draw a loop.
+- Press Esc to cancel a loop you are drawing, then to clear the selection, then
+  to unpin a cell. **Clear selection** does the same as the second press.
+
+The selection is only for looking. It is not saved in the report folder.
 
 ## Choose what is shown
 

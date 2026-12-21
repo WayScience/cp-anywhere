@@ -308,6 +308,27 @@ def test_the_page_needs_nothing_from_the_network(
     assert not re.search(r'(?:src|href)="https?:', page)
 
 
+def test_the_page_has_the_lasso_controls_and_no_hard_coded_selection(
+    fields: list[cp.ReportField], tmp_path: Path
+) -> None:
+    root = cp.build_single_cell_report(fields, tmp_path / "report", _options()).path
+    page = (root / "index.html").read_text(encoding="utf-8")
+    for element in (
+        "move-plot",
+        "selection-gallery",
+        "selection-count",
+        "selection-images",
+        "selection-prev",
+        "selection-next",
+        "clear-selection",
+    ):
+        assert f'id="{element}"' in page, element
+    # The gallery starts closed and the toggle starts off: nothing is selected.
+    assert re.search(r'<section id="selection-gallery"[^>]*\shidden', page)
+    assert re.search(r'<button id="move-plot"[^>]*aria-pressed="false"', page)
+    assert "drag around points" in page.lower()
+
+
 def test_the_page_describes_the_settings_that_were_used(
     fields: list[cp.ReportField], tmp_path: Path
 ) -> None:
