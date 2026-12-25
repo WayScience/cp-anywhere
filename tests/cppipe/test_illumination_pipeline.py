@@ -195,6 +195,26 @@ def test_save_images_does_not_drop_active_unsupported_settings(
         load_pipeline(path)
 
 
+def test_save_images_expands_metadata_in_single_name(tmp_path: Path) -> None:
+    text = (FIXTURE_DIR / "save_images.cppipe").read_text()
+    template = r"NucleiOutlines_\g<Plate>_\g<Well>_\g<Site>"
+    path = tmp_path / "metadata.cppipe"
+    path.write_text(text.replace("dna_corrected", template))
+    (step,) = load_pipeline(path).save_images_steps
+    pixels = np.array([[0, 1]], dtype=np.float64)
+
+    metadata = {"Plate": "Plate01", "Well": "A02", "Site": "003"}
+    output = step.write_to_directory(pixels, tmp_path, metadata=metadata)
+    assert output == tmp_path / "NucleiOutlines_Plate01_A02_003.tiff"
+    np.testing.assert_array_equal(tifffile.imread(output), [[0, 65535]])
+
+    with pytest.raises(CppipeError, match="Site"):
+        step.resolve_filename(metadata={"Plate": "Plate01", "Well": "A02"})
+    for site in ("", "..", "../outside", r"sub\folder"):
+        with pytest.raises(CppipeError, match="basename"):
+            step.resolve_filename(metadata={**metadata, "Site": site})
+
+
 def test_save_images_overwrite_false_refuses_an_existing_file(tmp_path: Path) -> None:
     text = (FIXTURE_DIR / "save_images.cppipe").read_text()
     text = text.replace(

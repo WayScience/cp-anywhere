@@ -620,7 +620,7 @@ class IlluminationCalculateStep:
 
 @dataclass(frozen=True)
 class ImageMathStep:
-    """A single-input, unmasked ImageMath None operation."""
+    """A single-input, unmasked ImageMath operation."""
 
     input_image: str
     output_image: str
@@ -630,6 +630,7 @@ class ImageMathStep:
     truncate_low: bool
     truncate_high: bool
     replace_nan: bool
+    invert: bool = False
 
 
 @dataclass(frozen=True)
@@ -685,6 +686,7 @@ _SAVE_IMAGES_FILE_FORMATS = {"tiff", "png", "jpeg", "npy"}
 _SAVE_IMAGES_FROM_SOURCE = "From image filename"
 _SAVE_IMAGES_SINGLE_NAME = "Single name"
 _SAVE_IMAGES_BIT_DEPTHS = {BIT_DEPTH_8, BIT_DEPTH_16, BIT_DEPTH_FLOAT, BIT_DEPTH_RAW}
+_SAVE_IMAGES_METADATA = re.compile(r"\\g<([A-Za-z0-9_]+)>")
 
 
 def _require_save_basename(value: object, description: str) -> None:
@@ -727,9 +729,12 @@ class SaveImagesStep:
         return f"FileName_{self.file_image_name}"
 
     def resolve_filename(
-        self, source_filenames: Mapping[str, str] | None = None
+        self,
+        source_filenames: Mapping[str, str] | None = None,
+        *,
+        metadata: Mapping[str, str] | None = None,
     ) -> str:
-        """Return a basename, using the caller's original filenames by image name."""
+        """Return a basename using original filenames or caller-supplied metadata."""
         if self.file_name_method == _SAVE_IMAGES_FROM_SOURCE:
             feature = self.source_file_name_feature
             if (
@@ -750,7 +755,17 @@ class SaveImagesStep:
                 self.file_name_method == _SAVE_IMAGES_SINGLE_NAME,
                 f"SaveImages: unsupported file_name_method={self.file_name_method!r}",
             )
-            stem = self.file_name
+
+            def replace_token(match: re.Match[str]) -> str:
+                key = match[1]
+                if metadata is None or key not in metadata:
+                    msg = f"SaveImages: missing metadata value for {key!r}"
+                    raise CppipeError(msg)
+                value = metadata[key]
+                _require_save_basename(value, f"metadata value for {key!r}")
+                return value
+
+            stem = _SAVE_IMAGES_METADATA.sub(replace_token, self.file_name)
         basename = f"{stem}.{self.file_format}"
         _require_save_basename(basename, "resolved name")
         return basename
@@ -761,9 +776,12 @@ class SaveImagesStep:
         directory: str | Path,
         *,
         source_filenames: Mapping[str, str] | None = None,
+        metadata: Mapping[str, str] | None = None,
     ) -> Path:
         """Resolve the filename, write the array, and return the destination."""
-        destination = Path(directory) / self.resolve_filename(source_filenames)
+        destination = Path(directory) / self.resolve_filename(
+            source_filenames, metadata=metadata
+        )
         self.write(image, destination)
         return destination
 
@@ -1508,9 +1526,11 @@ def _translate_save_images(raw: _RawModule) -> SaveImagesStep:
         if _YES_NO[wants_suffix]:
             suffix = values["file_name_suffix"]
     naming_text = values["single_file_name"] if source is None else suffix or ""
+    if source is None:
+        naming_text = _SAVE_IMAGES_METADATA.sub("", naming_text)
     _require(
         r"\g<" not in naming_text and "(?<" not in naming_text,
-        "SaveImages: filename metadata substitution is not supported",
+        "SaveImages: only \\g<Tag> metadata tokens in Single name are supported",
     )
     compress = False
     if values["file_format"] == "tiff":
@@ -1719,8 +1739,10 @@ def _translate_image_math(raw: _RawModule) -> ImageMathStep:
         "ImageMath revision 5 requires at least two operand blocks",
     )
     _require(
-        values[0] == "None" and values[9] == "Image" and float(values[1]) == 1,
-        "ImageMath supports only a single image with operation 'None' and exponent 1",
+        values[0] in {"None", "Invert"}
+        and values[9] == "Image"
+        and float(values[1]) == 1,
+        "ImageMath requires one image, operation 'None' or 'Invert', and exponent 1",
     )
     flags = values[4:8]
     _require(
@@ -1744,6 +1766,7 @@ def _translate_image_math(raw: _RawModule) -> ImageMathStep:
         _YES_NO[flags[0]],
         _YES_NO[flags[1]],
         _YES_NO[flags[2]],
+        invert=values[0] == "Invert",
     )
 
 
@@ -2695,6 +2718,7 @@ class Pipeline:
                 "image scaling must name a supplied image and be finite and positive"
             )
         all_images = dict(images)
+        image_scales = dict(scaling)
         columns: dict[str, float | int] = {}
         quality = iter(self.image_quality_steps)
         flags = iter(self.flag_image_steps)
@@ -2714,7 +2738,7 @@ class Pipeline:
             if module == "MeasureImageQuality":
                 columns.update(
                     _quality_columns(
-                        next(quality), images, all_images, scaling, masks or {}
+                        next(quality), images, all_images, image_scales, masks or {}
                     )
                 )
             elif module == "FlagImage":
@@ -2728,7 +2752,7 @@ class Pipeline:
                 if skip:
                     return all_images, columns, True
             else:
-                _prepare_image(all_images, module, next(groups[module]))
+                _prepare_image(all_images, image_scales, module, next(groups[module]))
         return all_images, columns, False
 
     def render_overlays(
@@ -3557,7 +3581,7 @@ def _quality_columns(
                         list(group.blur_scales),
                         group.saturation,
                         group.include_scaling,
-                        scaling.get(name) if plane is loaded.get(name) else None,
+                        scaling.get(name),
                         plane.dtype.kind != "b",
                         group.intensity,
                         [
@@ -3586,6 +3610,7 @@ def _quality_columns(
 
 def _prepare_image(
     images: dict[str, np.ndarray],
+    scaling: dict[str, float],
     module: str,
     step: IlluminationCalculateStep | IlluminationApplyStep | ImageMathStep,
 ) -> None:
@@ -3608,6 +3633,7 @@ def _prepare_image(
             size_of_smoothing_filter=step.size_of_smoothing_filter,
             rescale_option=step.rescale_option,
         )
+        scaling.pop(step.output_image, None)
     elif isinstance(step, IlluminationApplyStep):
         for entry in step.images:
             images[entry.output_image] = apply_illumination(
@@ -3617,8 +3643,15 @@ def _prepare_image(
                 truncate_low=step.truncate_low,
                 truncate_high=step.truncate_high,
             )
+            scaling.pop(entry.output_image, None)
     else:
         images[step.output_image] = _image_math(pixels(step.input_image), step)
+        # CellProfiler's ImageMath output inherits the first input's acquisition scale.
+        scale = scaling.get(step.input_image)
+        if scale is not None:
+            scaling[step.output_image] = scale
+        else:
+            scaling.pop(step.output_image, None)
 
 
 def _image_math(pixels: np.ndarray, step: ImageMathStep) -> np.ndarray:
@@ -3629,6 +3662,8 @@ def _image_math(pixels: np.ndarray, step: ImageMathStep) -> np.ndarray:
     with np.errstate(over="ignore", invalid="ignore"):
         if step.input_factor != 1:
             result *= np.float32(step.input_factor)
+        if step.invert:
+            np.subtract(np.float32(1), result, out=result)
         if step.output_factor != 1:
             result *= np.float32(step.output_factor)
         if step.addend != 0:

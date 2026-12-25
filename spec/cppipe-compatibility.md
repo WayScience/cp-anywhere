@@ -32,12 +32,14 @@ disabled modules, caller-managed I/O, unsupported modules, unsupported
 configuration, and missing object dependencies. Declare caller-supplied
 object names and diagnostic names when inspecting a pipeline that uses them.
 The check does not validate image inputs or pixel data.
-Within image preparation, `ImageMath` (revision 5, single-image `None` operation,
-exponent 1) and both illumination modules run in file order. `ImageMath` uses
-float32 input and supports the input factor, output factor, addend, clipping,
-and NaN replacement. Other operations, measurement operands, and masks are
-outside this subset. The executor does not interleave image preparation with
-segmentation or measurement.
+Within image preparation, `ImageMath` (revision 5) and both illumination
+modules run in file order. `ImageMath` supports one numeric image, the `None`
+and `Invert` operations, and exponent 1. It uses float32 pixels and supports
+the input factor, output factor, addend, clipping, and NaN replacement.
+If the caller supplies an acquisition scale, the output inherits it.
+Other operations, measurement operands, and masks are outside this subset.
+The executor does not interleave image preparation with segmentation or
+object measurement.
 
 ## The `.cppipe` text format (verified, not guessed)
 
@@ -579,7 +581,11 @@ The direct `save_array` API instead uses the caller's explicit bit depth.
 `Pipeline.run_detailed()` exposes corrected arrays but does not execute save steps.
 Rust and WASM expose the plan and leave file writes to the host.
 The plan keeps `pathname` for inspection; the caller supplies the destination directory.
-The importer rejects metadata substitution in names, first- or last-cycle output, filename measurements, and source subfolder creation.
+For `Single name`, pass `metadata={"Plate": "P1", "Well": "A01", "Site": "003"}`
+to `step.write_to_directory()` to fill tokens such as `\g<Plate>`.
+The caller supplies string values. The writer rejects missing values and paths.
+Metadata in suffixes, first- or last-cycle output, filename measurements,
+and source subfolder creation remain unsupported.
 `spec/illumination.md` records the full current scope and reproduction commands.
 
 ## A combined-measurement superset, not a subset

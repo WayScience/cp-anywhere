@@ -142,7 +142,9 @@ NPY still bypasses conversion.
 Use `Pipeline.run_detailed()` or the standalone correction API to get arrays for explicit saving.
 
 The importer rejects `Mask`, `Cropping`, `Movie/Stack`, HDF5, and sequential names.
-It also rejects metadata substitutions in names, first- or last-cycle output, filename measurements, and source subfolder creation.
+Supply string metadata to `write_to_directory()` for `\g<Tag>` tokens in `Single name`.
+The importer rejects metadata in suffixes, first- or last-cycle output,
+filename measurements, and source subfolder creation.
 The plan records the `pathname` setting but does not resolve it. The caller chooses the destination directory.
 Retained averaged/dilated images from calculation modules are also unavailable.
 
