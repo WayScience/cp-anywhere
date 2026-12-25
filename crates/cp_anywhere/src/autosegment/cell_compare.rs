@@ -137,7 +137,10 @@ fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     let (sum, count) = values
         .filter(|v| v.is_finite())
         .fold((0.0, 0_usize), |(s, n), v| (s + v, n + 1));
-    (count > 0).then(|| sum / count as f64)
+    if count == 0 {
+        return None;
+    }
+    Some(sum / count as f64)
 }
 
 /// The mean of three parts, each between 0 and 1: one minus spill, the share
