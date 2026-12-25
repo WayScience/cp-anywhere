@@ -10,8 +10,11 @@ pub(super) fn image_math(raw: &RawModule<'_>) -> Result<Value, String> {
     if rest.len() < 4 || rest.len() % 4 != 0 {
         return Err(raw.error("revision 5 requires at least two operand blocks"));
     }
-    if *operation != "None" || *kind != "Image" || raw.float("exponent", exponent)? != 1.0 {
-        return Err(raw.error("supports only a single image with operation 'None' and exponent 1"));
+    if !matches!(*operation, "None" | "Invert")
+        || *kind != "Image"
+        || raw.float("exponent", exponent)? != 1.0
+    {
+        return Err(raw.error("requires one image, operation 'None' or 'Invert', and exponent 1"));
     }
     if [*input, *output]
         .iter()
@@ -35,6 +38,7 @@ pub(super) fn image_math(raw: &RawModule<'_>) -> Result<Value, String> {
         "truncate_low": raw.yes_no("truncate_low", low)?,
         "truncate_high": raw.yes_no("truncate_high", high)?,
         "replace_nan": raw.yes_no("replace_nan", nan)?,
+        "invert": *operation == "Invert",
     }))
 }
 
@@ -141,8 +145,15 @@ pub(super) fn save_images(raw: &RawModule<'_>) -> Result<Value, String> {
     } else {
         (None, None, file_name)
     };
-    if naming_text.contains(r"\g<") || naming_text.contains("(?<") {
-        return Err(raw.error("filename metadata substitution is not supported"));
+    let unsupported_metadata = naming_text.contains("(?<")
+        || naming_text.split(r"\g<").skip(1).any(|token| {
+            source.is_some()
+                || token.split_once('>').is_none_or(|(tag, _)| {
+                    tag.is_empty() || !tag.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                })
+        });
+    if unsupported_metadata {
+        return Err(raw.error(r"only \g<Tag> metadata tokens in Single name are supported"));
     }
     let compress = if file_format == "tiff" {
         if !matches!(

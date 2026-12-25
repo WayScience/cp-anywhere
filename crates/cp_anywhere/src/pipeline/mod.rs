@@ -185,6 +185,7 @@ pub(crate) struct State {
     branchpoint_images: BTreeMap<String, Plane>,
     skeleton_graphs: Vec<crate::object_skeleton::Graph>,
     pub(crate) masks: BTreeMap<String, Vec<bool>>,
+    scaling: BTreeMap<String, f64>,
     rules: BTreeMap<String, String>,
     last_image_set: bool,
 }

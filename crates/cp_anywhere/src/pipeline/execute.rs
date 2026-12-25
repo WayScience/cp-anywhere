@@ -72,6 +72,7 @@ fn insert_image(state: &mut State, name: &str, shape: Vec<usize>, values: Vec<f6
         dtype: Dtype::Float64,
     };
     state.derived.insert(name.into());
+    state.scaling.remove(name);
     if let Some((_, current)) = state.images.iter_mut().find(|(key, _)| key == name) {
         *current = plane;
     } else {
@@ -197,8 +198,15 @@ fn run_apply(step: &Value, state: &mut State) -> Result<(), String> {
 }
 
 fn run_image_math(step: &Value, state: &mut State) -> Result<(), String> {
-    let input = require_image(state, "ImageMath", text(step, "input_image")?)?;
+    let input_name = text(step, "input_image")?;
+    let output_name = text(step, "output_image")?;
+    let scale = state.scaling.get(input_name).copied();
+    let input = require_image(state, "ImageMath", input_name)?;
     grid(&input.shape)?;
+    let invert = match step.get("invert") {
+        None => false, // Plans serialized before Invert support.
+        Some(_) => boolean(step, "invert")?,
+    };
     let input_factor = number(step, "input_factor")?;
     let output_factor = number(step, "output_factor")?;
     let addend = number(step, "addend")?;
@@ -212,6 +220,9 @@ fn run_image_math(step: &Value, state: &mut State) -> Result<(), String> {
             let mut pixel = pixel as f32;
             if input_factor != 1.0 {
                 pixel *= input_factor as f32;
+            }
+            if invert {
+                pixel = 1.0 - pixel;
             }
             if output_factor != 1.0 {
                 pixel *= output_factor as f32;
@@ -228,12 +239,10 @@ fn run_image_math(step: &Value, state: &mut State) -> Result<(), String> {
             f64::from(pixel)
         })
         .collect();
-    insert_image(
-        state,
-        text(step, "output_image")?,
-        input.shape.clone(),
-        values,
-    );
+    insert_image(state, output_name, input.shape.clone(), values);
+    if let Some(scale) = scale {
+        state.scaling.insert(output_name.into(), scale);
+    }
     Ok(())
 }
 
@@ -299,7 +308,6 @@ fn run_quality(
     step: &Value,
     state: &State,
     loaded: &BTreeSet<String>,
-    scaling: &BTreeMap<String, f64>,
     columns: &mut ImageColumns,
 ) -> Result<(), String> {
     use crate::image_quality::{measure, Options};
@@ -324,10 +332,7 @@ fn run_quality(
                     blur_scales: &group.blur_scales,
                     saturation: group.saturation,
                     include_scaling: group.include_scaling,
-                    scaling: scaling
-                        .get(name)
-                        .copied()
-                        .filter(|_| !state.derived.contains(name)),
+                    scaling: state.scaling.get(name).copied(),
                     float32: !matches!(plane.dtype, Dtype::Bool),
                     intensity: group.intensity,
                     thresholds: &thresholds,
@@ -347,7 +352,6 @@ fn run_preprocessing(
     plan: &Value,
     state: &mut State,
     loaded: &BTreeSet<String>,
-    scaling: &BTreeMap<String, f64>,
     columns: &mut ImageColumns,
 ) -> Result<bool, String> {
     let mut calculate = steps(plan, "illumination_calculate_steps");
@@ -366,13 +370,7 @@ fn run_preprocessing(
             }
             Some("ImageMath") => run_image_math(math.next().ok_or_else(missing)?, state)?,
             Some("MeasureImageQuality") => {
-                run_quality(
-                    quality.next().ok_or_else(missing)?,
-                    state,
-                    loaded,
-                    scaling,
-                    columns,
-                )?;
+                run_quality(quality.next().ok_or_else(missing)?, state, loaded, columns)?;
             }
             Some("FlagImage") => {
                 use super::flag_image::{evaluate_with, FlagTable, Step};
@@ -783,10 +781,12 @@ pub(super) fn run(
         branchpoint_images: Default::default(),
         skeleton_graphs: Default::default(),
         masks: Default::default(),
+        scaling,
         rules,
         last_image_set,
     };
-    if scaling
+    if state
+        .scaling
         .iter()
         .any(|(name, value)| !names.contains(name) || !value.is_finite() || *value <= 0.0)
     {
@@ -843,7 +843,7 @@ pub(super) fn run(
     }
     state.masks = masks_by_name;
     let mut columns = ImageColumns::new();
-    let skipped = run_preprocessing(plan, &mut state, &names, &scaling, &mut columns)?;
+    let skipped = run_preprocessing(plan, &mut state, &names, &mut columns)?;
     let mut measurements = None;
     if !skipped {
         if let Some(error) = object_order_error {

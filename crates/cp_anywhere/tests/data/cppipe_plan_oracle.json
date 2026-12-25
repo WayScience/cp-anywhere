@@ -804,7 +804,8 @@
         "addend": -0.125,
         "truncate_low": true,
         "truncate_high": true,
-        "replace_nan": true
+        "replace_nan": true,
+        "invert": false
       }
     ],
     "image_step_order": [
@@ -989,7 +990,8 @@
         "addend": 0.0,
         "truncate_low": true,
         "truncate_high": true,
-        "replace_nan": true
+        "replace_nan": true,
+        "invert": false
       }
     ],
     "image_step_order": [

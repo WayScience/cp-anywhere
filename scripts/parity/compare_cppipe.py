@@ -972,6 +972,34 @@ def _cases() -> list[Case]:
     cases.append(_gapped_shape_case())
     lookup = {case.name: case for case in cases}
     cases.extend(_integration_cases(lookup))
+    quality = lookup["image_quality/quality_flag"]
+    header, measure, _, math = quality.text.split("\n\n", 3)
+    math = math.replace("Operation:None", "Operation:Invert").replace(
+        "module_num:3", "module_num:1"
+    )
+    measure = measure.replace("module_num:1", "module_num:2").replace(
+        "Select the images to measure:DNA", "Select the images to measure:AfterQC"
+    )
+    header = header.replace("ModuleCount:3", "ModuleCount:2")
+    cases.append(
+        Case(
+            "variant/brightfield_invert_quality",
+            f"{header}\n\n{math.rstrip()}\n\n{measure}\n",
+            {"DNA": np.arange(32 * 32, dtype=np.uint16).reshape(32, 32)},
+            scaling={"DNA": 65535.0},
+            image_oracle={"ImageQuality_Scaling_AfterQC": 65535.0},
+        )
+    )
+    save = lookup[SAVE]
+    cases.append(
+        replace(
+            save,
+            name="variant/save_images_metadata",
+            text=save.text.replace(
+                "dna_corrected", r"outline_\g<Plate>_\g<Well>_\g<Site>"
+            ),
+        )
+    )
     cases.append(
         replace(
             lookup["image_quality/quality_flag"],

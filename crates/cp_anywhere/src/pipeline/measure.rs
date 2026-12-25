@@ -960,6 +960,7 @@ mod tests {
             shapes: Default::default(),
             primary_shapes: Default::default(),
             derived: Default::default(),
+            scaling: Default::default(),
             rules: Default::default(),
             last_image_set: false,
             branchpoint_images: Default::default(),
