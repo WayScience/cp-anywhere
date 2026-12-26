@@ -1408,14 +1408,13 @@ doc comment for the exact algorithm this reproduces (geodesic distance
 from each object’s own farthest-from-edge seed, binned into concentric
 rings, with optional Zernike intensity moments) and
 <code class="docutils literal notranslate"><span class="pre">spec/cppipe-compatibility.md</span></code> for the settings mapping.</p>
-<blockquote>
-<div><dl class="simple">
-<dt>result = cp_anywhere.measure_intensity_distribution(</dt><dd><p>dna_image, cell_labels, image_name=”DNA”,</p>
-</dd>
-</dl>
-<p>)
-result.columns[“RadialDistribution_FracAtD_DNA_1of4”]</p>
-</div></blockquote>
+<p>For example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">result</span> <span class="o">=</span> <span class="n">cp_anywhere</span><span class="o">.</span><span class="n">measure_intensity_distribution</span><span class="p">(</span>
+    <span class="n">dna_image</span><span class="p">,</span> <span class="n">cell_labels</span><span class="p">,</span> <span class="n">image_name</span><span class="o">=</span><span class="s2">&quot;DNA&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">result</span><span class="o">.</span><span class="n">columns</span><span class="p">[</span><span class="s2">&quot;RadialDistribution_FracAtD_DNA_1of4&quot;</span><span class="p">]</span>
+</pre></div>
+</div>
 <p>Every returned column is named exactly like real CellProfiler’s own
 <code class="docutils literal notranslate"><span class="pre">RadialDistribution_&lt;feature&gt;_&lt;image_name&gt;_&lt;suffix&gt;</span></code> feature, one value
 per object in ascending 1-based object ID order. A label image with no
