@@ -44,6 +44,7 @@ from .image_quality_summary import (
 from .intensity_distribution import (
     IntensityDistributionResult,
     measure_intensity_distribution,
+    measure_intensity_distribution_channels,
 )
 from .io import load_array, measure_files
 from .morphem import (
@@ -162,6 +163,7 @@ __all__ = [
     "measure_files",
     "measure_granularity",
     "measure_intensity_distribution",
+    "measure_intensity_distribution_channels",
     "measure_morphem",
     "measure_sammed3d",
     "measure_texture",

@@ -24,6 +24,7 @@ objects at all reports every selected column as an empty array.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -75,6 +76,91 @@ def measure_intensity_distribution(
         zernike_degree=zernike_degree,
         emit_overflow=not wants_scaled,
     )
+
+
+def measure_intensity_distribution_channels(
+    images: Mapping[str, object],
+    labels: object,
+    *,
+    bin_count: int = 4,
+    wants_scaled: bool = True,
+    maximum_radius: float = 100.0,
+    zernikes: _ZernikeOption = "none",
+    zernike_degree: int = 9,
+) -> dict[str, IntensityDistributionResult]:
+    """Measure several channels on the same labels, computing radial bins once.
+
+    Settings and columns match :func:`measure_intensity_distribution`.
+    Results are keyed by channel name. Do not mutate the inputs during the call.
+    """
+    return _measure_intensity_distribution_channels(
+        images,
+        labels,
+        bin_count=bin_count,
+        wants_scaled=wants_scaled,
+        maximum_radius=maximum_radius,
+        zernikes=zernikes,
+        zernike_degree=zernike_degree,
+        emit_overflow=not wants_scaled,
+    )
+
+
+def _measure_intensity_distribution_channels(
+    images: Mapping[str, object],
+    labels: object,
+    *,
+    bin_count: int,
+    wants_scaled: bool,
+    maximum_radius: float,
+    zernikes: _ZernikeOption,
+    zernike_degree: int,
+    emit_overflow: bool,
+    _float32: Mapping[str, bool] | None = None,
+) -> dict[str, IntensityDistributionResult]:
+    from cp_anywhere import _native
+
+    if not images:
+        return {}
+    if len(images) == 1:
+        name, image = next(iter(images.items()))
+        return {
+            name: _measure_intensity_distribution(
+                image,
+                labels,
+                image_name=name,
+                bin_count=bin_count,
+                wants_scaled=wants_scaled,
+                maximum_radius=maximum_radius,
+                zernikes=zernikes,
+                zernike_degree=zernike_degree,
+                emit_overflow=emit_overflow,
+                _float32=None if _float32 is None else _float32[name],
+            )
+        }
+    label_array = np.ascontiguousarray(np.asarray(labels), dtype=np.uint32)
+    channels = []
+    for name, image in images.items():
+        source = np.asarray(image)
+        if source.ndim != _EXPECTED_NDIM or 0 in source.shape:
+            raise ValueError(f"image {name!r} must be a nonempty 2D array")
+        if source.shape != label_array.shape:
+            raise ValueError(f"labels must have the image shape for {name!r}")
+        float32 = source.dtype == np.float32 if _float32 is None else _float32[name]
+        channels.append((name, np.ascontiguousarray(source, dtype=np.float64), float32))
+    rows, cols = label_array.shape
+    raw = _native.measure_intensity_distribution_channels(
+        channels,
+        label_array,
+        rows,
+        cols,
+        bin_count,
+        wants_scaled,
+        maximum_radius,
+        zernikes,
+        zernike_degree,
+        emit_overflow,
+    )
+    return {name: IntensityDistributionResult(columns) for name, columns in raw.items()}
 
 
 def _measure_intensity_distribution(

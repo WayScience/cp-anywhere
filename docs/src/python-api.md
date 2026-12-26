@@ -46,6 +46,17 @@ array.
 ```
 
 ```{eval-rst}
+Radial intensity
+----------------
+:func:`cp_anywhere.measure_intensity_distribution_channels` measures several
+channels on the same label image. It computes the radial bins once and
+returns the same CellProfiler columns as separate calls for each channel.
+
+.. automodule:: src.cp_anywhere.intensity_distribution
+   :members: IntensityDistributionResult, measure_intensity_distribution, measure_intensity_distribution_channels
+```
+
+```{eval-rst}
 cp_anywhere.projection
 ----------------------
 .. automodule:: src.cp_anywhere.projection

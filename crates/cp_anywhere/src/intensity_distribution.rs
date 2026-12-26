@@ -211,55 +211,123 @@ pub fn measure_with_precision(
     emit_overflow: bool,
     precision: PixelPrecision,
 ) -> Result<IntensityDistributionResult, String> {
-    if rows == 0 || cols == 0 {
-        return Err("intensity distribution requires two nonzero dimensions".into());
-    }
-    let size = rows.checked_mul(cols).ok_or("shape product overflow")?;
-    if pixels.len() != size || labels.len() != size {
-        return Err("pixels/labels length does not match rows*cols".into());
-    }
-    if config.bin_count == 0 {
-        return Err("bin_count must be at least 1".into());
-    }
-    if !config.wants_scaled && (config.maximum_radius.is_nan() || config.maximum_radius <= 0.0) {
-        return Err("maximum_radius must be positive when wants_scaled is false".into());
-    }
-    let degree = match config.zernikes {
-        ZernikeOption::None => None,
-        ZernikeOption::Magnitudes { degree } | ZernikeOption::MagnitudesAndPhase { degree } => {
-            if degree == 0 {
-                return Err("zernike degree must be at least 1".into());
-            }
-            Some(degree)
+    let geometry = RadialGeometry::new(labels, rows, cols, config)?;
+    geometry.measure(pixels, &config.image_name, emit_overflow, precision)
+}
+
+/// Radial bin assignments for one label image and one set of bin settings.
+/// Prepare once when measuring several channels on the same labels.
+pub struct RadialGeometry<'a> {
+    labels: &'a [u32],
+    rows: usize,
+    cols: usize,
+    n: usize,
+    config: Config,
+    degree: Option<u32>,
+    assignments: Option<Vec<(usize, usize)>>,
+}
+
+impl<'a> RadialGeometry<'a> {
+    fn new(labels: &'a [u32], rows: usize, cols: usize, config: &Config) -> Result<Self, String> {
+        if rows == 0 || cols == 0 {
+            return Err("intensity distribution requires two nonzero dimensions".into());
         }
-    };
-    for &id in labels {
-        if id > crate::MAX_LABEL {
+        let size = rows.checked_mul(cols).ok_or("shape product overflow")?;
+        if labels.len() != size {
+            return Err("pixels/labels length does not match rows*cols".into());
+        }
+        if config.bin_count == 0 {
+            return Err("bin_count must be at least 1".into());
+        }
+        if !config.wants_scaled && (config.maximum_radius.is_nan() || config.maximum_radius <= 0.0)
+        {
+            return Err("maximum_radius must be positive when wants_scaled is false".into());
+        }
+        let degree = match config.zernikes {
+            ZernikeOption::None => None,
+            ZernikeOption::Magnitudes { degree } | ZernikeOption::MagnitudesAndPhase { degree } => {
+                if degree == 0 {
+                    return Err("zernike degree must be at least 1".into());
+                }
+                Some(degree)
+            }
+        };
+        let n = labels.iter().copied().max().unwrap_or(0);
+        if n > crate::MAX_LABEL {
             return Err(format!("label exceeds {}", crate::MAX_LABEL));
         }
+        Ok(Self {
+            labels,
+            rows,
+            cols,
+            n: n as usize,
+            config: config.clone(),
+            degree,
+            assignments: None,
+        })
     }
 
-    let max_label = labels.iter().copied().max().unwrap_or(0) as usize;
-    let mut out = BTreeMap::new();
-
-    if max_label == 0 {
-        for name in radial_column_names(config, emit_overflow) {
-            out.insert(name, Vec::new());
+    /// Retain the pixel/ring/octant assignments in the original traversal order.
+    pub fn prepare(
+        labels: &'a [u32],
+        rows: usize,
+        cols: usize,
+        config: &Config,
+    ) -> Result<Self, String> {
+        let mut geometry = Self::new(labels, rows, cols, config)?;
+        let mut assignments = Vec::with_capacity(labels.iter().filter(|&&id| id != 0).count());
+        if geometry.n != 0 {
+            geometry.visit_pixels(|pixel, wedge| assignments.push((pixel, wedge)));
         }
-        if let Some(degree) = degree {
-            for (name, _) in zernike_column_names(config, degree) {
-                out.insert(name, Vec::new());
+        geometry.assignments = Some(assignments);
+        Ok(geometry)
+    }
+
+    /// Measure one channel without changing its accumulation precision or order.
+    pub fn measure(
+        &self,
+        pixels: &[f64],
+        image_name: &str,
+        emit_overflow: bool,
+        precision: PixelPrecision,
+    ) -> Result<IntensityDistributionResult, String> {
+        if pixels.len() != self.labels.len() {
+            return Err("pixels/labels length does not match rows*cols".into());
+        }
+        let mut config = self.config.clone();
+        config.image_name = image_name.to_owned();
+        Ok(measure_radial(
+            self,
+            pixels,
+            &config,
+            emit_overflow,
+            precision,
+        ))
+    }
+
+    fn visit_pixels(&self, mut visit: impl FnMut(usize, usize)) {
+        if let Some(assignments) = &self.assignments {
+            for &(pixel, wedge) in assignments {
+                visit(pixel, wedge);
             }
+            return;
         }
-        return Ok(IntensityDistributionResult { columns: out });
+        visit_radial_pixels(self, visit);
     }
+}
 
-    let n = max_label;
-    let nbins = config.bin_count + 1; // regular bins + overflow slot
-    let mut hist_sum = vec![0.0_f64; n * nbins];
-    let mut hist_count = vec![0.0_f64; n * nbins];
-    let mut wedge_sum = vec![0.0_f64; n * nbins * 8];
-    let mut wedge_count = vec![0.0_f64; n * nbins * 8];
+fn visit_radial_pixels(geometry: &RadialGeometry<'_>, mut visit: impl FnMut(usize, usize)) {
+    let RadialGeometry {
+        labels,
+        rows,
+        cols,
+        n,
+        config,
+        ..
+    } = geometry;
+    let (rows, cols, n) = (*rows, *cols, *n);
+    let size = labels.len();
+    let nbins = config.bin_count + 1;
 
     // Pass 1: distance-to-edge for every object, merged into one image-wide
     // buffer (objects never overlap, so this is a plain union of the
@@ -299,9 +367,8 @@ pub fn measure_with_precision(
     // assignment wins" per label walking that order. A symmetric or
     // non-convex object (e.g. a ring) commonly has many tied maxima, so
     // this exact tie-break genuinely changes which pixel is the center.
-    let order = crate::numpy_argsort(&dist_to_edge_full);
     let mut seed_of: Vec<Option<usize>> = vec![None; n];
-    for &idx in &order {
+    for idx in crate::numpy_argsort(&dist_to_edge_full) {
         let lbl = labels[idx];
         if lbl > 0 {
             seed_of[lbl as usize - 1] = Some(idx);
@@ -350,22 +417,51 @@ pub fn measure_with_precision(
                 (r as isize - seed_r as isize).abs() > (c as isize - seed_c as isize).abs();
             let octant = imask as usize + (jmask as usize) * 2 + (absmask as usize) * 4;
 
-            let value = pixels[idx];
             let ring = obj * nbins + bin;
-            let wedge = ring * 8 + octant;
-            // SciPy densifies each coordinate-format sparse histogram in pixel order,
-            // in the input dtype. Counts and downstream CV are f64.
-            if precision == PixelPrecision::Float32 {
-                hist_sum[ring] = (hist_sum[ring] as f32 + value as f32) as f64;
-                wedge_sum[wedge] = (wedge_sum[wedge] as f32 + value as f32) as f64;
-            } else {
-                hist_sum[ring] += value;
-                wedge_sum[wedge] += value;
-            }
-            hist_count[ring] += 1.0;
-            wedge_count[wedge] += 1.0;
+            visit(idx, ring * 8 + octant);
         }
     }
+}
+
+fn measure_radial(
+    geometry: &RadialGeometry<'_>,
+    pixels: &[f64],
+    config: &Config,
+    emit_overflow: bool,
+    precision: PixelPrecision,
+) -> IntensityDistributionResult {
+    let n = geometry.n;
+    let mut out = BTreeMap::new();
+    if n == 0 {
+        for name in radial_column_names(config, emit_overflow) {
+            out.insert(name, Vec::new());
+        }
+        if let Some(degree) = geometry.degree {
+            for (name, _) in zernike_column_names(config, degree) {
+                out.insert(name, Vec::new());
+            }
+        }
+        return IntensityDistributionResult { columns: out };
+    }
+    let nbins = config.bin_count + 1; // regular bins + overflow slot
+    let mut hist_sum = vec![0.0_f64; n * nbins];
+    let mut hist_count = vec![0.0_f64; n * nbins];
+    let mut wedge_sum = vec![0.0_f64; n * nbins * 8];
+    let mut wedge_count = vec![0.0_f64; n * nbins * 8];
+    geometry.visit_pixels(|idx, wedge| {
+        let value = pixels[idx];
+        let ring = wedge / 8;
+        // SciPy densifies each sparse histogram in pixel order, in the input dtype.
+        if precision == PixelPrecision::Float32 {
+            hist_sum[ring] = (hist_sum[ring] as f32 + value as f32) as f64;
+            wedge_sum[wedge] = (wedge_sum[wedge] as f32 + value as f32) as f64;
+        } else {
+            hist_sum[ring] += value;
+            wedge_sum[wedge] += value;
+        }
+        hist_count[ring] += 1.0;
+        wedge_count[wedge] += 1.0;
+    });
 
     let mut sum_by_object = vec![0.0_f64; n];
     let mut count_by_object = vec![0.0_f64; n];
@@ -448,11 +544,20 @@ pub fn measure_with_precision(
         );
     }
 
-    if let Some(degree) = degree {
-        compute_zernikes(&mut out, pixels, labels, rows, cols, n, config, degree);
+    if let Some(degree) = geometry.degree {
+        compute_zernikes(
+            &mut out,
+            pixels,
+            geometry.labels,
+            geometry.rows,
+            geometry.cols,
+            n,
+            config,
+            degree,
+        );
     }
 
-    Ok(IntensityDistributionResult { columns: out })
+    IntensityDistributionResult { columns: out }
 }
 
 // Derived from NumPy 1.23.5 FLOAT_pairwise_sum for a contiguous histogram

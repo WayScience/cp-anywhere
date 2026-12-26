@@ -336,6 +336,18 @@ def measure_intensity_distribution(
     emit_overflow: bool | None = ...,
     float32: bool = ...,
 ) -> dict[str, np.ndarray]: ...
+def measure_intensity_distribution_channels(
+    channels: list[tuple[str, np.ndarray, bool]],
+    labels: np.ndarray,
+    rows: int,
+    cols: int,
+    bin_count: int,
+    wants_scaled: bool,
+    maximum_radius: float,
+    zernikes: str,
+    zernike_degree: int,
+    emit_overflow: bool,
+) -> dict[str, dict[str, np.ndarray]]: ...
 def measure_texture(
     pixels: np.ndarray,
     labels: np.ndarray,

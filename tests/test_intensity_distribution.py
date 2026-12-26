@@ -12,7 +12,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from cp_anywhere import measure_intensity_distribution
+from cp_anywhere import (
+    measure_intensity_distribution,
+    measure_intensity_distribution_channels,
+)
 from cp_anywhere.intensity_distribution import _ZernikeOption
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/intensity_distribution"
@@ -54,6 +57,43 @@ def test_intensity_distribution_matches_a_fresh_cellprofiler_oracle_run(
     assert set(result.columns) == set(fixture["expected"])
     for column, expected_values in fixture["expected"].items():
         _assert_matches(result.columns[column], expected_values)
+
+
+@pytest.mark.parametrize("name", _CASES)
+def test_multichannel_radial_matches_cellprofiler_and_single_calls(name: str) -> None:
+    fixture = json.loads((FIXTURES / f"{name}.json").read_text())
+    pixels = np.array(fixture["pixels"], dtype=np.float64)
+    labels = np.array(fixture["labels"], dtype=np.uint32)
+    settings = fixture["settings"]
+    options = {
+        "bin_count": int(settings["bin_count"]),
+        "wants_scaled": bool(settings["wants_scaled"]),
+        "maximum_radius": float(settings["maximum_radius"]),
+        "zernikes": _ZERNIKES[settings["wants_zernikes"]],
+        "zernike_degree": int(settings["zernike_degree"]),
+    }
+    images = {"Input": pixels, "Other": np.flip(pixels, axis=1).astype(np.float32)}
+    batch = measure_intensity_distribution_channels(images, labels, **options)
+    assert batch.keys() == images.keys()
+    for channel, image in images.items():
+        single = measure_intensity_distribution(
+            image, labels, image_name=channel, **options
+        )
+        assert batch[channel].columns.keys() == single.columns.keys()
+        for column, values in single.columns.items():
+            np.testing.assert_array_equal(
+                batch[channel].columns[column].view(np.uint64), values.view(np.uint64)
+            )
+    for column, expected_values in fixture["expected"].items():
+        _assert_matches(batch["Input"].columns[column], expected_values)
+
+
+def test_multichannel_radial_rejects_mismatched_later_channel() -> None:
+    with pytest.raises(ValueError, match="image shape for 'ER'"):
+        measure_intensity_distribution_channels(
+            {"DNA": np.zeros((5, 5)), "ER": np.zeros((5, 6))},
+            np.zeros((5, 5), dtype=np.uint32),
+        )
 
 
 def test_intensity_distribution_rejects_mismatched_shapes() -> None:

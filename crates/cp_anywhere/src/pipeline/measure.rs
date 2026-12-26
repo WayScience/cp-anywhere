@@ -752,52 +752,67 @@ fn measure_radial(
         RadialZernikes::Magnitudes => ZernikeOption::Magnitudes { degree },
         RadialZernikes::MagnitudesAndPhase => ZernikeOption::MagnitudesAndPhase { degree },
     };
-    for name in &step.images {
-        let plane = image(state, MODULE, name)?;
-        if step.objects.is_empty() {
-            continue;
+    let planes = step
+        .images
+        .iter()
+        .map(|name| image(state, MODULE, name).map(|plane| (name, plane)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let Some((first_name, first_plane)) = planes.first().copied() else {
+        return Ok(());
+    };
+    if step.objects.is_empty() {
+        return Ok(());
+    }
+    let (rows, cols) = dimensions_2d(first_plane, MODULE, first_name)?;
+    for (name, plane) in &planes[1..] {
+        dimensions_2d(plane, MODULE, name)?;
+    }
+    let mut config = radial::Config {
+        image_name: String::new(),
+        bin_count: step.bin_count,
+        wants_scaled: step.wants_scaled,
+        maximum_radius: step.maximum_radius,
+        zernikes,
+    };
+    for scope in &step.objects {
+        let labels = aligned_labels(state, MODULE, scope, first_plane)?;
+        for (_, plane) in &planes[1..] {
+            same_shape(MODULE, scope, &first_plane.shape, &plane.shape)?;
         }
-        let (rows, cols) = dimensions_2d(plane, MODULE, name)?;
-        let pixels = plane.converted();
-        let mut config = radial::Config {
-            image_name: name.clone(),
-            bin_count: step.bin_count,
-            wants_scaled: step.wants_scaled,
-            maximum_radius: step.maximum_radius,
-            zernikes,
-        };
-        for scope in &step.objects {
-            let labels = aligned_labels(state, MODULE, scope, plane)?;
-            config.bin_count = step.bin_count;
+        // CellProfiler uses the first group's normalization for all groups, but
+        // the last unscaled group writes the shared Overflow values.
+        let groups = std::iter::once((step.bin_count, !step.wants_scaled, zernikes)).chain(
+            step.additional_bin_groups
+                .iter()
+                .map(|group| (group.bin_count, !group.wants_scaled, ZernikeOption::None)),
+        );
+        for (bin_count, overflow, zernikes) in groups {
+            config.bin_count = bin_count;
             config.zernikes = zernikes;
-            let mut result = radial::measure_with_precision(
-                &pixels,
-                labels,
-                rows,
-                cols,
-                &config,
-                !config.wants_scaled,
-                PixelPrecision::Float32,
-            )
-            .map_err(|e| format!("{MODULE}: {e}"))?;
-            // CellProfiler uses the first group's cached distances for all
-            // groups, but the last unscaled group writes the Overflow values.
-            config.zernikes = ZernikeOption::None;
-            for group in &step.additional_bin_groups {
-                config.bin_count = group.bin_count;
-                let group_result = radial::measure_with_precision(
-                    &pixels,
+            if let [(name, plane)] = planes.as_slice() {
+                config.image_name.clone_from(name);
+                let result = radial::measure_with_precision(
+                    &plane.converted(),
                     labels,
                     rows,
                     cols,
                     &config,
-                    !group.wants_scaled,
+                    overflow,
                     PixelPrecision::Float32,
                 )
                 .map_err(|e| format!("{MODULE}: {e}"))?;
-                result.columns.extend(group_result.columns);
+                merge_objects(table, scope, result.columns);
+            } else {
+                let geometry = radial::RadialGeometry::prepare(labels, rows, cols, &config)
+                    .map_err(|e| format!("{MODULE}: {e}"))?;
+                // Keep one converted channel at a time for large stacks.
+                for (name, plane) in &planes {
+                    let result = geometry
+                        .measure(&plane.converted(), name, overflow, PixelPrecision::Float32)
+                        .map_err(|e| format!("{MODULE}: {e}"))?;
+                    merge_objects(table, scope, result.columns);
+                }
             }
-            merge_objects(table, scope, result.columns);
         }
     }
     Ok(())

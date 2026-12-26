@@ -1479,6 +1479,10 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(identify_tertiary_objects, module)?)?;
     module.add_function(wrap_pyfunction!(measure_granularity, module)?)?;
     module.add_function(wrap_pyfunction!(measure_intensity_distribution, module)?)?;
+    module.add_function(wrap_pyfunction!(
+        measure_intensity_distribution_channels,
+        module
+    )?)?;
     module.add_function(wrap_pyfunction!(measure_texture, module)?)?;
     module.add_function(wrap_pyfunction!(measure_colocalization, module)?)?;
     module.add_function(wrap_pyfunction!(calculate_illumination_each, module)?)?;
@@ -1526,7 +1530,7 @@ fn measure_intensity_distribution<'py>(
     emit_overflow: Option<bool>,
     float32: bool,
 ) -> PyResult<Bound<'py, PyDict>> {
-    use cp_anywhere::intensity_distribution::{Config, PixelPrecision, ZernikeOption};
+    use cp_anywhere::intensity_distribution::{Config, PixelPrecision};
 
     let pixels_slice = pixels
         .as_slice()
@@ -1534,21 +1538,7 @@ fn measure_intensity_distribution<'py>(
     let labels_slice = labels
         .as_slice()
         .map_err(|_| PyValueError::new_err("labels must be C-contiguous"))?;
-    let zernike_option = match zernikes {
-        "none" => ZernikeOption::None,
-        "magnitudes" => ZernikeOption::Magnitudes {
-            degree: zernike_degree,
-        },
-        "magnitudes_and_phase" => ZernikeOption::MagnitudesAndPhase {
-            degree: zernike_degree,
-        },
-        other => {
-            return Err(PyValueError::new_err(format!(
-                "unsupported zernikes option: {other:?}; use 'none', \
-                 'magnitudes', or 'magnitudes_and_phase'"
-            )))
-        }
-    };
+    let zernike_option = radial_zernikes(zernikes, zernike_degree)?;
     let config = Config {
         image_name,
         bin_count,
@@ -1579,6 +1569,83 @@ fn measure_intensity_distribution<'py>(
         root.set_item(name, PyArray1::from_vec(py, values))?;
     }
     Ok(root)
+}
+
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn measure_intensity_distribution_channels<'py>(
+    py: Python<'py>,
+    channels: Vec<(String, PyReadonlyArrayDyn<'py, f64>, bool)>,
+    labels: PyReadonlyArrayDyn<'py, u32>,
+    rows: usize,
+    cols: usize,
+    bin_count: usize,
+    wants_scaled: bool,
+    maximum_radius: f64,
+    zernikes: &str,
+    zernike_degree: u32,
+    emit_overflow: bool,
+) -> PyResult<Bound<'py, PyDict>> {
+    use cp_anywhere::intensity_distribution::{Config, PixelPrecision, RadialGeometry};
+    let labels = labels
+        .as_slice()
+        .map_err(|_| PyValueError::new_err("labels must be C-contiguous"))?;
+    let inputs = channels
+        .iter()
+        .map(|(name, pixels, float32)| {
+            let pixels = pixels
+                .as_slice()
+                .map_err(|_| PyValueError::new_err("pixels must be C-contiguous"))?;
+            let precision = if *float32 {
+                PixelPrecision::Float32
+            } else {
+                PixelPrecision::Float64
+            };
+            Ok((name, pixels, precision))
+        })
+        .collect::<PyResult<Vec<_>>>()?;
+    let config = Config {
+        image_name: String::new(),
+        bin_count,
+        wants_scaled,
+        maximum_radius,
+        zernikes: radial_zernikes(zernikes, zernike_degree)?,
+    };
+    let results = py
+        .detach(|| {
+            let geometry = RadialGeometry::prepare(labels, rows, cols, &config)?;
+            inputs
+                .iter()
+                .map(|(name, pixels, precision)| {
+                    geometry.measure(pixels, name, emit_overflow, *precision)
+                })
+                .collect::<Result<Vec<_>, String>>()
+        })
+        .map_err(PyValueError::new_err)?;
+    let root = PyDict::new(py);
+    for ((name, _, _), result) in inputs.into_iter().zip(results) {
+        let columns = PyDict::new(py);
+        for (column, values) in result.columns {
+            columns.set_item(column, PyArray1::from_vec(py, values))?;
+        }
+        root.set_item(name, columns)?;
+    }
+    Ok(root)
+}
+
+fn radial_zernikes(
+    zernikes: &str,
+    degree: u32,
+) -> PyResult<cp_anywhere::intensity_distribution::ZernikeOption> {
+    use cp_anywhere::intensity_distribution::ZernikeOption;
+    match zernikes {
+        "none" => Ok(ZernikeOption::None),
+        "magnitudes" => Ok(ZernikeOption::Magnitudes { degree }),
+        "magnitudes_and_phase" => Ok(ZernikeOption::MagnitudesAndPhase { degree }),
+        other => Err(PyValueError::new_err(format!(
+            "unsupported zernikes option: {other:?}; use 'none', 'magnitudes', or 'magnitudes_and_phase'"
+        ))),
+    }
 }
 
 #[pyfunction]

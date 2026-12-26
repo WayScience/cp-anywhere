@@ -64,7 +64,7 @@ from cp_anywhere.flag_rules import (
 from cp_anywhere.granularity import measure_granularity
 from cp_anywhere.illumination import apply_illumination, calculate_illumination
 from cp_anywhere.intensity_distribution import (
-    _measure_intensity_distribution,
+    _measure_intensity_distribution_channels,
     _ZernikeOption,
 )
 from cp_anywhere.outline_overlay import (
@@ -3263,6 +3263,7 @@ class Pipeline:
                             1, nobjects + 1, dtype=np.uint32
                         )
         for intensity_step in self.intensity_distribution_steps:
+            radial_images = {}
             for image_name in intensity_step.images:
                 if image_name not in all_images:
                     msg = (
@@ -3270,39 +3271,32 @@ class Pipeline:
                         f"{image_name!r}, not provided to run()"
                     )
                     raise CppipeError(msg)
-                for obj_name in intensity_step.objects:
-                    if obj_name not in all_object_labels:
-                        msg = (
-                            "MeasureObjectIntensityDistribution needs "
-                            f"object set {obj_name!r}, not produced by a "
-                            "translated IdentifyPrimaryObjects/"
-                            "IdentifySecondaryObjects/"
-                            "IdentifyTertiaryObjects step"
-                        )
-                        raise CppipeError(msg)
-                    columns = _run_radial_groups(
-                        intensity_step,
-                        image_name,
-                        measurement_images[image_name],
-                        all_object_labels[obj_name],
-                        float32=True,
+                radial_images[image_name] = measurement_images[image_name]
+            if not radial_images:
+                continue
+            for obj_name in intensity_step.objects:
+                if obj_name not in all_object_labels:
+                    msg = (
+                        "MeasureObjectIntensityDistribution needs "
+                        f"object set {obj_name!r}, not produced by a "
+                        "translated IdentifyPrimaryObjects/"
+                        "IdentifySecondaryObjects/"
+                        "IdentifyTertiaryObjects step"
                     )
-                    if measured is None:
-                        measured = MeasurementResult(
-                            image_id="Image",
-                            features={},
-                            object_ids={},
-                            relationships=[],
-                        )
-                    obj_features = measured.features.setdefault(obj_name, {})
-                    nobjects = 0
-                    for column, values in columns.items():
-                        obj_features[column] = values
-                        nobjects = max(nobjects, len(values))
-                    if obj_name not in measured.object_ids:
-                        measured.object_ids[obj_name] = np.arange(
-                            1, nobjects + 1, dtype=np.uint32
-                        )
+                    raise CppipeError(msg)
+                columns = _run_radial_groups(
+                    intensity_step, radial_images, all_object_labels[obj_name]
+                )
+                if measured is None:
+                    measured = MeasurementResult(
+                        image_id="Image", features={}, object_ids={}, relationships=[]
+                    )
+                measured.features.setdefault(obj_name, {}).update(columns)
+                if obj_name not in measured.object_ids:
+                    nobjects = max(map(len, columns.values()), default=0)
+                    measured.object_ids[obj_name] = np.arange(
+                        1, nobjects + 1, dtype=np.uint32
+                    )
         for texture_step in self.texture_steps:
             scales = list(texture_step.scales)
             for image_name in texture_step.images:
@@ -3962,21 +3956,18 @@ def _forward_object_reference(translated: Iterable[tuple[str, object]]) -> str |
 
 def _run_radial_groups(
     step: IntensityDistributionStep,
-    image_name: str,
-    image: np.ndarray,
+    images: Mapping[str, np.ndarray],
     labels: np.ndarray,
-    *,
-    float32: bool = False,
 ) -> dict[str, np.ndarray]:
     first = RadialBinGroup(step.bin_count, step.wants_scaled, step.maximum_radius)
-    columns: dict[str, np.ndarray] = {}
+    by_image: dict[str, dict[str, np.ndarray]] = {name: {} for name in images}
+    float32 = dict.fromkeys(images, True)
     for index, group in enumerate((first, *step.additional_bin_groups)):
         # CellProfiler caches normalized distances from the first bin group.
         # Each group still controls whether it writes the shared Overflow columns.
-        result = _measure_intensity_distribution(
-            image,
+        results = _measure_intensity_distribution_channels(
+            images,
             labels,
-            image_name=image_name,
             bin_count=group.bin_count,
             wants_scaled=first.wants_scaled,
             maximum_radius=first.maximum_radius,
@@ -3985,8 +3976,13 @@ def _run_radial_groups(
             emit_overflow=not group.wants_scaled,
             _float32=float32,
         )
-        columns.update(result.columns)
-    return columns
+        for name, result in results.items():
+            by_image[name].update(result.columns)
+    return {
+        name: values
+        for columns in by_image.values()
+        for name, values in columns.items()
+    }
 
 
 def load_pipeline(

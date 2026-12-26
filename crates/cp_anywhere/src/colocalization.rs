@@ -653,16 +653,22 @@ struct WholeImagePair {
 fn whole_image_pair(
     a: &[f64],
     b: &[f64],
-    mask_a: &[bool],
-    mask_b: &[bool],
+    (mask_a, mask_b): (&[bool], &[bool]),
+    all_valid: bool,
     config: &Config,
     precision: Precision,
     ranks: &mut PairRanks<'_>,
 ) -> WholeImagePair {
-    let mask: Vec<bool> = (0..a.len())
-        .map(|i| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan())
-        .collect();
-    if !mask.iter().any(|&m| m) {
+    // Unmasked channels without NaNs can borrow their original pixel slices.
+    // An empty rank key then denotes the entire image, not an empty selection.
+    let mask: Vec<bool> = if all_valid {
+        Vec::new()
+    } else {
+        (0..a.len())
+            .map(|i| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan())
+            .collect()
+    };
+    if !all_valid && !mask.iter().any(|&m| m) {
         return WholeImagePair {
             correlation: f64::NAN,
             slope: f64::NAN,
@@ -677,15 +683,27 @@ fn whole_image_pair(
             costes2: f64::NAN,
         };
     }
-    let fi: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| a[i]).collect();
-    let si: Vec<f64> = (0..a.len()).filter(|&i| mask[i]).map(|i| b[i]).collect();
+    let (fi_buffer, si_buffer);
+    let (fi, si) = if all_valid {
+        (a, b)
+    } else {
+        fi_buffer = (0..a.len())
+            .filter(|&i| mask[i])
+            .map(|i| a[i])
+            .collect::<Vec<_>>();
+        si_buffer = (0..a.len())
+            .filter(|&i| mask[i])
+            .map(|i| b[i])
+            .collect::<Vec<_>>();
+        (fi_buffer.as_slice(), si_buffer.as_slice())
+    };
     let (rank1, rank2) = if config.do_rwc {
-        ranks.of(&mask, &fi, &si)
+        ranks.of(&mask, fi, si)
     } else {
         (Rc::default(), Rc::default())
     };
     if precision == Precision::Single {
-        return whole_image_pair_single(&fi, &si, config, (&rank1, &rank2));
+        return whole_image_pair_single(fi, si, config, (&rank1, &rank2));
     }
 
     let mut out = WholeImagePair {
@@ -703,8 +721,8 @@ fn whole_image_pair(
     };
 
     if config.do_corr_and_slope {
-        out.correlation = pearson_corrcoef(&fi, &si);
-        out.slope = ols_slope(&fi, &si);
+        out.correlation = pearson_corrcoef(fi, si);
+        out.slope = ols_slope(fi, si);
     }
 
     let need_thresh = config.do_manders || config.do_rwc || config.do_overlap;
@@ -720,7 +738,7 @@ fn whole_image_pair(
         let thr_si = config.threshold_percent * si_max / 100.0;
         combined_thresh = fi
             .iter()
-            .zip(&si)
+            .zip(si)
             .map(|(&f, &s)| f > thr_fi && s > thr_si)
             .collect();
         for (i, &keep) in combined_thresh.iter().enumerate() {
@@ -780,12 +798,12 @@ fn whole_image_pair(
     }
 
     if config.do_costes {
-        let (thr_fi_c, thr_si_c) = costes_threshold(&fi, &si, config, Precision::Double);
+        let (thr_fi_c, thr_si_c) = costes_threshold(fi, si, config, Precision::Double);
         let mut fi_thresh_c = Vec::new();
         let mut si_thresh_c = Vec::new();
         let mut tot_fi_thr_c = 0.0;
         let mut tot_si_thr_c = 0.0;
-        for (&f, &s) in fi.iter().zip(&si) {
+        for (&f, &s) in fi.iter().zip(si) {
             if f > thr_fi_c && s > thr_si_c {
                 fi_thresh_c.push(f);
                 si_thresh_c.push(s);
@@ -970,6 +988,60 @@ fn group_max(values: &[f64], labels: &[u32], n_objects: usize) -> Vec<f64> {
     out
 }
 
+/// Pair-local selections reuse storage while measuring one object set.
+struct ObjectBuffers<'a> {
+    labels_full: &'a [u32],
+    n_objects: usize,
+    track_subset: bool,
+    subset: Vec<bool>,
+    first: Vec<f64>,
+    second: Vec<f64>,
+    labels: Vec<u32>,
+}
+
+impl<'a> ObjectBuffers<'a> {
+    fn new(labels_full: &'a [u32], track_subset: bool) -> Self {
+        Self {
+            labels_full,
+            n_objects: labels_full.iter().copied().max().unwrap_or(0) as usize,
+            track_subset,
+            subset: Vec::new(),
+            first: Vec::new(),
+            second: Vec::new(),
+            labels: Vec::new(),
+        }
+    }
+
+    fn gather(&mut self, a: &[f64], b: &[f64], mask_a: &[bool], mask_b: &[bool]) {
+        self.subset.clear();
+        self.first.clear();
+        self.second.clear();
+        self.labels.clear();
+        for ((&label, (ma, mb)), (x, y)) in self
+            .labels_full
+            .iter()
+            .zip(mask_a.iter().zip(mask_b))
+            .zip(a.iter().zip(b))
+        {
+            if label == 0 {
+                continue;
+            }
+            let keep = *ma && *mb;
+            // Only foreground pixels can contribute to the rank subset. With
+            // no explicit masks that subset is fixed for the whole call, and
+            // an empty key is enough to share ranks.
+            if self.track_subset {
+                self.subset.push(keep);
+            }
+            if keep {
+                self.first.push(*x);
+                self.second.push(*y);
+                self.labels.push(label);
+            }
+        }
+    }
+}
+
 /// `run_image_pair_objects`: per-object pairwise measurements between
 /// two same-shape images under one label array, following the exact
 /// branch structure confirmed live (see this module's doc comment):
@@ -987,12 +1059,12 @@ fn object_pair(
     b: &[f64],
     mask_a: &[bool],
     mask_b: &[bool],
-    labels_full: &[u32],
+    buffers: &mut ObjectBuffers<'_>,
     config: &Config,
     prepared_float32: bool,
     ranks: &mut PairRanks<'_>,
 ) -> BTreeMap<&'static str, Vec<f64>> {
-    let n_objects = labels_full.iter().copied().max().unwrap_or(0) as usize;
+    let n_objects = buffers.n_objects;
     let mut out: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
     let families: &[&'static str] = &[
         "correlation",
@@ -1013,10 +1085,17 @@ fn object_pair(
         return out;
     }
 
-    let whole_mask: Vec<bool> = (0..a.len())
-        .map(|i| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan())
-        .collect();
-    if !whole_mask.iter().any(|&m| m) {
+    let whole_valid = |i: usize| mask_a[i] && mask_b[i] && !a[i].is_nan() && !b[i].is_nan();
+    // Only Costes needs the whole selection. Other families just need to
+    // distinguish an empty whole-image mask from an empty object selection.
+    let whole_mask = config
+        .do_costes
+        .then(|| (0..a.len()).map(whole_valid).collect::<Vec<_>>());
+    let has_whole_pixels = whole_mask.as_ref().map_or_else(
+        || (0..a.len()).any(whole_valid),
+        |mask| mask.contains(&true),
+    );
+    if !has_whole_pixels {
         let nan_vec = vec![f64::NAN; n_objects];
         for &f in families {
             out.insert(f, nan_vec.clone());
@@ -1024,38 +1103,27 @@ fn object_pair(
         return out;
     }
 
-    let obj_mask: Vec<bool> = (0..a.len())
-        .map(|i| labels_full[i] >= 1 && mask_a[i] && mask_b[i])
-        .collect();
-    let first_pixels: Vec<f64> = (0..a.len())
-        .filter(|&i| obj_mask[i])
-        .map(|i| a[i])
-        .collect();
-    let second_pixels: Vec<f64> = (0..a.len())
-        .filter(|&i| obj_mask[i])
-        .map(|i| b[i])
-        .collect();
-    let labels: Vec<u32> = (0..a.len())
-        .filter(|&i| obj_mask[i])
-        .map(|i| labels_full[i])
-        .collect();
+    buffers.gather(a, b, mask_a, mask_b);
+    let first_pixels = buffers.first.as_slice();
+    let second_pixels = buffers.second.as_slice();
+    let labels = buffers.labels.as_slice();
 
     if config.do_corr_and_slope {
-        let mean1 = group_mean(&first_pixels, &labels, n_objects);
-        let mean2 = group_mean(&second_pixels, &labels, n_objects);
+        let mean1 = group_mean(first_pixels, labels, n_objects);
+        let mean2 = group_mean(second_pixels, labels, n_objects);
         let dev1: Vec<f64> = first_pixels
             .iter()
-            .zip(&labels)
+            .zip(labels)
             .map(|(&v, &l)| v - mean1[l as usize - 1])
             .collect();
         let dev2: Vec<f64> = second_pixels
             .iter()
-            .zip(&labels)
+            .zip(labels)
             .map(|(&v, &l)| v - mean2[l as usize - 1])
             .collect();
         let std1: Vec<f64> = group_sum(
             &dev1.iter().map(|&d| d * d).collect::<Vec<_>>(),
-            &labels,
+            labels,
             n_objects,
         )
         .iter()
@@ -1063,7 +1131,7 @@ fn object_pair(
         .collect();
         let std2: Vec<f64> = group_sum(
             &dev2.iter().map(|&d| d * d).collect::<Vec<_>>(),
-            &labels,
+            labels,
             n_objects,
         )
         .iter()
@@ -1072,14 +1140,14 @@ fn object_pair(
         let normalized: Vec<f64> = dev1
             .iter()
             .zip(&dev2)
-            .zip(&labels)
+            .zip(labels)
             .map(|((&d1, &d2), &l)| {
                 let idx = l as usize - 1;
                 d1 * d2 / (std1[idx] * std2[idx])
             })
             .collect();
-        let mut corr = group_sum(&normalized, &labels, n_objects);
-        let counts = group_sum(&vec![1.0; labels.len()], &labels, n_objects);
+        let mut corr = group_sum(&normalized, labels, n_objects);
+        let counts = group_sum(&vec![1.0; labels.len()], labels, n_objects);
         for (c, &count) in corr.iter_mut().zip(&counts) {
             if count == 0.0 {
                 *c = f64::NAN;
@@ -1106,49 +1174,31 @@ fn object_pair(
                 fraction * max
             }
         };
-        let tff = group_max(&first_pixels, &labels, n_objects)
+        let tff = group_max(first_pixels, labels, n_objects)
             .iter()
             .map(|&m| threshold(m))
             .collect::<Vec<_>>();
-        let tss = group_max(&second_pixels, &labels, n_objects)
+        let tss = group_max(second_pixels, labels, n_objects)
             .iter()
             .map(|&m| threshold(m))
             .collect::<Vec<_>>();
-        let sel1: Vec<f64> = first_pixels
-            .iter()
-            .zip(&labels)
-            .filter(|&(&v, &l)| v >= tff[l as usize - 1])
-            .map(|(&v, _)| v)
-            .collect();
-        let sel1_labels: Vec<u32> = first_pixels
-            .iter()
-            .zip(&labels)
-            .filter(|&(&v, &l)| v >= tff[l as usize - 1])
-            .map(|(_, &l)| l)
-            .collect();
-        tot_fi_thr = group_sum(&sel1, &sel1_labels, n_objects);
-        let sel2: Vec<f64> = second_pixels
-            .iter()
-            .zip(&labels)
-            .filter(|&(&v, &l)| v >= tss[l as usize - 1])
-            .map(|(&v, _)| v)
-            .collect();
-        let sel2_labels: Vec<u32> = second_pixels
-            .iter()
-            .zip(&labels)
-            .filter(|&(&v, &l)| v >= tss[l as usize - 1])
-            .map(|(_, &l)| l)
-            .collect();
-        tot_si_thr = group_sum(&sel2, &sel2_labels, n_objects);
-
-        for i in 0..first_pixels.len() {
-            let idx = labels[i] as usize - 1;
-            let keep = first_pixels[i] >= tff[idx] && second_pixels[i] >= tss[idx];
-            combined_thresh.push(keep);
-            if keep {
-                fi_thresh.push(first_pixels[i]);
-                si_thresh.push(second_pixels[i]);
-                labels_thresh.push(labels[i]);
+        // Sum each channel in the original pixel order without building its
+        // own copies of the selected pixels and labels.
+        for ((&f, &s), &label) in first_pixels.iter().zip(second_pixels).zip(labels) {
+            let idx = label as usize - 1;
+            let keep_f = f >= tff[idx];
+            let keep_s = s >= tss[idx];
+            if keep_f {
+                tot_fi_thr[idx] += f;
+            }
+            if keep_s {
+                tot_si_thr[idx] += s;
+            }
+            combined_thresh.push(keep_f && keep_s);
+            if keep_f && keep_s {
+                fi_thresh.push(f);
+                si_thresh.push(s);
+                labels_thresh.push(label);
             }
         }
     }
@@ -1169,7 +1219,7 @@ fn object_pair(
     }
 
     if config.do_rwc {
-        let (rank1, rank2) = ranks.of(&obj_mask, &first_pixels, &second_pixels);
+        let (rank1, rank2) = ranks.of(&buffers.subset, first_pixels, second_pixels);
         let r = rank1
             .iter()
             .max()
@@ -1261,7 +1311,7 @@ fn object_pair(
         out.insert("k2", k2);
     }
 
-    if config.do_costes {
+    if let Some(whole_mask) = whole_mask {
         let precision = Precision::of(prepared_float32);
         // Costes' threshold is derived from the whole-image masked pixels,
         // not the per-object ones -- confirmed live (see doc comment). They
@@ -1297,7 +1347,7 @@ fn object_pair(
                 .collect();
             let sel_labels: Vec<u32> = first_pixels
                 .iter()
-                .zip(&labels)
+                .zip(labels)
                 .filter(|&(&f, _)| f >= thr_fi_c)
                 .map(|(_, &l)| l)
                 .collect();
@@ -1313,7 +1363,7 @@ fn object_pair(
                 .collect();
             let sel_labels: Vec<u32> = second_pixels
                 .iter()
-                .zip(&labels)
+                .zip(labels)
                 .filter(|&(&s, _)| s >= thr_si_c)
                 .map(|(_, &l)| l)
                 .collect();
@@ -1489,6 +1539,15 @@ fn measure_impl(
     // different pixels, so each keeps its own cache.
     let mut image_ranks = RankCache::new(images.len());
     let mut object_ranks = RankCache::new(images.len());
+    let all_valid: Vec<_> = images
+        .iter()
+        .map(|(_, pixels)| {
+            config.wants_image_measurements && masks.is_none() && pixels.iter().all(|p| !p.is_nan())
+        })
+        .collect();
+    let mut object_buffers = labels
+        .filter(|_| config.wants_object_measurements)
+        .map(|labels| ObjectBuffers::new(labels, config.do_rwc && masks.is_some()));
 
     for i in 0..images.len() {
         for j in (i + 1)..images.len() {
@@ -1501,8 +1560,8 @@ fn measure_impl(
                 let pair = whole_image_pair(
                     a,
                     b,
-                    mask_a,
-                    mask_b,
+                    (mask_a, mask_b),
+                    all_valid[i] && all_valid[j],
                     config,
                     Precision::of(prepared_float32),
                     &mut PairRanks {
@@ -1562,14 +1621,13 @@ fn measure_impl(
                 }
             }
 
-            if config.wants_object_measurements {
-                let label_slice = labels.expect("checked above");
+            if let Some(ref mut buffers) = object_buffers {
                 let families = object_pair(
                     a,
                     b,
                     mask_a,
                     mask_b,
-                    label_slice,
+                    buffers,
                     config,
                     prepared_float32,
                     &mut PairRanks {
@@ -1792,6 +1850,81 @@ mod tests {
         // Five channels over the whole image and five over the object pixels.
         // Ten pairs used to cost twenty rankings in each of the two places.
         assert_eq!(RANKINGS.with(std::cell::Cell::get), 10);
+    }
+
+    #[test]
+    fn alternating_pair_masks_match_isolated_pairs_bit_for_bit() {
+        let a = [0.9_f32, 0.3, 0.093, 0.4, 0.0, 0.2, 0.9, 0.8].map(f64::from);
+        let b = [0.2_f32, 0.9, 0.4, 0.5, 0.1, 0.8, 0.6, 0.7].map(f64::from);
+        let c = [0.3_f32, 0.4, 0.3, 0.2, 0.7, 0.1, 0.8, 0.2].map(f64::from);
+        let d = [f64::NAN, 0.4, 0.0, 0.25, 0.25, 0.75, 0.5, 0.5];
+        let e = [0.7_f32, 0.0, 0.0, 0.8, 0.1, 0.3, 0.7, 0.4].map(f64::from);
+        let images: [(&str, &[f64]); 5] = [("A", &a), ("B", &b), ("C", &c), ("D", &d), ("E", &e)];
+        let labels = [0, 1, 1, 4, 4, 1, 4, 0];
+        let mask_b = [true, true, true, false, false, true, false, false];
+        let mask_c = [false, false, false, true, true, false, true, true];
+        let mask_e = [true, false, false, false, false, false, false, true];
+        // Some pairs have disjoint masks, others meet only on background.
+        let masks: [(&str, &[bool]); 3] = [("B", &mask_b), ("C", &mask_c), ("E", &mask_e)];
+        for fast_costes in [
+            FastCostesMode::Faster,
+            FastCostesMode::Fast,
+            FastCostesMode::Accurate,
+        ] {
+            let config = Config {
+                threshold_percent: 31.0,
+                fast_costes,
+                costes_scale_max: 255.0,
+                do_corr_and_slope: true,
+                do_manders: true,
+                do_rwc: true,
+                do_overlap: true,
+                do_costes: true,
+                wants_image_measurements: true,
+                wants_object_measurements: true,
+            };
+            let run = |images: &[(&str, &[f64])], masks: Option<&[(&str, &[bool])]>| {
+                measure_prepared_float32(images, 2, 4, masks, Some(&labels), &config).unwrap()
+            };
+            let all = run(&images, Some(&masks));
+            let bits = |v: f64| {
+                if v.is_nan() {
+                    f64::NAN.to_bits()
+                } else {
+                    v.to_bits()
+                }
+            };
+            let implicit = run(&images, None);
+            let explicit = run(&images, Some(&[]));
+            assert!(implicit
+                .image
+                .iter()
+                .map(|(k, &v)| (k, bits(v)))
+                .eq(explicit.image.iter().map(|(k, &v)| (k, bits(v)))));
+            for (i, &first) in images.iter().enumerate() {
+                for &second in &images[i + 1..] {
+                    let pair_masks: Vec<_> = masks
+                        .iter()
+                        .copied()
+                        .filter(|(name, _)| *name == first.0 || *name == second.0)
+                        .collect();
+                    let pair = run(&[first, second], Some(&pair_masks));
+                    for (key, value) in pair.image {
+                        assert_eq!(bits(all.image[&key]), bits(value), "{fast_costes:?} {key}");
+                    }
+                    for (key, values) in pair.objects {
+                        assert!(
+                            all.objects[&key]
+                                .iter()
+                                .copied()
+                                .map(bits)
+                                .eq(values.into_iter().map(bits)),
+                            "{fast_costes:?} {key}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
