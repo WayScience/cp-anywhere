@@ -11,6 +11,8 @@ from each object's own farthest-from-edge seed, binned into concentric
 rings, with optional Zernike intensity moments) and
 ``spec/cppipe-compatibility.md`` for the settings mapping.
 
+For example::
+
     result = cp_anywhere.measure_intensity_distribution(
         dna_image, cell_labels, image_name="DNA",
     )
