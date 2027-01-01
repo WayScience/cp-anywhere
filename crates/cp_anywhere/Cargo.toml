@@ -46,7 +46,7 @@ tract-onnx = { version = "0.23", optional = true }
 # native, Python and WebAssembly builds. `jpeg-encoder` runs without its
 # `simd` feature, which would pick a different code path per CPU.
 jpeg-encoder = { version = "0.7", default-features = false, features = ["std"], optional = true }
-miniz_oxide = { version = "0.8", optional = true }
+miniz_oxide = { version = "0.9", optional = true }
 png = { version = "0.18", optional = true }
 # Enable getrandom's JS backend for tract's wasm32 compilation.
 getrandom = { version = "0.4", features = ["wasm_js"], optional = true }
