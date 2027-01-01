@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
       # the ty hook below resolves imports against this project's own
@@ -35,7 +35,7 @@ jobs:
       # above.
       - name: Sync all dependency groups
         run: uv sync --all-groups --frozen
-      - uses: j178/prek-action@v3.1.2
+      - uses: j178/prek-action@v3.1.3
   run_tests:
     needs: pre_commit_checks
     strategy:
@@ -55,7 +55,7 @@ jobs:
         with:
           python-version: ${{ matrix.python_version }}
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       - name: Run the opt-in StarDist tests
         run: uv run --frozen poe test-stardist
@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       - name: Run the opt-in InstanSeg tests
         run: uv run --frozen poe test-instanseg
@@ -119,7 +119,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       - name: Run the opt-in SplineDist tests
         run: uv run --frozen poe test-splinedist
@@ -134,7 +134,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       - name: Run the opt-in Cellpose tests
         run: uv run --frozen poe test-cellpose
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       # The pinned MorphEm graph is not committed (~86 MB): export it in
       # a scratch torch venv, exactly as scripts/morphem/convert.py
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       # The pinned SAM-Med3D graph is not committed (~397 MB): export it
       # in a scratch torch venv, exactly as scripts/sammed3d/convert.py
@@ -242,7 +242,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.11"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: dtolnay/rust-toolchain@stable
       # The extras group carries the optional zedprofiler and dogscope
       # feature families (zedprofiler needs Python < 3.15, so this job
@@ -269,7 +269,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
       - name: Add wasm32 target
@@ -346,7 +346,7 @@ jobs:
             --workdir /tmp/sammed3d-workdir-wasm \
             --out /tmp/sam-med3d-turbo-wasm.onnx
       - name: Node setup
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm

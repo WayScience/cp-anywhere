@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the latest version of uv
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Rust setup
         uses: dtolnay/rust-toolchain@stable
       - name: Install a JDK (required by python-javabridge for the oracle)
@@ -65,7 +65,7 @@ jobs:
       - name: Export segmentation fixtures for the browser demo
         run: uv run --frozen python scripts/wasm/export_segmentation_fixtures.py
       - name: Node setup
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
           cache: npm
